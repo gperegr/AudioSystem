@@ -11351,6 +11351,13 @@ const Hardware = (() => {
         }
 
         let pendantLightTick=0,pendantLightSignature='',visualFrame=0,visualTimer=0,visualRendering=false;
+        // The visual loop runs every frame while something on screen changes and slows to a few
+        // checks per second once nothing has changed for a moment. Any DOM change (a needle, a
+        // platter, a display, a user action) counts as activity; input events wake it at once.
+        const VISUAL_SETTLE_MS=800,IDLE_VISUAL_INTERVAL_MS=250;
+        let lastVisualChange=performance.now();
+        const visualActivityObserver=new MutationObserver(()=>{});
+        visualActivityObserver.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
         function scheduleVisuals(delay=0){
             if(document.visibilityState!=='visible'||visualFrame)return;
             if(visualTimer){if(delay)return;clearTimeout(visualTimer);visualTimer=0;}
@@ -11438,14 +11445,17 @@ const Hardware = (() => {
             const activeCable=isPatching||appState.project.connections.some(connection=>connection.seatStarted!=null);
             Hardware.renderLightingDemo();
             visualRendering=false;
-            scheduleVisuals(activeCable?0:activeAudio?33:pendantLightSignature?90:0);
+            // Canvas drawing (the inspector spectrum) changes pixels without touching the DOM.
+            if(visualActivityObserver.takeRecords().length||activeSpectrum)lastVisualChange=now;
+            const settling=now-lastVisualChange<VISUAL_SETTLE_MS;
+            scheduleVisuals(activeCable?0:activeAudio?33:settling?0:pendantLightSignature?90:IDLE_VISUAL_INTERVAL_MS);
         }
         document.addEventListener('visibilitychange',()=>{
             if(document.visibilityState==='visible')scheduleVisuals();
-            else {cancelAnimationFrame(visualFrame);clearTimeout(visualTimer);visualFrame=0;visualTimer=0;}
+            else {cancelAnimationFrame(visualFrame);clearTimeout(visualTimer);visualFrame=0;visualTimer=0;visualActivityObserver.takeRecords();}
         });
         window.addEventListener('audio-lighting-dirty',()=>{if(!visualRendering)scheduleVisuals();});
-        for(const type of ['input','change','click','pointerup','keyup','wheel','scroll'])document.addEventListener(type,()=>scheduleVisuals(),{capture:true,passive:true});
+        for(const type of ['input','change','click','pointerdown','pointerup','keydown','keyup','wheel','scroll'])document.addEventListener(type,()=>scheduleVisuals(),{capture:true,passive:true});
         window.addEventListener('resize',()=>scheduleVisuals(),{passive:true});
         const spotifyNotice=document.createElement('div');spotifyNotice.className='spotify-vinyl-notice';spotifyNotice.setAttribute('role','status');document.body.append(spotifyNotice);
         function spotifyVinylNotice(message){spotifyNotice.textContent=message;spotifyNotice.classList.add('is-visible');clearTimeout(spotifyNoticeTimer);spotifyNoticeTimer=setTimeout(()=>spotifyNotice.classList.remove('is-visible'),5200);}
