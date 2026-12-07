@@ -54,7 +54,7 @@ Spotify playback is handled by the Spotify Web Playback SDK and does not pass th
 | `localStorage` `audio-system-language` | Selected UI language (`pt` or `en`). |
 | `audio-system-tutorial-v2` | Guided-access progress storage key. |
 | `sessionStorage` `audio-system-spotify-session`, `audio-system-spotify-verifier`, `audio-system-spotify-state` | Spotify session and PKCE authorization data; not exported with projects. |
-| `TAILWIND_SCRIPT_FILE` | Optional local Tailwind script used by supported browser checks. |
+| `TAILWIND_SCRIPT_FILE` | Optional local Tailwind Play CDN script accepted by older browser checks. The app itself loads the precompiled `styles/tailwind.css`. |
 | `TEST_BASE_URL`, `CHROMIUM_PATH` | Optional server address and Chromium executable for supported browser checks. |
 | `SIGNAL_HISTORY_SCREENSHOT` | Optional output path for the signal-history browser preview. |
 
@@ -73,7 +73,7 @@ Storage is scoped to the browser and origin and can be unavailable or cleared. E
 - Static hosting and a small build step make distribution straightforward. Users retain control of local projects and audio files.
 - Ordered classic scripts preserve existing behavior, but shared globals and initialization order make dependencies less explicit. A source edit requires regenerating and committing `script.js`.
 - Browser storage is origin-specific and subject to browser limits; export is important for recovery and migration.
-- External fonts, Tailwind, Spotify services, browser permissions, and autoplay policies can affect particular features. Spotify playback is separate from the simulated signal graph.
+- External fonts, Spotify services, browser permissions, and autoplay policies can affect particular features. Spotify playback is separate from the simulated signal graph.
 - The simulation prioritizes interactive understanding over certification of physical equipment. Detailed model assumptions live in the linked reference.
 
 ## Alternatives considered

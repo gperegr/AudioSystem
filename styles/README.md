@@ -1,6 +1,7 @@
 # Stylesheets
 
 - `app.css` contains the application layout, shared controls, canvas, and responsive rules.
+- `tailwind.css` is generated from `tools/tailwind.config.cjs` (see the main README). Do not edit it by hand; it is linked last in `index.html`, where the former Play CDN stylesheet was inserted.
 - `equipment/` contains focused visual refinements for device families and materials.
 
 `equipment/tactile-finishes.css` adds shared physical finishes beneath the equipment controls. `Hardware.materials` mounts these non-interactive layers for real equipment and placement previews; it does not change geometry or audio state. The small, transparent material tiles in `assets/textures/` can be rebuilt with `python3 tools/build-material-textures.py` (standard library only). Keep this stylesheet after the device-family styles and `visual-refinements.css`.

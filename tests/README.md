@@ -82,3 +82,7 @@ The two turntable browser tests share `turntable-geometry.helpers.cjs`: they com
 ## Menu music
 
 `node tests/menu-music.browser.cjs` checks gesture-only activation, actual decoded audio output, native looping, cancellation while loading, shared decoding across menu entries, volume/mute persistence and hidden-tab cleanup. It also checks the CC0 dedication and the soundtrack size budget. It accepts `TAILWIND_SCRIPT_FILE`.
+
+## Performance
+
+`node tests/performance.browser.cjs` builds a scene of ten connected devices, checks that the precompiled Tailwind stylesheet replaced the Play CDN, and that a still scene lets the visual loop rest (few animation frames and no repeated restyling). It then pans, zooms and drags two devices at 4× CPU throttling and prints main-thread time, style recalculation and frame times. The browser suites still accept `TAILWIND_SCRIPT_FILE`, but the app no longer loads the Play CDN.

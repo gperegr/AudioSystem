@@ -184,6 +184,14 @@ node --test tests/*.test.cjs
 
 Application code is split by responsibility in [`src/app/`](src/app/README.md); supporting modules are in [`src/modules/`](src/modules/README.md), translations in [`src/i18n/`](src/i18n/README.md), and styles in [`styles/`](styles/README.md). After editing a section under `src/app/`, regenerate `script.js` with `node tools/build-script.cjs`. The app and hosting continue to load this classic entry point from the repository root beside `index.html`.
 
+Tailwind utility classes are compiled ahead of time into [`styles/tailwind.css`](styles/tailwind.css); the browser no longer runs the Tailwind Play CDN compiler. After adding or changing a utility class in `index.html` or `src/`, rebuild it (this step needs npm):
+
+```sh
+npx tailwindcss@3.4.19 -c tools/tailwind.config.cjs -i tools/tailwind.input.css -o styles/tailwind.css --minify
+```
+
+`node tests/performance.browser.cjs` measures a scene with ten connected devices: it checks that a still scene lets the visual loop rest and prints pan, zoom and drag costs at 4× CPU throttling for before/after comparisons.
+
 Choose Portuguese or English in the **Language** selector at the root of Settings. [`languages.js`](src/i18n/languages.js) provides translations and tracks dynamic interface elements; the selected language is saved in this browser.
 
 The test suite covers audio activation/resumption, moving groups with furniture, and consistent sound-signature indicators. See the [signal model and electrical limits](docs/reference/REVISAO-SINAIS.md), [control library](docs/reference/COMPONENTES.md), and [equipment fonts](assets/fonts/README.md).
