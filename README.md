@@ -19,7 +19,7 @@ The symbol and light and dark wordmarks are editable SVGs in [`assets/brand`](as
 
 1. Download the repository with **Code → Download ZIP**, then extract the complete archive.
 2. Open **index.html** in an up-to-date browser such as Chrome or Edge. Keep the extracted folders together.
-3. Keep an internet connection available for the interface styles and externally hosted interface fonts.
+3. Keep an internet connection available for the externally hosted interface fonts.
 4. Click or tap the app to enable audio. Start with your computer's volume turned down.
 
 An optional first-run guide recommends headphones and offers listening examples for loudness, subtle detail, left/right channels, bass, treble, and interface sounds. The loudness, detail, bass, and treble examples repeat briefly after you press **Play**; you can continue without choosing an answer. In **Subtle detail**, each answer plays one preview when repetition is stopped. Loudness and detail answers adjust the app volume. The bass and treble sliders adjust listening output from −6 to +6 dB; the **Interaction sounds** slider plays a preview as you move it. Return to a previous step, skip, repeat the guide in **Settings → Calibrate headphone volume**, or edit the levels in **Settings → Listening levels**. The browser does not measure the actual headphone volume. Start with your device volume low and keep listening at a comfortable level.

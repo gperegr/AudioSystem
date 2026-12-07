@@ -22,8 +22,6 @@
         #app-startup {position:fixed;inset:0;z-index:100000;display:grid;place-content:center;background:#181f28;color:#c8d9e3;font:500 14px/1.5 system-ui,sans-serif;text-align:center;}
         #app-startup a {color:#c8d9e3;}
     </style>
-    <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
-    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -58,6 +56,8 @@
     <link rel="stylesheet" href="./styles/equipment/compact-amplifier.css?v=lever-antenna-v2">
     <link rel="stylesheet" href="./styles/interface-palettes.css?v=studio-finish-v1">
     <link rel="stylesheet" href="./styles/desktop-layout.css?v=2">
+    <!-- Precompiled Tailwind (tools/tailwind.config.cjs). Keep it last: it replaces the Play CDN stylesheet, which was appended after every other stylesheet. -->
+    <link rel="stylesheet" href="./styles/tailwind.css?v=3.4.19-1">
 </head>
 <body class="flex flex-col bg-black text-white">
     <div id="app-startup" role="status">Preparando seu sistema…<noscript>Ative o JavaScript para abrir o programa.</noscript></div>
