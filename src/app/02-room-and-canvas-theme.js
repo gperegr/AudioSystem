@@ -195,28 +195,43 @@
         canvasTimeControl.innerHTML='<span>Hora do dia</span><select id="canvas-time" aria-label="Hora do dia">'+Object.entries(canvasTimeModes).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')+'</select>';
         let roomImageRequest=0,roomImageTarget='',roomBackdropTransitionTimer=0;
         function beginRoomBackdropTransition(){
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+            if(reducedMotionQuery.matches)return;
             roomBackdrop.classList.add('is-changing');
             clearTimeout(roomBackdropTransitionTimer);
             roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;roomBackdrop.classList.remove('is-changing');},900);
         }
+        // The room parallax properties are registered as non-inherited (app.css), so they are
+        // copied onto the backdrop layers that use them instead of invalidating every device
+        // inside #audio-world. #audio-world keeps the values for code that reads them.
+        const ROOM_PARALLAX_PROPERTIES=['--room-far-x','--room-far-y','--room-far-scale'];
+        function copyRoomParallax(element,properties=ROOM_PARALLAX_PROPERTIES){
+            for(const name of properties){const value=world.style.getPropertyValue(name);if(element.style.getPropertyValue(name)!==value)element.style.setProperty(name,value);}
+        }
+        // applyView measures the world and canvas once, before it writes, and shares the result
+        // here so positioning several room layers does not force a style and layout pass each.
+        let roomViewMetrics=null;
         function positionRoomImage(image,horizon){
             const imageHorizon=Number.isFinite(horizon)?horizon:Number(image.dataset.roomHorizon);
             if(!Number.isFinite(imageHorizon))return;
             image.dataset.roomHorizon=String(imageHorizon);
+            for(const element of [image,roomRain,roomRainStatic])copyRoomParallax(element);
             const farScale=parseFloat(world.style.getPropertyValue('--room-far-scale'))||1;
-            const shift=((ROOM_HORIZON_IMAGE_Y-imageHorizon)*world.offsetHeight*1.12/720*farScale).toFixed(1)+'px';
+            const shift=((ROOM_HORIZON_IMAGE_Y-imageHorizon)*(roomViewMetrics?.height??world.offsetHeight)*1.12/720*farScale).toFixed(1)+'px';
             image.style.setProperty('--room-horizon-shift',shift);roomRain.style.setProperty('--room-horizon-shift',shift);roomRainStatic.style.setProperty('--room-horizon-shift',shift);
             if(roomCoverageReady)updateRoomImageCoverage(image);
         }
         // Keep the authored image proportions, adding only the translation/scale needed
         // to cover the visible viewport and the transparent corners of the dock.
+        function measureRoomView(){
+            const style=getComputedStyle(canvas);
+            return {width:world.offsetWidth,height:world.offsetHeight,canvasWidth:canvas.clientWidth,canvasHeight:canvas.clientHeight,trayInset:parseFloat(style.getPropertyValue('--catalog-tray-inset')),depthBlur:parseFloat(style.getPropertyValue('--room-depth-blur'))};
+        }
         function updateRoomImageCoverage(image){
-            const style=getComputedStyle(canvas),width=world.offsetWidth,height=world.offsetHeight,zoom=view.zoom;
+            const metrics=roomViewMetrics||measureRoomView(),width=metrics.width,height=metrics.height,zoom=view.zoom;
             if(!width||!height||!zoom)return;
-            const cutout=Math.max(40,parseFloat(style.getPropertyValue('--catalog-tray-inset'))||25);
-            const bleed=Math.max(2/zoom,(parseFloat(style.getPropertyValue('--room-depth-blur'))||2)*3/zoom),left=(-view.x)/zoom-bleed,top=(-view.y)/zoom-bleed;
-            const right=(canvas.clientWidth-view.x)/zoom+bleed,bottom=(canvas.clientHeight+cutout-view.y)/zoom+bleed;
+            const cutout=Math.max(40,metrics.trayInset||25);
+            const bleed=Math.max(2/zoom,(metrics.depthBlur||2)*3/zoom),left=(-view.x)/zoom-bleed,top=(-view.y)/zoom-bleed;
+            const right=(metrics.canvasWidth-view.x)/zoom+bleed,bottom=(metrics.canvasHeight+cutout-view.y)/zoom+bleed;
             const farScale=parseFloat(world.style.getPropertyValue('--room-far-scale'))||1;
             const cover=Math.max(1,(right-left)/(width*1.12*farScale),(bottom-top)/(height*1.12*farScale));
             const farX=parseFloat(world.style.getPropertyValue('--room-far-x'))||0;
@@ -238,7 +253,7 @@
             if(src===roomImageTarget){roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image,horizon));return;}
             roomImageTarget=src;
             const request=++roomImageRequest,images=[...roomBackdrop.querySelectorAll('.room-scene-image')];
-            if(!images[0].getAttribute('src')||appState.project.restoringProject||matchMedia('(prefers-reduced-motion: reduce)').matches){
+            if(!images[0].getAttribute('src')||appState.project.restoringProject||reducedMotionQuery.matches){
                 images.slice(1).forEach(image=>image.remove());
                 positionRoomImage(images[0],horizon);
                 images[0].src=src;images[0].classList.add('is-visible');
@@ -311,7 +326,7 @@
                 const imageBounds=image.getBoundingClientRect(),canvasBounds=canvas.getBoundingClientRect();
                 const sceneZoom=imageBounds.width/Math.max(1,image.offsetWidth);
                 const offsetX=imageBounds.left-canvasBounds.left,offsetY=imageBounds.top-canvasBounds.top;
-                const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const reduced=reducedMotionQuery.matches;
                 roomMoteBeams.forEach(beam=>{
                     const scene=RoomScenes.scenes[beam.scene],glass=scene.glass[beam.windowIndex];
                     const window=scene.windows[beam.windowIndex];
@@ -341,7 +356,7 @@
                 });
                 ctx.globalAlpha=1;
             }
-            if(!matchMedia('(prefers-reduced-motion: reduce)').matches)roomMoteTimer=setTimeout(()=>{roomMoteTimer=0;startRoomMotes();},42);
+            if(!reducedMotionQuery.matches)roomMoteTimer=setTimeout(()=>{roomMoteTimer=0;startRoomMotes();},42);
         }
         document.addEventListener('visibilitychange',()=>{
             roomBackdrop.classList.toggle('room-effects-paused',document.visibilityState!=='visible'||!!document.getElementById('home-menu')?.open);
@@ -410,7 +425,7 @@
             function step(now){
                 const elapsed=Math.min(32,now-motion.lastTime||16);motion.lastTime=now;
                 const max=Math.max(0,element[extentKey]-element[sizeKey]);
-                if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+                if(reducedMotionQuery.matches){
                     motion.position=Math.max(0,Math.min(max,motion.target));motion.target=motion.position;
                 }else{
                     const amount=1-Math.pow(.78,elapsed/16.67);

@@ -27,9 +27,16 @@
             const partial=affectedDeviceIds instanceof Set&&!appState.preferences.orthogonalCables;
             rightAngleLanes=appState.preferences.orthogonalCables?[]:null;
             rightAngleObstacles=rightAngleLanes?collectRightAngleObstacles():null;
-            appState.project.connections.forEach(c => {
-                if(partial){const [from,to]=connectionDevices(c);if(!affectedDeviceIds.has(from)&&!affectedDeviceIds.has(to))return;}
-                const p1 = document.getElementById(c.outId); const p2 = document.getElementById(c.inId);
+            // Measure all port positions first, then draw: drawing a cable between two
+            // measurements would force the browser to lay out the page again for every cable.
+            const portCenters=new Map();
+            const affected=appState.project.connections.filter(c=>{
+                if(partial){const [from,to]=connectionDevices(c);if(!affectedDeviceIds.has(from)&&!affectedDeviceIds.has(to))return false;}
+                for(const id of [c.outId,c.inId]){if(!portCenters.has(id)){const port=document.getElementById(id);portCenters.set(id,port?getPortCenter(port):null);}}
+                return true;
+            });
+            affected.forEach(c => {
+                const p1 = portCenters.get(c.outId); const p2 = portCenters.get(c.inId);
                 c.el.dataset.slack=String(c.slack??5);
                 let settle=0;
                 if(c.seatStarted!=null){
@@ -44,7 +51,7 @@
                         settle=Math.sin(progress*Math.PI*2)*3*(1-progress);
                     }
                 }
-                if(p1 && p2) drawCable(c.el, getPortCenter(p1), getPortCenter(p2), [], c.type, {x:0,y:settle}, getCableBundleOffset(c));
+                if(p1 && p2) drawCable(c.el, p1, p2, [], c.type, {x:0,y:settle}, getCableBundleOffset(c));
                 applyCableAppearance(c);
             });
             rightAngleLanes=null;rightAngleObstacles=null;
@@ -324,7 +331,7 @@
                 dragPhysics.frameTime=now;
                 const target=dragPhysics.activeTarget;
                 const previous=dragPhysics.displayedTarget||target;
-                const blend=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-dt/(hoveredTargetPort?45:18));
+                const blend=reducedMotionQuery.matches?1:1-Math.exp(-dt/(hoveredTargetPort?45:18));
                 dragPhysics.displayedTarget=hoveredTargetPort?{x:previous.x+(target.x-previous.x)*blend,y:previous.y+(target.y-previous.y)*blend}:{...target};
                 const springK = 0.095; // Força restauradora suave da gravidade
                 const damping = 0.80;  // Amortecimento alto para dissipar o movimento sem efeito "elástico/mola"

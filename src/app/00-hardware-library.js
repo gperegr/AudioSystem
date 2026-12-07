@@ -1265,15 +1265,17 @@ const Hardware = (() => {
                 drawFurnitureInteriorShadows(node,rack,source?.x||0,source?.y||0,source?.weight||0);
             }
         });
-        document.querySelectorAll('#audio-world .lighting-demo-target').forEach(device=>{
-            if(device.classList.contains('furniture-node'))return;
-            const visibleRect=device.getBoundingClientRect();
+        // Measure every device before the loop writes lighting properties: a measurement taken
+        // after those writes would force a full style and layout pass for each device.
+        const lightingTargets=[...document.querySelectorAll('#audio-world .lighting-demo-target')].filter(device=>!device.classList.contains('furniture-node'))
+            .map(device=>({device,visibleRect:device.getBoundingClientRect(),width:device.offsetWidth,height:device.offsetHeight,position:elementWorldPosition(device)}));
+        lightingTargets.forEach(({device,visibleRect,width:deviceWidth,height:deviceHeight,position:devicePosition})=>{
             if(visibleRect.right<viewport.left||visibleRect.left>viewport.right||visibleRect.bottom<viewport.top||visibleRect.top>viewport.bottom)return;
             let geometry=lightingGeometry.get(device);
             const orientation=device.dataset.adapterRotation||'';
-            if(!geometry||geometry.width!==device.offsetWidth||geometry.height!==device.offsetHeight||geometry.orientation!==orientation){
-                const scale=visibleRect.width/device.offsetWidth;
-                geometry={width:device.offsetWidth,height:device.offsetHeight,orientation,lastPosition:'',surfaces:[...device.querySelectorAll(':scope > .lighting-shadow-surface')].map(face=>{
+            if(!geometry||geometry.width!==deviceWidth||geometry.height!==deviceHeight||geometry.orientation!==orientation){
+                const scale=visibleRect.width/deviceWidth;
+                geometry={width:deviceWidth,height:deviceHeight,orientation,lastPosition:'',surfaces:[...device.querySelectorAll(':scope > .lighting-shadow-surface')].map(face=>{
                     const faceRect=face.getBoundingClientRect();
                     return {face,x:(faceRect.left-visibleRect.left)/scale,y:(faceRect.top-visibleRect.top)/scale,controls:[...face.querySelectorAll(lightingProjectedParts)].filter(control=>control.getClientRects().length).map(control=>{
                         const rect=control.getBoundingClientRect();
@@ -1282,7 +1284,7 @@ const Hardware = (() => {
                 })};
                 lightingGeometry.set(device,geometry);
             }
-            const {x:deviceX,y:deviceY}=elementWorldPosition(device);
+            const {x:deviceX,y:deviceY}=devicePosition;
             const centerX=deviceX+geometry.width/2,centerY=deviceY+geometry.height/2;
             const rack=furniture.find(item=>centerX>item.x+16&&centerX<item.x+item.width-16&&centerY>item.y+16&&centerY<item.y+item.height-16);
             const stackedAbove=stackTops.filter(upper=>upper.el!==device&&deviceY-upper.y-upper.height>=-.5&&deviceY-upper.y-upper.height<=20.5&&Math.min(deviceX+geometry.width,upper.x+upper.width)-Math.max(deviceX,upper.x)>=Math.min(geometry.width,upper.width)*.7);

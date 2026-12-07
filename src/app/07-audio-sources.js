@@ -29,15 +29,22 @@
             const title=dev.el.querySelector('[data-cd-title]');if(!title)return;
             const name=dev.audioBuffer?(dev.trackTitle||dev.fileName?.replace(/\.[^.]+$/,'')||'FAIXA 01'):'DEMONSTRAÇÃO';
             if(title.textContent!==name){title.textContent=name;title.parentElement.title=name;}
-            const distance=Math.max(0,title.scrollWidth-title.parentElement.clientWidth);
-            title.style.setProperty('--cd-scroll-distance',`${-distance}px`);title.classList.toggle('is-scrolling',distance>2&&dev.powered);
+            // This runs several times a second: measure the title when its text or power changes
+            // (and every few seconds, for late font loads), and write only values that differ.
+            const scrollKey=name+'|'+dev.powered,measuredAt=performance.now();
+            if(dev.cdTitleScrollKey!==scrollKey||measuredAt-(dev.cdTitleMeasuredAt||0)>3000){
+                dev.cdTitleScrollKey=scrollKey;dev.cdTitleMeasuredAt=measuredAt;
+                const distance=Math.max(0,title.scrollWidth-title.parentElement.clientWidth);
+                title.style.setProperty('--cd-scroll-distance',`${-distance}px`);title.classList.toggle('is-scrolling',distance>2&&dev.powered);
+            }
             const seconds=dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?appState.audio.context.currentTime-dev.demoStartedAt:0);
             const time=formatAudioTime(seconds).padStart(5,'0');
-            dev.el.querySelector('[data-cd-time]').textContent=time;
-            dev.el.querySelector('[data-cd-duration]').textContent=dev.audioBuffer?'/ '+formatAudioTime(dev.audioBuffer.duration).padStart(5,'0'):'DEMO';
-            dev.el.querySelector('[data-cd-status]').textContent=!dev.powered?'OFF':dev.state.playing?'▶ PLAY':'Ⅱ PAUSE';
-            dev.el.querySelector('[data-cd-repeat]').textContent=dev.state.repeat?'↻ REPEAT':'';
+            setTextIfChanged(dev.el.querySelector('[data-cd-time]'),time);
+            setTextIfChanged(dev.el.querySelector('[data-cd-duration]'),dev.audioBuffer?'/ '+formatAudioTime(dev.audioBuffer.duration).padStart(5,'0'):'DEMO');
+            setTextIfChanged(dev.el.querySelector('[data-cd-status]'),!dev.powered?'OFF':dev.state.playing?'▶ PLAY':'Ⅱ PAUSE');
+            setTextIfChanged(dev.el.querySelector('[data-cd-repeat]'),dev.state.repeat?'↻ REPEAT':'');
         }
+
 
         function stopFilePlayback(dev) {
             const playback = dev.filePlayback;

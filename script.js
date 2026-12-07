@@ -1265,15 +1265,17 @@ const Hardware = (() => {
                 drawFurnitureInteriorShadows(node,rack,source?.x||0,source?.y||0,source?.weight||0);
             }
         });
-        document.querySelectorAll('#audio-world .lighting-demo-target').forEach(device=>{
-            if(device.classList.contains('furniture-node'))return;
-            const visibleRect=device.getBoundingClientRect();
+        // Measure every device before the loop writes lighting properties: a measurement taken
+        // after those writes would force a full style and layout pass for each device.
+        const lightingTargets=[...document.querySelectorAll('#audio-world .lighting-demo-target')].filter(device=>!device.classList.contains('furniture-node'))
+            .map(device=>({device,visibleRect:device.getBoundingClientRect(),width:device.offsetWidth,height:device.offsetHeight,position:elementWorldPosition(device)}));
+        lightingTargets.forEach(({device,visibleRect,width:deviceWidth,height:deviceHeight,position:devicePosition})=>{
             if(visibleRect.right<viewport.left||visibleRect.left>viewport.right||visibleRect.bottom<viewport.top||visibleRect.top>viewport.bottom)return;
             let geometry=lightingGeometry.get(device);
             const orientation=device.dataset.adapterRotation||'';
-            if(!geometry||geometry.width!==device.offsetWidth||geometry.height!==device.offsetHeight||geometry.orientation!==orientation){
-                const scale=visibleRect.width/device.offsetWidth;
-                geometry={width:device.offsetWidth,height:device.offsetHeight,orientation,lastPosition:'',surfaces:[...device.querySelectorAll(':scope > .lighting-shadow-surface')].map(face=>{
+            if(!geometry||geometry.width!==deviceWidth||geometry.height!==deviceHeight||geometry.orientation!==orientation){
+                const scale=visibleRect.width/deviceWidth;
+                geometry={width:deviceWidth,height:deviceHeight,orientation,lastPosition:'',surfaces:[...device.querySelectorAll(':scope > .lighting-shadow-surface')].map(face=>{
                     const faceRect=face.getBoundingClientRect();
                     return {face,x:(faceRect.left-visibleRect.left)/scale,y:(faceRect.top-visibleRect.top)/scale,controls:[...face.querySelectorAll(lightingProjectedParts)].filter(control=>control.getClientRects().length).map(control=>{
                         const rect=control.getBoundingClientRect();
@@ -1282,7 +1284,7 @@ const Hardware = (() => {
                 })};
                 lightingGeometry.set(device,geometry);
             }
-            const {x:deviceX,y:deviceY}=elementWorldPosition(device);
+            const {x:deviceX,y:deviceY}=devicePosition;
             const centerX=deviceX+geometry.width/2,centerY=deviceY+geometry.height/2;
             const rack=furniture.find(item=>centerX>item.x+16&&centerX<item.x+item.width-16&&centerY>item.y+16&&centerY<item.y+item.height-16);
             const stackedAbove=stackTops.filter(upper=>upper.el!==device&&deviceY-upper.y-upper.height>=-.5&&deviceY-upper.y-upper.height<=20.5&&Math.min(deviceX+geometry.width,upper.x+upper.width)-Math.max(deviceX,upper.x)>=Math.min(geometry.width,upper.width)*.7);
@@ -1549,6 +1551,13 @@ const Hardware = (() => {
     return Object.freeze({knobs,buttons,screws,screw:screwMarkup,fasteners:mountScrews,frontFasteners,controlSizes,setControlSize,buttonSounds,movementSounds,movementSound,sliders,leds,plugs,accents,sizes,physics,updateAccents,updateLightingDemo,renderLightingDemo,sceneLightAt,demoMarkup,bindDemo,sourceTransport,setButtonLabel,button:skinButton,bindKnob,bindLinear,startControlDrag,slider,setLed,layout,materials:mountMaterials,preview,mount,sync,dispose,inspector,plugMarkup});
 })();
 
+        // One shared media query: animation loops read .matches every frame instead of
+        // creating a new MediaQueryList each time.
+        const reducedMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+        // Live displays refresh several times a second. Writing an identical value still
+        // invalidates style or layout and keeps the visual loop awake, so skip unchanged values.
+        function setAttributeIfChanged(element,name,value){if(element&&element.getAttribute(name)!==value)element.setAttribute(name,value);}
+        function setTextIfChanged(element,text){if(element&&element.textContent!==text)element.textContent=text;}
         // Code-only switch: set true and rebuild script.js to expose DEBUG equipment.
         const DEBUG_CATALOG_ENABLED=false;
         const DEFAULT_BACKDROP='loftIllustrated';
@@ -1669,7 +1678,7 @@ const Hardware = (() => {
             if(headphoneCalibrationTransitioning)return;
             const windowElement=headphoneCalibrationDialog.querySelector('.headphone-calibration-stage-window');
             const stage=document.getElementById('headphone-calibration-stage');
-            if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){update();return;}
+            if(reducedMotionQuery.matches){update();return;}
             headphoneCalibrationTransitioning=true;
             const ghost=stage.cloneNode(true);
             ghost.removeAttribute('id');ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
@@ -1983,28 +1992,43 @@ const Hardware = (() => {
         canvasTimeControl.innerHTML='<span>Hora do dia</span><select id="canvas-time" aria-label="Hora do dia">'+Object.entries(canvasTimeModes).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')+'</select>';
         let roomImageRequest=0,roomImageTarget='',roomBackdropTransitionTimer=0;
         function beginRoomBackdropTransition(){
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+            if(reducedMotionQuery.matches)return;
             roomBackdrop.classList.add('is-changing');
             clearTimeout(roomBackdropTransitionTimer);
             roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;roomBackdrop.classList.remove('is-changing');},900);
         }
+        // The room parallax properties are registered as non-inherited (app.css), so they are
+        // copied onto the backdrop layers that use them instead of invalidating every device
+        // inside #audio-world. #audio-world keeps the values for code that reads them.
+        const ROOM_PARALLAX_PROPERTIES=['--room-far-x','--room-far-y','--room-far-scale'];
+        function copyRoomParallax(element,properties=ROOM_PARALLAX_PROPERTIES){
+            for(const name of properties){const value=world.style.getPropertyValue(name);if(element.style.getPropertyValue(name)!==value)element.style.setProperty(name,value);}
+        }
+        // applyView measures the world and canvas once, before it writes, and shares the result
+        // here so positioning several room layers does not force a style and layout pass each.
+        let roomViewMetrics=null;
         function positionRoomImage(image,horizon){
             const imageHorizon=Number.isFinite(horizon)?horizon:Number(image.dataset.roomHorizon);
             if(!Number.isFinite(imageHorizon))return;
             image.dataset.roomHorizon=String(imageHorizon);
+            for(const element of [image,roomRain,roomRainStatic])copyRoomParallax(element);
             const farScale=parseFloat(world.style.getPropertyValue('--room-far-scale'))||1;
-            const shift=((ROOM_HORIZON_IMAGE_Y-imageHorizon)*world.offsetHeight*1.12/720*farScale).toFixed(1)+'px';
+            const shift=((ROOM_HORIZON_IMAGE_Y-imageHorizon)*(roomViewMetrics?.height??world.offsetHeight)*1.12/720*farScale).toFixed(1)+'px';
             image.style.setProperty('--room-horizon-shift',shift);roomRain.style.setProperty('--room-horizon-shift',shift);roomRainStatic.style.setProperty('--room-horizon-shift',shift);
             if(roomCoverageReady)updateRoomImageCoverage(image);
         }
         // Keep the authored image proportions, adding only the translation/scale needed
         // to cover the visible viewport and the transparent corners of the dock.
+        function measureRoomView(){
+            const style=getComputedStyle(canvas);
+            return {width:world.offsetWidth,height:world.offsetHeight,canvasWidth:canvas.clientWidth,canvasHeight:canvas.clientHeight,trayInset:parseFloat(style.getPropertyValue('--catalog-tray-inset')),depthBlur:parseFloat(style.getPropertyValue('--room-depth-blur'))};
+        }
         function updateRoomImageCoverage(image){
-            const style=getComputedStyle(canvas),width=world.offsetWidth,height=world.offsetHeight,zoom=view.zoom;
+            const metrics=roomViewMetrics||measureRoomView(),width=metrics.width,height=metrics.height,zoom=view.zoom;
             if(!width||!height||!zoom)return;
-            const cutout=Math.max(40,parseFloat(style.getPropertyValue('--catalog-tray-inset'))||25);
-            const bleed=Math.max(2/zoom,(parseFloat(style.getPropertyValue('--room-depth-blur'))||2)*3/zoom),left=(-view.x)/zoom-bleed,top=(-view.y)/zoom-bleed;
-            const right=(canvas.clientWidth-view.x)/zoom+bleed,bottom=(canvas.clientHeight+cutout-view.y)/zoom+bleed;
+            const cutout=Math.max(40,metrics.trayInset||25);
+            const bleed=Math.max(2/zoom,(metrics.depthBlur||2)*3/zoom),left=(-view.x)/zoom-bleed,top=(-view.y)/zoom-bleed;
+            const right=(metrics.canvasWidth-view.x)/zoom+bleed,bottom=(metrics.canvasHeight+cutout-view.y)/zoom+bleed;
             const farScale=parseFloat(world.style.getPropertyValue('--room-far-scale'))||1;
             const cover=Math.max(1,(right-left)/(width*1.12*farScale),(bottom-top)/(height*1.12*farScale));
             const farX=parseFloat(world.style.getPropertyValue('--room-far-x'))||0;
@@ -2026,7 +2050,7 @@ const Hardware = (() => {
             if(src===roomImageTarget){roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image,horizon));return;}
             roomImageTarget=src;
             const request=++roomImageRequest,images=[...roomBackdrop.querySelectorAll('.room-scene-image')];
-            if(!images[0].getAttribute('src')||appState.project.restoringProject||matchMedia('(prefers-reduced-motion: reduce)').matches){
+            if(!images[0].getAttribute('src')||appState.project.restoringProject||reducedMotionQuery.matches){
                 images.slice(1).forEach(image=>image.remove());
                 positionRoomImage(images[0],horizon);
                 images[0].src=src;images[0].classList.add('is-visible');
@@ -2099,7 +2123,7 @@ const Hardware = (() => {
                 const imageBounds=image.getBoundingClientRect(),canvasBounds=canvas.getBoundingClientRect();
                 const sceneZoom=imageBounds.width/Math.max(1,image.offsetWidth);
                 const offsetX=imageBounds.left-canvasBounds.left,offsetY=imageBounds.top-canvasBounds.top;
-                const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const reduced=reducedMotionQuery.matches;
                 roomMoteBeams.forEach(beam=>{
                     const scene=RoomScenes.scenes[beam.scene],glass=scene.glass[beam.windowIndex];
                     const window=scene.windows[beam.windowIndex];
@@ -2129,7 +2153,7 @@ const Hardware = (() => {
                 });
                 ctx.globalAlpha=1;
             }
-            if(!matchMedia('(prefers-reduced-motion: reduce)').matches)roomMoteTimer=setTimeout(()=>{roomMoteTimer=0;startRoomMotes();},42);
+            if(!reducedMotionQuery.matches)roomMoteTimer=setTimeout(()=>{roomMoteTimer=0;startRoomMotes();},42);
         }
         document.addEventListener('visibilitychange',()=>{
             roomBackdrop.classList.toggle('room-effects-paused',document.visibilityState!=='visible'||!!document.getElementById('home-menu')?.open);
@@ -2198,7 +2222,7 @@ const Hardware = (() => {
             function step(now){
                 const elapsed=Math.min(32,now-motion.lastTime||16);motion.lastTime=now;
                 const max=Math.max(0,element[extentKey]-element[sizeKey]);
-                if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+                if(reducedMotionQuery.matches){
                     motion.position=Math.max(0,Math.min(max,motion.target));motion.target=motion.position;
                 }else{
                     const amount=1-Math.pow(.78,elapsed/16.67);
@@ -2292,19 +2316,22 @@ const Hardware = (() => {
         function stopViewMotion(){cancelAnimationFrame(viewAnimation);viewAnimation=0;}
         function animateViewTo(target){
             stopViewMotion();
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches){Object.assign(view,target);applyView();return;}
+            if(reducedMotionQuery.matches){Object.assign(view,target);applyView();return;}
             const start={...view},started=performance.now();
             const tick=now=>{
-                const progress=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.max(0,Math.min(1,(now-started)/280)),ease=1-(1-progress)**3;
+                const progress=reducedMotionQuery.matches?1:Math.max(0,Math.min(1,(now-started)/280)),ease=1-(1-progress)**3;
                 for(const key of ['x','y','zoom'])view[key]=start[key]+(target[key]-start[key])*ease;
                 applyView();viewAnimation=progress<1?requestAnimationFrame(tick):0;
             };
             viewAnimation=requestAnimationFrame(tick);
         }
         function applyView() {
+            // Read every dimension before the first write below; reading after a write would force
+            // the browser to recompute style and layout synchronously on each pan or zoom event.
+            const metrics=measureRoomView();
             view.zoom = clampZoom(view.zoom);
-            view.x = Math.max(Math.min(0, canvas.clientWidth - world.offsetWidth * view.zoom), Math.min(0, view.x));
-            view.y = Math.max(Math.min(0, canvas.clientHeight - world.offsetHeight * view.zoom), Math.min(0, view.y));
+            view.x = Math.max(Math.min(0, metrics.canvasWidth - metrics.width * view.zoom), Math.min(0, view.x));
+            view.y = Math.max(Math.min(0, metrics.canvasHeight - metrics.height * view.zoom), Math.min(0, view.y));
             if(world.style.getPropertyValue('--canvas-zoom')!==String(view.zoom)){
                 world.style.setProperty('--canvas-zoom', view.zoom);
                 world.style.setProperty('--canvas-inverse-zoom', 1 / view.zoom);
@@ -2313,19 +2340,21 @@ const Hardware = (() => {
             const farScale=Math.max(.9,Math.min(1.08,1-(view.zoom-1)*.08));
             const floorScale=Math.max(.94,Math.min(1.04,1-(view.zoom-1)*.04));
             const scene=RoomScenes.scenes[appState.canvas.backdrop];
-            const horizonShift=(ROOM_HORIZON_IMAGE_Y-(scene?.horizon?.[appState.canvas.time]??ROOM_HORIZON_IMAGE_Y))*world.offsetHeight*1.12/720*farScale;
+            const horizonShift=(ROOM_HORIZON_IMAGE_Y-(scene?.horizon?.[appState.canvas.time]??ROOM_HORIZON_IMAGE_Y))*metrics.height*1.12/720*farScale;
             world.style.setProperty('--room-far-x',farX.toFixed(1)+'px');world.style.setProperty('--room-far-y',farY.toFixed(1)+'px');
             world.style.setProperty('--room-far-scale',farScale.toFixed(3));
             world.style.setProperty('--room-horizon-shift',horizonShift.toFixed(1)+'px');
-            roomCoverageReady=true;
-            roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));
             world.style.setProperty('--floor-parallax-x',(farX*.28).toFixed(1)+'px');
             world.style.setProperty('--floor-parallax-scale',floorScale.toFixed(3));
+            copyRoomParallax(wallLampLayer,[...ROOM_PARALLAX_PROPERTIES,'--room-horizon-shift']);
+            copyRoomParallax(floorShadows,['--floor-parallax-x','--floor-parallax-scale']);
+            roomCoverageReady=true;roomViewMetrics=metrics;
+            try{roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));}finally{roomViewMetrics=null;}
             world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
             document.getElementById('zoom-label').textContent = `${Math.round(view.zoom * 100)}%`;
             // Os cabos pertencem ao mundo transformado e acompanham o zoom sem redesenho.
             scheduleViewLighting();
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches)startRoomMotes();
+            if(reducedMotionQuery.matches)startRoomMotes();
             scheduleAppPreferencesSave();
         }
         new ResizeObserver(() => {stopViewMotion();applyView();}).observe(canvas);
@@ -2519,7 +2548,7 @@ const Hardware = (() => {
         const mobileCategoryNav=document.createElement('nav');mobileCategoryNav.className='mobile-category-nav';mobileCategoryNav.setAttribute('aria-label','Categorias de equipamentos');
         mobileCategoryNav.innerHTML='<button type="button" data-category-target="Fontes de áudio">Fontes</button><button type="button" data-category-target="Amplificadores">Amplificadores</button><button type="button" data-category-target="Caixas">Caixas</button><button type="button" data-category-target="Móveis">Móveis</button><button type="button" data-category-target="Iluminação">Iluminação</button>';
         equipmentCatalog.querySelector('.catalog-panel-header')?.appendChild(mobileCategoryNav);
-        mobileCategoryNav.addEventListener('click',event=>{const button=event.target.closest('[data-category-target]');if(!button)return;const title=button.dataset.categoryTarget,sections=[...equipmentCatalog.querySelectorAll('.flex-1.overflow-y-auto>.mb-6')],section=sections.find(candidate=>AudioSystemLanguage.sourceText(candidate.querySelector('h3')?.textContent.trim()||'').startsWith(title));section?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});
+        mobileCategoryNav.addEventListener('click',event=>{const button=event.target.closest('[data-category-target]');if(!button)return;const title=button.dataset.categoryTarget,sections=[...equipmentCatalog.querySelectorAll('.flex-1.overflow-y-auto>.mb-6')],section=sections.find(candidate=>AudioSystemLanguage.sourceText(candidate.querySelector('h3')?.textContent.trim()||'').startsWith(title));section?.scrollIntoView({behavior:reducedMotionQuery.matches?'auto':'smooth',block:'start'});});
 
         function syncDeviceSelection() {
             Object.values(appState.project.devices).forEach(dev => {
@@ -2925,7 +2954,7 @@ const Hardware = (() => {
             }));
             const equipment = boxes.filter(b => hasStackFeet(b.dev));
             const retainedFeet=new Set();
-            const reducedFeetMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reducedFeetMotion=reducedMotionQuery.matches;
             const nextSupports=new Map();
             equipment.forEach(upper => {
                 const turntable=TURNTABLE_TYPES.has(upper.dev.type);
@@ -3012,7 +3041,7 @@ const Hardware = (() => {
             const status=inspectorContent.querySelector('[data-adapter-rotation-status]');
             if(!canPlaceEquipment(dev,target.x,target.y)){
                 AudioAdapterDesign.layout(dev.el,dev.type,old);
-                const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const reduced=reducedMotionQuery.matches;
                 dev.adapterErrorMotion=dev.el.animate(reduced?[{opacity:1},{opacity:.65},{opacity:1}]:[0,-6,5,-4,3,-1,0].map(x=>({transform:`translateX(${x}px)`})),{duration:reduced?240:340,easing:'ease-out'});
                 if(status)status.textContent='Afaste o adaptador dos outros objetos para girar.';
                 return;
@@ -4437,7 +4466,7 @@ const Hardware = (() => {
             const points=[];
             for(let x=0;x<=180;x+=4){
                 const frequency=dev.state.radioFrequency+(x/180-.5)*1.8,signal=on&&dev.audioBuffer?radioReception(frequency,dev.state.radioStation):0;
-                const jitter=on&&!matchMedia('(prefers-reduced-motion: reduce)').matches?(Math.sin(x*1.73+now*.013)+Math.sin(x*.57-now*.009))*1.3*(1-signal):0;
+                const jitter=on&&!reducedMotionQuery.matches?(Math.sin(x*1.73+now*.013)+Math.sin(x*.57-now*.009))*1.3*(1-signal):0;
                 points.push(`${x?'L':'M'}${x} ${(21-signal*17-jitter).toFixed(2)}`);
             }
             screen.querySelector('[data-fm-spectrum]').setAttribute('d',points.join(' '));screen.querySelector('[data-fm-strength]').setAttribute('width',String(q*178));
@@ -4669,7 +4698,8 @@ const Hardware = (() => {
             }
         }
         function updateSignalHistory(now){
-            const panel=document.getElementById('signal-history-panel'),rect=panel?.getBoundingClientRect();
+            // Measure only an open panel; a closed one needs no layout read on every frame.
+            const panel=document.getElementById('signal-history-panel'),rect=panel?.open?panel.getBoundingClientRect():null;
             const visible=panel?.open&&panel.getClientRects().length&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth&&getComputedStyle(inspectorContent).visibility!=='hidden';
             const selected=appState.project.devices[appState.interface.selectedDeviceId];
             if(!visible||document.hidden||!selected||!appState.audio.context){if(signalHistoryRecords.size)disposeSignalHistory();return;}
@@ -4743,15 +4773,22 @@ const Hardware = (() => {
             const title=dev.el.querySelector('[data-cd-title]');if(!title)return;
             const name=dev.audioBuffer?(dev.trackTitle||dev.fileName?.replace(/\.[^.]+$/,'')||'FAIXA 01'):'DEMONSTRAÇÃO';
             if(title.textContent!==name){title.textContent=name;title.parentElement.title=name;}
-            const distance=Math.max(0,title.scrollWidth-title.parentElement.clientWidth);
-            title.style.setProperty('--cd-scroll-distance',`${-distance}px`);title.classList.toggle('is-scrolling',distance>2&&dev.powered);
+            // This runs several times a second: measure the title when its text or power changes
+            // (and every few seconds, for late font loads), and write only values that differ.
+            const scrollKey=name+'|'+dev.powered,measuredAt=performance.now();
+            if(dev.cdTitleScrollKey!==scrollKey||measuredAt-(dev.cdTitleMeasuredAt||0)>3000){
+                dev.cdTitleScrollKey=scrollKey;dev.cdTitleMeasuredAt=measuredAt;
+                const distance=Math.max(0,title.scrollWidth-title.parentElement.clientWidth);
+                title.style.setProperty('--cd-scroll-distance',`${-distance}px`);title.classList.toggle('is-scrolling',distance>2&&dev.powered);
+            }
             const seconds=dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?appState.audio.context.currentTime-dev.demoStartedAt:0);
             const time=formatAudioTime(seconds).padStart(5,'0');
-            dev.el.querySelector('[data-cd-time]').textContent=time;
-            dev.el.querySelector('[data-cd-duration]').textContent=dev.audioBuffer?'/ '+formatAudioTime(dev.audioBuffer.duration).padStart(5,'0'):'DEMO';
-            dev.el.querySelector('[data-cd-status]').textContent=!dev.powered?'OFF':dev.state.playing?'▶ PLAY':'Ⅱ PAUSE';
-            dev.el.querySelector('[data-cd-repeat]').textContent=dev.state.repeat?'↻ REPEAT':'';
+            setTextIfChanged(dev.el.querySelector('[data-cd-time]'),time);
+            setTextIfChanged(dev.el.querySelector('[data-cd-duration]'),dev.audioBuffer?'/ '+formatAudioTime(dev.audioBuffer.duration).padStart(5,'0'):'DEMO');
+            setTextIfChanged(dev.el.querySelector('[data-cd-status]'),!dev.powered?'OFF':dev.state.playing?'▶ PLAY':'Ⅱ PAUSE');
+            setTextIfChanged(dev.el.querySelector('[data-cd-repeat]'),dev.state.repeat?'↻ REPEAT':'');
         }
+
 
         function stopFilePlayback(dev) {
             const playback = dev.filePlayback;
@@ -5691,8 +5728,8 @@ const Hardware = (() => {
                 const vu=audioDb(dev.vuEnvelope?.[channel]||0)+18,silent=(dev.vuEnvelope?.[channel]||0)<.000001,lit=dev.powered?Math.round(Math.max(0,Math.min(1,(vu+20)/23))*46):0;
                 const bar=screen.querySelector(`[data-bench-lcd-bar="${channel}"]`);
                 [...bar.children].forEach((segment,index)=>segment.classList.toggle('is-lit',index<lit));
-                const value=screen.querySelector(`[data-bench-lcd-value="${channel}"]`);value.textContent=!dev.powered?'—':silent?'−∞':(vu>0?'+':'')+vu.toFixed(1);
-                bar.setAttribute('aria-valuenow',String(Math.max(-20,Math.min(3,vu))));bar.setAttribute('aria-valuetext',!dev.powered?'Desligado':silent?'Sem sinal':vu.toFixed(1)+' VU, zero em menos 18 dBFS');
+                setTextIfChanged(screen.querySelector(`[data-bench-lcd-value="${channel}"]`),!dev.powered?'—':silent?'−∞':(vu>0?'+':'')+vu.toFixed(1));
+                setAttributeIfChanged(bar,'aria-valuenow',String(Math.max(-20,Math.min(3,vu))));setAttributeIfChanged(bar,'aria-valuetext',!dev.powered?'Desligado':silent?'Sem sinal':vu.toFixed(1)+' VU, zero em menos 18 dBFS');
             });
             screen.querySelector('[data-bench-clip]').classList.toggle('is-clipping',dev.powered&&now<(dev.meters?.clipUntil||0));
         }
@@ -5849,7 +5886,7 @@ const Hardware = (() => {
         let lastTransportFrame;
         function updateTransportMotion(now){
             const elapsed=lastTransportFrame==null?0:Math.max(0,Math.min(.1,(now-lastTransportFrame)/1000));lastTransportFrame=now;
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             Object.values(appState.project.devices).forEach(dev=>{
                 if(dev.type==='tapeDeck'&&dev.meters?.visible!==false)updateTapeReels(dev,tapePosition(dev),elapsed,isSourceRunning(dev));
                 if(!TURNTABLE_TYPES.has(dev.type))return;
@@ -5883,7 +5920,7 @@ const Hardware = (() => {
         function updateTapeReels(dev,seconds,elapsed,running){
             const duration=dev.audioBuffer?.duration||180;
             const target=Math.max(0,Math.min(duration,seconds));
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             const previous=dev.tapeVisualPosition??target;
             const difference=target-previous;
             const visual=reduced||Math.abs(difference)<.03?target:previous+difference*(1-Math.exp(-elapsed/.22));
@@ -5952,9 +5989,9 @@ const Hardware = (() => {
                     if(dev.type==='tapeDeck'||BENCH_METER_TYPES.has(dev.type)){
                         const vu=audioDb(dev.vuEnvelope[channel])+18;
                         const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46);
-                        needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,tapeVuAngle(vu),now,-48)} 50 62)`);
-                        needle.parentElement.setAttribute('aria-label',`VU ${channel?'R':'L'}: ${Number.isFinite(vu)?vu.toFixed(1):'menos infinito'} VU; referência 0 VU = −18 dBFS`);
-                    }else {const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46);needle.style.transform=`rotate(${calibration??dampedNeedle(needle,-48+Math.max(0,Math.min(1,(audioDb(level)+48)/48))*94,now,-48)}deg)`;}
+                        setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,tapeVuAngle(vu),now,-48)} 50 62)`);
+                        setAttributeIfChanged(needle.parentElement,'aria-label',`VU ${channel?'R':'L'}: ${Number.isFinite(vu)?vu.toFixed(1):'menos infinito'} VU; referência 0 VU = −18 dBFS`);
+                    }else {const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46),transform=`rotate(${calibration??dampedNeedle(needle,-48+Math.max(0,Math.min(1,(audioDb(level)+48)/48))*94,now,-48)}deg)`;if(needle.dataset.liveTransform!==transform){needle.dataset.liveTransform=transform;needle.style.transform=transform;}}
                 });
                 if(dev.type==='tapeDeck'){
                     const running=isSourceRunning(dev);dev.el.classList.toggle('tape-running',running);
@@ -5966,9 +6003,10 @@ const Hardware = (() => {
                 for(let i=0;i<l.data.length;i++){lr+=l.data[i]*r.data[i];ll+=l.data[i]**2;rr+=r.data[i]**2;}
                 const correlation=dev.powered&&appState.audio.context.state==='running'&&ll>1e-7&&rr>1e-7?Math.max(-1,Math.min(1,lr/Math.sqrt(ll*rr))):null;
                 const label=correlation===null?'SEM SINAL':correlation.toFixed(2);
-                dev.el.querySelector('[data-correlation-value]').textContent='CORR · '+label;
-                const dot=dev.el.querySelector('[data-correlation-dot]');dot.style.left=`${((correlation??0)+1)*50}%`;dot.style.opacity=correlation===null?'.2':'1';dot.style.background=correlation!==null&&correlation<0?'#f87171':'#6ee7b7';
-                if(appState.interface.selectedDeviceId===dev.id){const output=document.getElementById('bench-inspector-correlation');if(output)output.textContent=label;}
+                setTextIfChanged(dev.el.querySelector('[data-correlation-value]'),'CORR · '+label);
+                const dot=dev.el.querySelector('[data-correlation-dot]'),dotState=`${((correlation??0)+1)*50}|${correlation===null}|${correlation!==null&&correlation<0}`;
+                if(dot.dataset.correlationState!==dotState){dot.dataset.correlationState=dotState;dot.style.left=`${((correlation??0)+1)*50}%`;dot.style.opacity=correlation===null?'.2':'1';dot.style.background=correlation!==null&&correlation<0?'#f87171':'#6ee7b7';}
+                if(appState.interface.selectedDeviceId===dev.id)setTextIfChanged(document.getElementById('bench-inspector-correlation'),label);
                 const signals=[l,r].map(tap=>{const data=tap.frequencyData||=(new Float32Array(tap.analyzer.frequencyBinCount));tap.analyzer.getFloatFrequencyData(data);return data;});
                 drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'),signals,appState.audio.context.sampleRate,dev.powered&&appState.audio.context.state==='running');
             });
@@ -6036,7 +6074,7 @@ const Hardware = (() => {
             screen.querySelector('[data-signal-channel]').textContent=`${s.signalChannel==='both'?'L + R':s.signalChannel} · NÍVEL ${s.signalLevel}/10${s.signalMode==='sweep'?' · '+s.sweepSeconds+' s':''}`;
             screen.querySelector('.signal-sweep-track').hidden=s.signalMode!=='sweep'||!dev.powered;
             screen.querySelector('[data-signal-progress]').style.transform=`scaleX(${progress})`;
-            const phase=running&&!matchMedia('(prefers-reduced-motion: reduce)').matches?appState.audio.context.currentTime*2:0,cycles=1+Math.max(0,Math.min(1,Math.log10(frequency/20)/3))*7,amplitude=dev.powered?s.signalLevel/10*9:0;
+            const phase=running&&!reducedMotionQuery.matches?appState.audio.context.currentTime*2:0,cycles=1+Math.max(0,Math.min(1,Math.log10(frequency/20)/3))*7,amplitude=dev.powered?s.signalLevel/10*9:0;
             const points=[];for(let x=0;x<=180;x+=3){const wave=s.signalMode==='pink'?(Math.sin(x*1.73+phase)*.4+Math.sin(x*.41+phase*.7)*.35+Math.sin(x*.097+phase*.2)*.25):Math.sin(x/180*Math.PI*2*cycles-phase);points.push(`${x===0?'M':'L'}${x} ${(11-wave*amplitude).toFixed(2)}`);}
             screen.querySelector('[data-signal-wave]').setAttribute('d',points.join(' '));
             if(dev.type==='signalGeneratorVintage')drawVintageSignalDisplay(dev,{frequency,running,progress,phase,cycles});
@@ -6416,7 +6454,7 @@ const Hardware = (() => {
                 if(dev.type==='prePrecision')dev.el.querySelectorAll('[data-precision-needle]').forEach((needle,i)=>{
                     const db=audioDb(dev.powered?dev.meters?.levels[i]||0:0),angle=-55+Math.max(0,Math.min(1,(db+40)/43))*110;
                     const calibration=deviceGaugeCalibrationAngle(dev,now,-55,55);
-                    needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,angle,now,-55).toFixed(3)} 64 77)`);
+                    setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,angle,now,-55).toFixed(3)} 64 77)`);
                 });
             });
         }
@@ -6550,8 +6588,8 @@ const Hardware = (() => {
                     const load=dev.channelLoads?.[i?'R':'L']??Infinity,watts=wattsAtLoad(dev.integratedEnvelope[i],load);
                     const fraction=Math.max(.0001,Math.min(1,watts/dev.state.ratedWatts));
                     const calibration=deviceGaugeCalibrationAngle(dev,now,-48,48);
-                    needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,-48+(Math.log10(fraction)+4)*24,now,-48)} 50 62)`);
-                    needle.parentElement.setAttribute('aria-label',`Potência simulada ${i?'R':'L'}: ${watts.toFixed(2)} W`);
+                    setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,-48+(Math.log10(fraction)+4)*24,now,-48)} 50 62)`);
+                    setAttributeIfChanged(needle.parentElement,'aria-label',`Potência simulada ${i?'R':'L'}: ${watts.toFixed(2)} W`);
                 });
             });
         }
@@ -6686,10 +6724,10 @@ const Hardware = (() => {
                 dev.biasVisual??=-100;
                 const response=target>dev.biasVisual?.22:.65;
                 const calibration=deviceGaugeCalibrationAngle(dev,now,-100,84);
-                dev.biasVisual=calibration??(matchMedia('(prefers-reduced-motion: reduce)').matches?target:dev.biasVisual+(target-dev.biasVisual)*(1-Math.exp(-elapsed/response)));
-                needle.setAttribute('transform',`rotate(${dev.biasVisual} 60 62)`);
-                needle.closest('svg').setAttribute('aria-label',`Potência de saída simulada: ${watts.toFixed(2)} W, maior nível entre os canais A e B`);
-                needle.closest('.bias-meter').title=`${watts.toFixed(2)} W · maior nível entre A e B`;
+                dev.biasVisual=calibration??(reducedMotionQuery.matches?target:dev.biasVisual+(target-dev.biasVisual)*(1-Math.exp(-elapsed/response)));
+                setAttributeIfChanged(needle,'transform',`rotate(${dev.biasVisual} 60 62)`);
+                setAttributeIfChanged(needle.closest('svg'),'aria-label',`Potência de saída simulada: ${watts.toFixed(2)} W, maior nível entre os canais A e B`);
+                setAttributeIfChanged(needle.closest('.bias-meter'),'title',`${watts.toFixed(2)} W · maior nível entre A e B`);
 
             });
         }
@@ -8072,7 +8110,7 @@ const Hardware = (() => {
         }
 
         const powerOnAnimations=new WeakMap();
-        const powerMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+        const powerMotionPreference=reducedMotionQuery;
         function deviceGaugeCalibrationAngle(dev,now,rest,maximum){
             const calibration=dev.gaugeCalibration;if(!calibration)return null;
             const elapsed=now-calibration.startedAt,duration=calibration.duration;
@@ -9104,7 +9142,7 @@ const Hardware = (() => {
                         cancel();targets.forEach(p=>{p.dev.el.style.left=`${p.x}px`;p.dev.el.style.top=`${p.y}px`;});
                     };
                     movingDevices.forEach(item=>item.cancelPlacementMotion=cancelMotion);
-                    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    const reducedMotion = reducedMotionQuery.matches;
                     const animate = now => {
                         frame=0;
                         if (!targets.every(p=>appState.project.devices[p.dev.id])) return;
@@ -9306,7 +9344,7 @@ const Hardware = (() => {
         function showDiscardCloud(x,y){
             const cloud=document.createElement('div');cloud.className='discard-cloud';cloud.setAttribute('aria-hidden','true');
             cloud.style.left=x+'px';cloud.style.top=y+'px';document.body.appendChild(cloud);
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             for(let i=0;i<(reduced?8:28);i++){
                 const fine=i>=16;
                 const puff=document.createElement('i'),angle=i/28*Math.PI*2+Math.random()*.5,distance=fine?38+Math.random()*35:16+Math.random()*35,size=fine?4+Math.random()*9:18+Math.random()*25;
@@ -9818,7 +9856,8 @@ const Hardware = (() => {
         window.addEventListener('resize',scheduleInspectorPosition,{passive:true});
         const inspectorLayoutObserver=new ResizeObserver(scheduleInspectorPosition);
         for(const element of [inspectorLayer,inspectorWindow,equipmentCatalog,document.getElementById('app-topbar')])inspectorLayoutObserver.observe(element);
-        window.addEventListener('pointermove',scheduleInspectorPosition,{passive:true});
+        // Hovering moves nothing the panel follows; only drags, pans, pinches and click-to-place pickups do.
+        window.addEventListener('pointermove',event=>{if(event.buttons||event.pointerType==='touch'||document.body.classList.contains('equipment-cursor-placement'))scheduleInspectorPosition();},{passive:true});
         window.addEventListener('wheel',scheduleInspectorPosition,{passive:true});
         const parameterlessDeviceTypes=new Set(['cdCollection','pendantLamp','wallLampCage','wallLampDome']);
         const inspectorTitle=document.getElementById('inspector-title');
@@ -11044,9 +11083,16 @@ const Hardware = (() => {
             const partial=affectedDeviceIds instanceof Set&&!appState.preferences.orthogonalCables;
             rightAngleLanes=appState.preferences.orthogonalCables?[]:null;
             rightAngleObstacles=rightAngleLanes?collectRightAngleObstacles():null;
-            appState.project.connections.forEach(c => {
-                if(partial){const [from,to]=connectionDevices(c);if(!affectedDeviceIds.has(from)&&!affectedDeviceIds.has(to))return;}
-                const p1 = document.getElementById(c.outId); const p2 = document.getElementById(c.inId);
+            // Measure all port positions first, then draw: drawing a cable between two
+            // measurements would force the browser to lay out the page again for every cable.
+            const portCenters=new Map();
+            const affected=appState.project.connections.filter(c=>{
+                if(partial){const [from,to]=connectionDevices(c);if(!affectedDeviceIds.has(from)&&!affectedDeviceIds.has(to))return false;}
+                for(const id of [c.outId,c.inId]){if(!portCenters.has(id)){const port=document.getElementById(id);portCenters.set(id,port?getPortCenter(port):null);}}
+                return true;
+            });
+            affected.forEach(c => {
+                const p1 = portCenters.get(c.outId); const p2 = portCenters.get(c.inId);
                 c.el.dataset.slack=String(c.slack??5);
                 let settle=0;
                 if(c.seatStarted!=null){
@@ -11061,7 +11107,7 @@ const Hardware = (() => {
                         settle=Math.sin(progress*Math.PI*2)*3*(1-progress);
                     }
                 }
-                if(p1 && p2) drawCable(c.el, getPortCenter(p1), getPortCenter(p2), [], c.type, {x:0,y:settle}, getCableBundleOffset(c));
+                if(p1 && p2) drawCable(c.el, p1, p2, [], c.type, {x:0,y:settle}, getCableBundleOffset(c));
                 applyCableAppearance(c);
             });
             rightAngleLanes=null;rightAngleObstacles=null;
@@ -11341,7 +11387,7 @@ const Hardware = (() => {
                 dragPhysics.frameTime=now;
                 const target=dragPhysics.activeTarget;
                 const previous=dragPhysics.displayedTarget||target;
-                const blend=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-dt/(hoveredTargetPort?45:18));
+                const blend=reducedMotionQuery.matches?1:1-Math.exp(-dt/(hoveredTargetPort?45:18));
                 dragPhysics.displayedTarget=hoveredTargetPort?{x:previous.x+(target.x-previous.x)*blend,y:previous.y+(target.y-previous.y)*blend}:{...target};
                 const springK = 0.095; // Força restauradora suave da gravidade
                 const damping = 0.80;  // Amortecimento alto para dissipar o movimento sem efeito "elástico/mola"
@@ -11453,7 +11499,7 @@ const Hardware = (() => {
             item.turntableId=dev.id;item.dragStart=null;dev.spotifyVinyl=item;dev.spotifyNeedsRestart=true;if(dev.type==='turntableLinear'&&dev.state.tt?.disc==='none'){dev.state.tt.disc='lp';dev.refreshTurntable?.();}dev.setLidOpen?.(true);dev.el.classList.add('spotify-vinyl-placing');const center=vinylPlatterCenter(dev);moveSpotifyVinyl(item,center.x-SPOTIFY_VINYL_SIZE/2,center.y-6);
             item.el.classList.toggle('is-linear',dev.type==='turntableLinear');item.el.classList.add('is-on-platter');
             const finish=()=>{dev.el.classList.remove('spotify-vinyl-placing');GuidedAccess.notify();};
-            if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+            if(animate&&!reducedMotionQuery.matches){
                 const dx=fromX-item.x,dy=fromY-item.y;
                 item.el.animate([{transform:`translate(${dx}px,${dy}px) scaleY(32)`,opacity:.85,offset:0},{transform:'translate(0,-54px) scaleY(.16)',opacity:1,offset:.42},{transform:'translate(0,0) scaleY(1)',opacity:1,offset:1}],{duration:900,easing:'cubic-bezier(.2,.7,.22,1)'}).finished.then(finish,finish);
             }else finish();
@@ -12084,7 +12130,7 @@ const Hardware = (() => {
             const previous=[...homeMenu.querySelectorAll('.home-environment-layer')];
             homePaletteTokens.forEach(key=>homeMenu.style.setProperty('--ui-'+key,colors[key]));
             homeMenu.insertBefore(layer,homeMenu.querySelector('.home-shell'));
-            const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:500;
+            const duration=reducedMotionQuery.matches?0:500;
             const fade=layer.animate([{opacity:0},{opacity:1}],{duration,easing:'ease-in-out'});
             await fade.finished.catch(()=>{});
             previous.forEach(old=>old.remove());

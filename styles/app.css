@@ -3785,6 +3785,14 @@
 .room-grid-overlay {position:absolute;inset:0;z-index:5;pointer-events:none;}
 #canvas[data-theme="scene"][data-grid="dots"] .room-grid-overlay {background:radial-gradient(circle at .5px .5px,#dce7df66 1px,transparent 1.5px) 0 0/20px 20px;}
 #canvas[data-theme="scene"][data-grid="lines"] .room-grid-overlay {background:linear-gradient(to right,#dce7df30 1px,transparent 1px),linear-gradient(to bottom,#dce7df30 1px,transparent 1px);background-size:20px 20px;}
+/* Room parallax values change on every pan and zoom. Registered as non-inherited, they no longer
+   invalidate the style of every device inside #audio-world; applyView copies them onto the layers below. */
+@property --room-far-x {syntax:'*';inherits:false;}
+@property --room-far-y {syntax:'*';inherits:false;}
+@property --room-far-scale {syntax:'*';inherits:false;}
+@property --room-horizon-shift {syntax:'*';inherits:false;}
+@property --floor-parallax-x {syntax:'*';inherits:false;}
+@property --floor-parallax-scale {syntax:'*';inherits:false;}
 .room-scene-image {position:absolute;inset:-12% -6% 0;width:112%;max-width:none;height:112%;display:block;object-fit:fill;opacity:0;transform-origin:50% 100%;transform:translate(calc(var(--room-far-x,0px) + var(--room-cover-x,0px)),calc(var(--room-far-y,0px) + var(--room-image-drop,0px) + var(--room-horizon-shift,0px) + var(--room-cover-y,0px))) scale(calc(var(--room-far-scale,1) * var(--room-cover-scale,1)));transition:opacity 1000ms ease-in-out;}
 #room-backdrop.is-changing .room-scene-image {transition:opacity 760ms ease-in-out;}
 .room-scene-image.is-visible {opacity:.9;}

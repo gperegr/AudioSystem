@@ -1,5 +1,12 @@
 /* Application state, preferences, dialogs, and headphone calibration. */
 
+        // One shared media query: animation loops read .matches every frame instead of
+        // creating a new MediaQueryList each time.
+        const reducedMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+        // Live displays refresh several times a second. Writing an identical value still
+        // invalidates style or layout and keeps the visual loop awake, so skip unchanged values.
+        function setAttributeIfChanged(element,name,value){if(element&&element.getAttribute(name)!==value)element.setAttribute(name,value);}
+        function setTextIfChanged(element,text){if(element&&element.textContent!==text)element.textContent=text;}
         // Code-only switch: set true and rebuild script.js to expose DEBUG equipment.
         const DEBUG_CATALOG_ENABLED=false;
         const DEFAULT_BACKDROP='loftIllustrated';
@@ -120,7 +127,7 @@
             if(headphoneCalibrationTransitioning)return;
             const windowElement=headphoneCalibrationDialog.querySelector('.headphone-calibration-stage-window');
             const stage=document.getElementById('headphone-calibration-stage');
-            if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){update();return;}
+            if(reducedMotionQuery.matches){update();return;}
             headphoneCalibrationTransitioning=true;
             const ghost=stage.cloneNode(true);
             ghost.removeAttribute('id');ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));

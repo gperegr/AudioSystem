@@ -74,7 +74,8 @@
             }
         }
         function updateSignalHistory(now){
-            const panel=document.getElementById('signal-history-panel'),rect=panel?.getBoundingClientRect();
+            // Measure only an open panel; a closed one needs no layout read on every frame.
+            const panel=document.getElementById('signal-history-panel'),rect=panel?.open?panel.getBoundingClientRect():null;
             const visible=panel?.open&&panel.getClientRects().length&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth&&getComputedStyle(inspectorContent).visibility!=='hidden';
             const selected=appState.project.devices[appState.interface.selectedDeviceId];
             if(!visible||document.hidden||!selected||!appState.audio.context){if(signalHistoryRecords.size)disposeSignalHistory();return;}

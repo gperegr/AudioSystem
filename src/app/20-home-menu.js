@@ -83,7 +83,7 @@
             const previous=[...homeMenu.querySelectorAll('.home-environment-layer')];
             homePaletteTokens.forEach(key=>homeMenu.style.setProperty('--ui-'+key,colors[key]));
             homeMenu.insertBefore(layer,homeMenu.querySelector('.home-shell'));
-            const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:500;
+            const duration=reducedMotionQuery.matches?0:500;
             const fade=layer.animate([{opacity:0},{opacity:1}],{duration,easing:'ease-in-out'});
             await fade.finished.catch(()=>{});
             previous.forEach(old=>old.remove());

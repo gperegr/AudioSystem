@@ -29,8 +29,8 @@
                 const vu=audioDb(dev.vuEnvelope?.[channel]||0)+18,silent=(dev.vuEnvelope?.[channel]||0)<.000001,lit=dev.powered?Math.round(Math.max(0,Math.min(1,(vu+20)/23))*46):0;
                 const bar=screen.querySelector(`[data-bench-lcd-bar="${channel}"]`);
                 [...bar.children].forEach((segment,index)=>segment.classList.toggle('is-lit',index<lit));
-                const value=screen.querySelector(`[data-bench-lcd-value="${channel}"]`);value.textContent=!dev.powered?'—':silent?'−∞':(vu>0?'+':'')+vu.toFixed(1);
-                bar.setAttribute('aria-valuenow',String(Math.max(-20,Math.min(3,vu))));bar.setAttribute('aria-valuetext',!dev.powered?'Desligado':silent?'Sem sinal':vu.toFixed(1)+' VU, zero em menos 18 dBFS');
+                setTextIfChanged(screen.querySelector(`[data-bench-lcd-value="${channel}"]`),!dev.powered?'—':silent?'−∞':(vu>0?'+':'')+vu.toFixed(1));
+                setAttributeIfChanged(bar,'aria-valuenow',String(Math.max(-20,Math.min(3,vu))));setAttributeIfChanged(bar,'aria-valuetext',!dev.powered?'Desligado':silent?'Sem sinal':vu.toFixed(1)+' VU, zero em menos 18 dBFS');
             });
             screen.querySelector('[data-bench-clip]').classList.toggle('is-clipping',dev.powered&&now<(dev.meters?.clipUntil||0));
         }
@@ -187,7 +187,7 @@
         let lastTransportFrame;
         function updateTransportMotion(now){
             const elapsed=lastTransportFrame==null?0:Math.max(0,Math.min(.1,(now-lastTransportFrame)/1000));lastTransportFrame=now;
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             Object.values(appState.project.devices).forEach(dev=>{
                 if(dev.type==='tapeDeck'&&dev.meters?.visible!==false)updateTapeReels(dev,tapePosition(dev),elapsed,isSourceRunning(dev));
                 if(!TURNTABLE_TYPES.has(dev.type))return;
@@ -221,7 +221,7 @@
         function updateTapeReels(dev,seconds,elapsed,running){
             const duration=dev.audioBuffer?.duration||180;
             const target=Math.max(0,Math.min(duration,seconds));
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             const previous=dev.tapeVisualPosition??target;
             const difference=target-previous;
             const visual=reduced||Math.abs(difference)<.03?target:previous+difference*(1-Math.exp(-elapsed/.22));
@@ -290,9 +290,9 @@
                     if(dev.type==='tapeDeck'||BENCH_METER_TYPES.has(dev.type)){
                         const vu=audioDb(dev.vuEnvelope[channel])+18;
                         const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46);
-                        needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,tapeVuAngle(vu),now,-48)} 50 62)`);
-                        needle.parentElement.setAttribute('aria-label',`VU ${channel?'R':'L'}: ${Number.isFinite(vu)?vu.toFixed(1):'menos infinito'} VU; referência 0 VU = −18 dBFS`);
-                    }else {const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46);needle.style.transform=`rotate(${calibration??dampedNeedle(needle,-48+Math.max(0,Math.min(1,(audioDb(level)+48)/48))*94,now,-48)}deg)`;}
+                        setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,tapeVuAngle(vu),now,-48)} 50 62)`);
+                        setAttributeIfChanged(needle.parentElement,'aria-label',`VU ${channel?'R':'L'}: ${Number.isFinite(vu)?vu.toFixed(1):'menos infinito'} VU; referência 0 VU = −18 dBFS`);
+                    }else {const calibration=deviceGaugeCalibrationAngle(dev,now,-48,46),transform=`rotate(${calibration??dampedNeedle(needle,-48+Math.max(0,Math.min(1,(audioDb(level)+48)/48))*94,now,-48)}deg)`;if(needle.dataset.liveTransform!==transform){needle.dataset.liveTransform=transform;needle.style.transform=transform;}}
                 });
                 if(dev.type==='tapeDeck'){
                     const running=isSourceRunning(dev);dev.el.classList.toggle('tape-running',running);
@@ -304,9 +304,10 @@
                 for(let i=0;i<l.data.length;i++){lr+=l.data[i]*r.data[i];ll+=l.data[i]**2;rr+=r.data[i]**2;}
                 const correlation=dev.powered&&appState.audio.context.state==='running'&&ll>1e-7&&rr>1e-7?Math.max(-1,Math.min(1,lr/Math.sqrt(ll*rr))):null;
                 const label=correlation===null?'SEM SINAL':correlation.toFixed(2);
-                dev.el.querySelector('[data-correlation-value]').textContent='CORR · '+label;
-                const dot=dev.el.querySelector('[data-correlation-dot]');dot.style.left=`${((correlation??0)+1)*50}%`;dot.style.opacity=correlation===null?'.2':'1';dot.style.background=correlation!==null&&correlation<0?'#f87171':'#6ee7b7';
-                if(appState.interface.selectedDeviceId===dev.id){const output=document.getElementById('bench-inspector-correlation');if(output)output.textContent=label;}
+                setTextIfChanged(dev.el.querySelector('[data-correlation-value]'),'CORR · '+label);
+                const dot=dev.el.querySelector('[data-correlation-dot]'),dotState=`${((correlation??0)+1)*50}|${correlation===null}|${correlation!==null&&correlation<0}`;
+                if(dot.dataset.correlationState!==dotState){dot.dataset.correlationState=dotState;dot.style.left=`${((correlation??0)+1)*50}%`;dot.style.opacity=correlation===null?'.2':'1';dot.style.background=correlation!==null&&correlation<0?'#f87171':'#6ee7b7';}
+                if(appState.interface.selectedDeviceId===dev.id)setTextIfChanged(document.getElementById('bench-inspector-correlation'),label);
                 const signals=[l,r].map(tap=>{const data=tap.frequencyData||=(new Float32Array(tap.analyzer.frequencyBinCount));tap.analyzer.getFloatFrequencyData(data);return data;});
                 drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'),signals,appState.audio.context.sampleRate,dev.powered&&appState.audio.context.state==='running');
             });
@@ -374,7 +375,7 @@
             screen.querySelector('[data-signal-channel]').textContent=`${s.signalChannel==='both'?'L + R':s.signalChannel} · NÍVEL ${s.signalLevel}/10${s.signalMode==='sweep'?' · '+s.sweepSeconds+' s':''}`;
             screen.querySelector('.signal-sweep-track').hidden=s.signalMode!=='sweep'||!dev.powered;
             screen.querySelector('[data-signal-progress]').style.transform=`scaleX(${progress})`;
-            const phase=running&&!matchMedia('(prefers-reduced-motion: reduce)').matches?appState.audio.context.currentTime*2:0,cycles=1+Math.max(0,Math.min(1,Math.log10(frequency/20)/3))*7,amplitude=dev.powered?s.signalLevel/10*9:0;
+            const phase=running&&!reducedMotionQuery.matches?appState.audio.context.currentTime*2:0,cycles=1+Math.max(0,Math.min(1,Math.log10(frequency/20)/3))*7,amplitude=dev.powered?s.signalLevel/10*9:0;
             const points=[];for(let x=0;x<=180;x+=3){const wave=s.signalMode==='pink'?(Math.sin(x*1.73+phase)*.4+Math.sin(x*.41+phase*.7)*.35+Math.sin(x*.097+phase*.2)*.25):Math.sin(x/180*Math.PI*2*cycles-phase);points.push(`${x===0?'M':'L'}${x} ${(11-wave*amplitude).toFixed(2)}`);}
             screen.querySelector('[data-signal-wave]').setAttribute('d',points.join(' '));
             if(dev.type==='signalGeneratorVintage')drawVintageSignalDisplay(dev,{frequency,running,progress,phase,cycles});

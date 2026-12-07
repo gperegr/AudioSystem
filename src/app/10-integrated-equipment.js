@@ -278,7 +278,7 @@
                 if(dev.type==='prePrecision')dev.el.querySelectorAll('[data-precision-needle]').forEach((needle,i)=>{
                     const db=audioDb(dev.powered?dev.meters?.levels[i]||0:0),angle=-55+Math.max(0,Math.min(1,(db+40)/43))*110;
                     const calibration=deviceGaugeCalibrationAngle(dev,now,-55,55);
-                    needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,angle,now,-55).toFixed(3)} 64 77)`);
+                    setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,angle,now,-55).toFixed(3)} 64 77)`);
                 });
             });
         }
@@ -412,8 +412,8 @@
                     const load=dev.channelLoads?.[i?'R':'L']??Infinity,watts=wattsAtLoad(dev.integratedEnvelope[i],load);
                     const fraction=Math.max(.0001,Math.min(1,watts/dev.state.ratedWatts));
                     const calibration=deviceGaugeCalibrationAngle(dev,now,-48,48);
-                    needle.setAttribute('transform',`rotate(${calibration??dampedNeedle(needle,-48+(Math.log10(fraction)+4)*24,now,-48)} 50 62)`);
-                    needle.parentElement.setAttribute('aria-label',`Potência simulada ${i?'R':'L'}: ${watts.toFixed(2)} W`);
+                    setAttributeIfChanged(needle,'transform',`rotate(${calibration??dampedNeedle(needle,-48+(Math.log10(fraction)+4)*24,now,-48)} 50 62)`);
+                    setAttributeIfChanged(needle.parentElement,'aria-label',`Potência simulada ${i?'R':'L'}: ${watts.toFixed(2)} W`);
                 });
             });
         }
@@ -548,10 +548,10 @@
                 dev.biasVisual??=-100;
                 const response=target>dev.biasVisual?.22:.65;
                 const calibration=deviceGaugeCalibrationAngle(dev,now,-100,84);
-                dev.biasVisual=calibration??(matchMedia('(prefers-reduced-motion: reduce)').matches?target:dev.biasVisual+(target-dev.biasVisual)*(1-Math.exp(-elapsed/response)));
-                needle.setAttribute('transform',`rotate(${dev.biasVisual} 60 62)`);
-                needle.closest('svg').setAttribute('aria-label',`Potência de saída simulada: ${watts.toFixed(2)} W, maior nível entre os canais A e B`);
-                needle.closest('.bias-meter').title=`${watts.toFixed(2)} W · maior nível entre A e B`;
+                dev.biasVisual=calibration??(reducedMotionQuery.matches?target:dev.biasVisual+(target-dev.biasVisual)*(1-Math.exp(-elapsed/response)));
+                setAttributeIfChanged(needle,'transform',`rotate(${dev.biasVisual} 60 62)`);
+                setAttributeIfChanged(needle.closest('svg'),'aria-label',`Potência de saída simulada: ${watts.toFixed(2)} W, maior nível entre os canais A e B`);
+                setAttributeIfChanged(needle.closest('.bias-meter'),'title',`${watts.toFixed(2)} W · maior nível entre A e B`);
 
             });
         }

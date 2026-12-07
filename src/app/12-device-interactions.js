@@ -1,6 +1,6 @@
 /* Power, capture interfaces, equipment controls, deletion, pairing, and restoration. */
         const powerOnAnimations=new WeakMap();
-        const powerMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+        const powerMotionPreference=reducedMotionQuery;
         function deviceGaugeCalibrationAngle(dev,now,rest,maximum){
             const calibration=dev.gaugeCalibration;if(!calibration)return null;
             const elapsed=now-calibration.startedAt,duration=calibration.duration;
@@ -1032,7 +1032,7 @@
                         cancel();targets.forEach(p=>{p.dev.el.style.left=`${p.x}px`;p.dev.el.style.top=`${p.y}px`;});
                     };
                     movingDevices.forEach(item=>item.cancelPlacementMotion=cancelMotion);
-                    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    const reducedMotion = reducedMotionQuery.matches;
                     const animate = now => {
                         frame=0;
                         if (!targets.every(p=>appState.project.devices[p.dev.id])) return;
@@ -1234,7 +1234,7 @@
         function showDiscardCloud(x,y){
             const cloud=document.createElement('div');cloud.className='discard-cloud';cloud.setAttribute('aria-hidden','true');
             cloud.style.left=x+'px';cloud.style.top=y+'px';document.body.appendChild(cloud);
-            const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reduced=reducedMotionQuery.matches;
             for(let i=0;i<(reduced?8:28);i++){
                 const fine=i>=16;
                 const puff=document.createElement('i'),angle=i/28*Math.PI*2+Math.random()*.5,distance=fine?38+Math.random()*35:16+Math.random()*35,size=fine?4+Math.random()*9:18+Math.random()*25;

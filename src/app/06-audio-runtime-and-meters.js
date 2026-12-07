@@ -605,7 +605,7 @@
             const points=[];
             for(let x=0;x<=180;x+=4){
                 const frequency=dev.state.radioFrequency+(x/180-.5)*1.8,signal=on&&dev.audioBuffer?radioReception(frequency,dev.state.radioStation):0;
-                const jitter=on&&!matchMedia('(prefers-reduced-motion: reduce)').matches?(Math.sin(x*1.73+now*.013)+Math.sin(x*.57-now*.009))*1.3*(1-signal):0;
+                const jitter=on&&!reducedMotionQuery.matches?(Math.sin(x*1.73+now*.013)+Math.sin(x*.57-now*.009))*1.3*(1-signal):0;
                 points.push(`${x?'L':'M'}${x} ${(21-signal*17-jitter).toFixed(2)}`);
             }
             screen.querySelector('[data-fm-spectrum]').setAttribute('d',points.join(' '));screen.querySelector('[data-fm-strength]').setAttribute('width',String(q*178));

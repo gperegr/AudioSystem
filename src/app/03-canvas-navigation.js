@@ -41,19 +41,22 @@
         function stopViewMotion(){cancelAnimationFrame(viewAnimation);viewAnimation=0;}
         function animateViewTo(target){
             stopViewMotion();
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches){Object.assign(view,target);applyView();return;}
+            if(reducedMotionQuery.matches){Object.assign(view,target);applyView();return;}
             const start={...view},started=performance.now();
             const tick=now=>{
-                const progress=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.max(0,Math.min(1,(now-started)/280)),ease=1-(1-progress)**3;
+                const progress=reducedMotionQuery.matches?1:Math.max(0,Math.min(1,(now-started)/280)),ease=1-(1-progress)**3;
                 for(const key of ['x','y','zoom'])view[key]=start[key]+(target[key]-start[key])*ease;
                 applyView();viewAnimation=progress<1?requestAnimationFrame(tick):0;
             };
             viewAnimation=requestAnimationFrame(tick);
         }
         function applyView() {
+            // Read every dimension before the first write below; reading after a write would force
+            // the browser to recompute style and layout synchronously on each pan or zoom event.
+            const metrics=measureRoomView();
             view.zoom = clampZoom(view.zoom);
-            view.x = Math.max(Math.min(0, canvas.clientWidth - world.offsetWidth * view.zoom), Math.min(0, view.x));
-            view.y = Math.max(Math.min(0, canvas.clientHeight - world.offsetHeight * view.zoom), Math.min(0, view.y));
+            view.x = Math.max(Math.min(0, metrics.canvasWidth - metrics.width * view.zoom), Math.min(0, view.x));
+            view.y = Math.max(Math.min(0, metrics.canvasHeight - metrics.height * view.zoom), Math.min(0, view.y));
             if(world.style.getPropertyValue('--canvas-zoom')!==String(view.zoom)){
                 world.style.setProperty('--canvas-zoom', view.zoom);
                 world.style.setProperty('--canvas-inverse-zoom', 1 / view.zoom);
@@ -62,19 +65,21 @@
             const farScale=Math.max(.9,Math.min(1.08,1-(view.zoom-1)*.08));
             const floorScale=Math.max(.94,Math.min(1.04,1-(view.zoom-1)*.04));
             const scene=RoomScenes.scenes[appState.canvas.backdrop];
-            const horizonShift=(ROOM_HORIZON_IMAGE_Y-(scene?.horizon?.[appState.canvas.time]??ROOM_HORIZON_IMAGE_Y))*world.offsetHeight*1.12/720*farScale;
+            const horizonShift=(ROOM_HORIZON_IMAGE_Y-(scene?.horizon?.[appState.canvas.time]??ROOM_HORIZON_IMAGE_Y))*metrics.height*1.12/720*farScale;
             world.style.setProperty('--room-far-x',farX.toFixed(1)+'px');world.style.setProperty('--room-far-y',farY.toFixed(1)+'px');
             world.style.setProperty('--room-far-scale',farScale.toFixed(3));
             world.style.setProperty('--room-horizon-shift',horizonShift.toFixed(1)+'px');
-            roomCoverageReady=true;
-            roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));
             world.style.setProperty('--floor-parallax-x',(farX*.28).toFixed(1)+'px');
             world.style.setProperty('--floor-parallax-scale',floorScale.toFixed(3));
+            copyRoomParallax(wallLampLayer,[...ROOM_PARALLAX_PROPERTIES,'--room-horizon-shift']);
+            copyRoomParallax(floorShadows,['--floor-parallax-x','--floor-parallax-scale']);
+            roomCoverageReady=true;roomViewMetrics=metrics;
+            try{roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));}finally{roomViewMetrics=null;}
             world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
             document.getElementById('zoom-label').textContent = `${Math.round(view.zoom * 100)}%`;
             // Os cabos pertencem ao mundo transformado e acompanham o zoom sem redesenho.
             scheduleViewLighting();
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches)startRoomMotes();
+            if(reducedMotionQuery.matches)startRoomMotes();
             scheduleAppPreferencesSave();
         }
         new ResizeObserver(() => {stopViewMotion();applyView();}).observe(canvas);
@@ -268,7 +273,7 @@
         const mobileCategoryNav=document.createElement('nav');mobileCategoryNav.className='mobile-category-nav';mobileCategoryNav.setAttribute('aria-label','Categorias de equipamentos');
         mobileCategoryNav.innerHTML='<button type="button" data-category-target="Fontes de áudio">Fontes</button><button type="button" data-category-target="Amplificadores">Amplificadores</button><button type="button" data-category-target="Caixas">Caixas</button><button type="button" data-category-target="Móveis">Móveis</button><button type="button" data-category-target="Iluminação">Iluminação</button>';
         equipmentCatalog.querySelector('.catalog-panel-header')?.appendChild(mobileCategoryNav);
-        mobileCategoryNav.addEventListener('click',event=>{const button=event.target.closest('[data-category-target]');if(!button)return;const title=button.dataset.categoryTarget,sections=[...equipmentCatalog.querySelectorAll('.flex-1.overflow-y-auto>.mb-6')],section=sections.find(candidate=>AudioSystemLanguage.sourceText(candidate.querySelector('h3')?.textContent.trim()||'').startsWith(title));section?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});
+        mobileCategoryNav.addEventListener('click',event=>{const button=event.target.closest('[data-category-target]');if(!button)return;const title=button.dataset.categoryTarget,sections=[...equipmentCatalog.querySelectorAll('.flex-1.overflow-y-auto>.mb-6')],section=sections.find(candidate=>AudioSystemLanguage.sourceText(candidate.querySelector('h3')?.textContent.trim()||'').startsWith(title));section?.scrollIntoView({behavior:reducedMotionQuery.matches?'auto':'smooth',block:'start'});});
 
         function syncDeviceSelection() {
             Object.values(appState.project.devices).forEach(dev => {

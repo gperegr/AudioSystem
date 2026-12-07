@@ -223,7 +223,7 @@
             }));
             const equipment = boxes.filter(b => hasStackFeet(b.dev));
             const retainedFeet=new Set();
-            const reducedFeetMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const reducedFeetMotion=reducedMotionQuery.matches;
             const nextSupports=new Map();
             equipment.forEach(upper => {
                 const turntable=TURNTABLE_TYPES.has(upper.dev.type);
@@ -310,7 +310,7 @@
             const status=inspectorContent.querySelector('[data-adapter-rotation-status]');
             if(!canPlaceEquipment(dev,target.x,target.y)){
                 AudioAdapterDesign.layout(dev.el,dev.type,old);
-                const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const reduced=reducedMotionQuery.matches;
                 dev.adapterErrorMotion=dev.el.animate(reduced?[{opacity:1},{opacity:.65},{opacity:1}]:[0,-6,5,-4,3,-1,0].map(x=>({transform:`translateX(${x}px)`})),{duration:reduced?240:340,easing:'ease-out'});
                 if(status)status.textContent='Afaste o adaptador dos outros objetos para girar.';
                 return;

@@ -205,7 +205,8 @@
         window.addEventListener('resize',scheduleInspectorPosition,{passive:true});
         const inspectorLayoutObserver=new ResizeObserver(scheduleInspectorPosition);
         for(const element of [inspectorLayer,inspectorWindow,equipmentCatalog,document.getElementById('app-topbar')])inspectorLayoutObserver.observe(element);
-        window.addEventListener('pointermove',scheduleInspectorPosition,{passive:true});
+        // Hovering moves nothing the panel follows; only drags, pans, pinches and click-to-place pickups do.
+        window.addEventListener('pointermove',event=>{if(event.buttons||event.pointerType==='touch'||document.body.classList.contains('equipment-cursor-placement'))scheduleInspectorPosition();},{passive:true});
         window.addEventListener('wheel',scheduleInspectorPosition,{passive:true});
         const parameterlessDeviceTypes=new Set(['cdCollection','pendantLamp','wallLampCage','wallLampDome']);
         const inspectorTitle=document.getElementById('inspector-title');
