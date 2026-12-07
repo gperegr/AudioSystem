@@ -115,6 +115,9 @@ const assert=require('node:assert/strict');
         await page.locator('#p220 [data-aurenne-switch="highFilter"]').click();
 
         await page.locator('#r220 [data-aurenne-switch="speakerB"]').click();
+        // Protection closes the output gate with a 25 ms time constant. Let it settle instead of
+        // relying on page load to slow the measurement (the old Tailwind Play CDN did).
+        await page.waitForTimeout(400);
         const protected=await measure();
         assert(protected.speakerAL.rms<.00001&&protected.speakerBL.rms<.00001);
         near(protected.speakerAR.frequency,2200);
