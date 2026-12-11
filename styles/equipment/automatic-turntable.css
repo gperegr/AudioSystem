@@ -1,7 +1,7 @@
 /* NX-T60: molded black plinth, smoked cover, straight fixed-weight arm and
    the four low front keys of a compact automatic belt-drive deck. */
 :is(#audio-world,.equipment-preview-world) .device-node.device-type-turntableAutomatic {
-    --tt-deck-height:112px;--tt-cover-height:106px;width:590px;padding:0!important;
+    --tt-deck-height:112px;--tt-cover-height:106px;width:760px;padding:0!important;
     border:0!important;background:transparent!important;box-shadow:none!important;
 }
 .device-node.device-type-turntableAutomatic .at-plinth {
@@ -17,14 +17,14 @@
 .device-node.device-type-turntableAutomatic .at-deck {border:0;border-radius:4px;background:transparent;}
 .device-node.device-type-turntableAutomatic .at-deck::before {height:6px;background:linear-gradient(#4a4b4b,#181a1b);border-radius:2px;box-shadow:0 1px #070909;}
 .device-node.device-type-turntableAutomatic .at-front-mechanism .at-platter {
-    left:26px;top:87px;width:350px;height:16px;border:1px solid #6a6b6b;border-radius:1px;
+    left:26px;top:87px;width:540px;height:16px;border:1px solid #6a6b6b;border-radius:1px;
     background:linear-gradient(#d3d4d0 0,#939691 2px,#babbb6 5px,#70746f 9px,#aeb0ab 12px,#656963);
     box-shadow:0 4px 3px #0009;
 }
 .device-node.device-type-turntableAutomatic .at-front-mechanism .at-platter::before {top:-4px;height:4px;left:0;right:0;border-radius:0;background:linear-gradient(#30302e,#0c0e0d);box-shadow:none;}
 .device-node.device-type-turntableAutomatic .at-front-mechanism .at-platter::after {display:none;}
 .device-node.device-type-turntableAutomatic .at-front-mechanism .at-record {left:3px;right:3px;top:-7px;height:3px;background:linear-gradient(#696b64,#090b09 60%,#262b23);}
-.device-node.device-type-turntableAutomatic[data-auto-size="7"] .at-record {left:74px;right:74px;}
+.device-node.device-type-turntableAutomatic[data-auto-size="7"] .at-record {left:115px;right:115px;}
 .device-node.device-type-turntableAutomatic .auto-adapter {position:absolute;left:8px;top:103px;width:16px;height:3px;box-sizing:border-box;border:1px solid #2f3332;border-radius:50%;background:#0a0e0c;box-shadow:0 2px 1px #0008;}
 .device-node.device-type-turntableAutomatic .auto-size {color:#bfc1bc;}
 .device-node.device-type-turntableAutomatic .at-controls {

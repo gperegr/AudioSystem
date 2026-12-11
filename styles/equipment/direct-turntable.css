@@ -1,6 +1,6 @@
 /* Machined aluminium front elevation; no baked-in feet or perspective artwork. */
 :is(#audio-world,.equipment-preview-world) .device-node.device-type-turntableDirect{
-    --tt-deck-height:120px;--tt-cover-height:114px;width:590px;padding:0!important;
+    --tt-deck-height:120px;--tt-cover-height:114px;width:760px;padding:0!important;
     border:0!important;border-radius:4px;background:transparent!important;box-shadow:none!important;
 }
 .device-node.device-type-turntableDirect .at-plinth{padding:0 12px 7px!important;grid-template-columns:minmax(0,1fr) 104px;grid-template-rows:120px 68px;column-gap:4px;}
@@ -11,7 +11,7 @@
 }
 .device-node.device-type-turntableDirect .at-deck::before{height:6px;border-radius:0;background:linear-gradient(#eef2ee,#8f9c9e);box-shadow:none;}
 .device-node.device-type-turntableDirect .at-front-mechanism .at-platter{
-    left:28px;top:85px;width:350px;height:27px;border:1px solid #89989a;border-radius:2px;
+    left:28px;top:85px;width:540px;height:27px;border:1px solid #89989a;border-radius:2px;
     background:linear-gradient(#eff5ef 0 2px,#8e9c9e 3px,#161d20 5px,#11191c 22px,#91a2a4 24px,#e6efeb 26px);
     box-shadow:0 3px 3px #0008,inset 1px 0 #effffa;
 }
@@ -41,7 +41,7 @@
 .device-node.device-type-turntableDirect .at-pitch{background:repeating-linear-gradient(0deg,transparent 0 5px,#69797b 5px 6px,transparent 6px 7px)!important;background-size:8px 34px!important;background-repeat:no-repeat!important;background-position:34px 5px!important;}
 .device-node.device-type-turntableDirect .at-pitch-cap{border:1px solid #6b797c;border-radius:1px;background:linear-gradient(#e4e9e5,#8c9c9e 40%,#eff4ee 55%,#a1b0af);box-shadow:1px 2px 3px #0005;}
 .device-node.device-type-turntableDirect .at-io{justify-content:center;}
-.device-node.device-type-turntableDirect .direct-stylus-light{position:absolute;left:389px;top:90px;width:13px;height:24px;padding:0;border:1px solid #5d7075;border-radius:4px 4px 1px 1px;background:linear-gradient(90deg,#72898f,#ecf1e7 40%,#94aaad 70%,#647d85);z-index:3;cursor:pointer;}
+.device-node.device-type-turntableDirect .direct-stylus-light{position:absolute;left:579px;top:90px;width:13px;height:24px;padding:0;border:1px solid #5d7075;border-radius:4px 4px 1px 1px;background:linear-gradient(90deg,#72898f,#ecf1e7 40%,#94aaad 70%,#647d85);z-index:3;cursor:pointer;}
 .device-node.device-type-turntableDirect .direct-stylus-light i{display:block;width:4px;height:3px;margin:4px auto;background:#455052;border-radius:1px;}
 .device-node.device-type-turntableDirect.direct-light-on .direct-stylus-light i{background:#fff1ca;box-shadow:0 0 4px 1px #fff3bb88;}
 .device-node.device-type-turntableDirect .at-lid-scene{bottom:6px;}

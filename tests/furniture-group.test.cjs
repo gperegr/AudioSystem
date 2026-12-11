@@ -26,7 +26,7 @@ test('all devices fully inside a rack or niche move even without a visible-foot 
     }
 });
 test('direct contact and small gaps include equipment without chassis metadata',()=>{
-    for(const gap of [0,8,20]){const s=scene(),f=s.add('f','furnitureTable',100,1000,1680,760);s.add('deck','turntableLinear',140,1000-252-gap,660,252);assert.ok(s.group([f]).has('deck'));}
+    for(const gap of [0,8,20]){const s=scene(),f=s.add('f','furnitureTable',100,1000,1680,760);s.add('deck','turntableLinear',140,1000-252-gap,760,252);assert.ok(s.group([f]).has('deck'));}
 });
 test('a furniture move follows a multi-level stack regardless of device insertion order',()=>{
     const s=scene(),f=s.add('f','furnitureTable',100,1000,1680,760);

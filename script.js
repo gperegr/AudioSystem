@@ -1007,10 +1007,10 @@ const Hardware = (() => {
         }else if(device.classList.contains('device-type-turntableLinear')){
             const art=device.querySelector('.linear-art');
             if(art){
-                const rect=box(art),unitX=rect.width/660,unitY=rect.height/252;
+                const rect=box(art),unitX=rect.width/760,unitY=rect.height/252;
                 const part=(x,y,w,h,r=0)=>fill({x:rect.x+x*unitX,y:rect.y+y*unitY,width:w*unitX,height:h*unitY},r);
-                part(4,122,652,116,3);
-                part(35,102,380,18,3);part(41,40,511,9,2);part(559,56,69,66,2);
+                part(4,122,752,116,3);
+                part(35,102,540,18,3);part(41,40,611,9,2);part(659,56,69,66,2);
             }
         }else{
             const plinth=device.querySelector('.at-plinth');
@@ -8226,15 +8226,18 @@ const Hardware = (() => {
         }
 
         const LINEAR_DISC_TYPES={lp:'30 cm · LP',single:'17 cm · Single',none:'Sem disco'};
+        // Pickup position, in art units, while the carriage rests clear of the record.
+        const LINEAR_REST=595;
         function setupLinearTurntable(dev){
             const tt=dev.state.tt={running:false,pitch:0,output:'line',speed:33,disc:'lp',trim33:0,trim45:0};
-            const el=dev.el,mechanism=dev.linear={phase:'idle',deadline:0,arm:485,target:485,operation:0,cue:0,disposed:false,message:''};
+            const el=dev.el,mechanism=dev.linear={phase:'idle',deadline:0,arm:LINEAR_REST,target:LINEAR_REST,operation:0,cue:0,disposed:false,message:''};
             const carriage=el.querySelector('[data-linear-carriage]'),rimPattern=el.querySelector('.linear-rim-pattern');
             let carriagePose='',rimPose='';
             const phaseNames={idle:'Em repouso',scanning:'Detectando o disco',lowering:'Descendo a agulha',playing:'Em reprodução',raised:'Agulha elevada',returning:'Retornando ao repouso'};
             const duration=()=>dev.audioBuffer?.duration||180;
-            const leadIn=()=>tt.disc==='single'?297:380;
-            const leadOut=()=>tt.disc==='single'?255:270;
+            // Art units across the 760-unit face: a 12-inch LP spans 38-572 and a 7-inch single 151-459.
+            const leadIn=()=>tt.disc==='single'?440:556;
+            const leadOut=()=>tt.disc==='single'?390:400;
             const hasDisc=()=>tt.disc!=='none'||!!dev.spotifyVinyl;
             const position=()=>dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?(appState.audio.context.currentTime-dev.demoStartedAt)*dev.ttRate():0);
             const pause=()=>{
@@ -8275,8 +8278,8 @@ const Hardware = (() => {
             dev.ttRate=()=>((tt.speed===45?45:100/3)/(tt.disc==='single'?45:100/3))*(1+tt.pitch*.03);
             dev.linearStop=()=>{
                 mechanism.operation++;mechanism.cue=0;pause();dev.fileOffset=0;dev.demoOffset=0;
-                mechanism.phase=Math.abs(mechanism.arm-485)<.1?'idle':'returning';
-                mechanism.deadline=performance.now()+750;mechanism.target=485;refresh();
+                mechanism.phase=Math.abs(mechanism.arm-LINEAR_REST)<.1?'idle':'returning';
+                mechanism.deadline=performance.now()+750;mechanism.target=LINEAR_REST;refresh();
             };
             dev.linearStart=async()=>{
                 if(!dev.powered||dev.state.damage||mechanism.disposed||['scanning','lowering','playing'].includes(mechanism.phase))return;
@@ -8295,7 +8298,7 @@ const Hardware = (() => {
                     mechanism.phase='lowering';mechanism.target=Math.min(leadIn(),mechanism.arm);mechanism.deadline=performance.now()+430;
                 }else{
                     // The sensor traverses the rim before a diameter is accepted.
-                    mechanism.phase='scanning';mechanism.target=hasDisc()?leadIn():245;mechanism.deadline=performance.now()+1250;
+                    mechanism.phase='scanning';mechanism.target=hasDisc()?leadIn():325;mechanism.deadline=performance.now()+1250;
                     tt.speed=tt.disc==='single'?45:33;tt.pitch=tt['trim'+tt.speed];
                     dev.fileOffset=0;dev.demoOffset=0;
                 }
@@ -8342,7 +8345,7 @@ const Hardware = (() => {
                 tt.speed=tt.disc==='single'?45:33;tt.pitch=tt['trim'+tt.speed];mechanism.message='';refresh();scheduleProjectSave();
             };
             dev.restoreLinear=()=>{
-                mechanism.operation++;mechanism.phase='idle';mechanism.arm=mechanism.target=485;mechanism.cue=0;mechanism.message='';
+                mechanism.operation++;mechanism.phase='idle';mechanism.arm=mechanism.target=LINEAR_REST;mechanism.cue=0;mechanism.message='';
                 tt.disc=Object.hasOwn(LINEAR_DISC_TYPES,tt.disc)?tt.disc:'lp';tt.speed=tt.speed===45?45:33;
                 for(const key of ['trim33','trim45'])tt[key]=Number.isFinite(tt[key])?Math.max(-1,Math.min(1,tt[key])):0;
                 tt.pitch=tt['trim'+tt.speed];tt.running=false;refresh();
@@ -8360,7 +8363,7 @@ const Hardware = (() => {
                     setSourcePlaying(dev,true,true).then(()=>{if(!dev.state.playing&&mechanism.phase==='playing'){mechanism.phase='raised';refresh();}});
                     refresh();
                 }else if(mechanism.phase==='returning'&&now>=mechanism.deadline){
-                    mechanism.phase='idle';mechanism.arm=mechanism.target=485;refresh();
+                    mechanism.phase='idle';mechanism.arm=mechanism.target=LINEAR_REST;refresh();
                 }
                 if(mechanism.phase==='playing'){
                     const seconds=position();
@@ -8368,12 +8371,12 @@ const Hardware = (() => {
                     else mechanism.target=leadIn()+(leadOut()-leadIn())*Math.min(1,(seconds%duration())/duration());
                 }
                 if(mechanism.cue){
-                    mechanism.target=Math.max(leadOut(),Math.min(485,mechanism.target+mechanism.cue*65*elapsed));
+                    mechanism.target=Math.max(leadOut(),Math.min(LINEAR_REST,mechanism.target+mechanism.cue*90*elapsed));
                     const progress=Math.max(0,Math.min(1,(leadIn()-mechanism.target)/(leadIn()-leadOut())));
                     if(dev.audioBuffer)dev.fileOffset=progress*duration();else dev.demoOffset=progress*duration();
                 }
                 mechanism.arm=reduced?mechanism.target:mechanism.arm+(mechanism.target-mechanism.arm)*(1-Math.exp(-elapsed/(mechanism.cue?.06:.15)));
-                const carriageTransform=`translate(${(mechanism.arm-485).toFixed(2)} 0)`;
+                const carriageTransform=`translate(${(mechanism.arm-LINEAR_REST).toFixed(2)} 0)`;
                 const phase=`translate(${(reduced?0:(dev.platterAngle||0)/72).toFixed(3)} 0)`;
                 if(carriageTransform!==carriagePose){carriagePose=carriageTransform;carriage.setAttribute('transform',carriageTransform);}
                 if(phase!==rimPose){rimPose=phase;rimPattern.setAttribute('patternTransform',phase);}
@@ -8387,7 +8390,7 @@ const Hardware = (() => {
                 button.addEventListener('keydown',event=>{if([' ','Enter'].includes(event.key)){event.preventDefault();if(!event.repeat)dev.linearCue(Number(button.dataset.linearCue));}});
                 button.addEventListener('keyup',()=>dev.linearCue(0));
                 // Also support activation without a pointer press (assistive technology).
-                button.addEventListener('click',event=>{if(event.detail===0&&mechanism.cue===0){dev.linearCue(Number(button.dataset.linearCue));mechanism.target=Math.max(leadOut(),Math.min(485,mechanism.target+Number(button.dataset.linearCue)*12));dev.linearCue(0);}});
+                button.addEventListener('click',event=>{if(event.detail===0&&mechanism.cue===0){dev.linearCue(Number(button.dataset.linearCue));mechanism.target=Math.max(leadOut(),Math.min(LINEAR_REST,mechanism.target+Number(button.dataset.linearCue)*17));dev.linearCue(0);}});
             });
             el.querySelectorAll('[data-linear-trim]').forEach(knob=>{
                 const speed=Number(knob.dataset.linearTrim);
@@ -8428,7 +8431,7 @@ const Hardware = (() => {
             const phases={idle:'Em repouso',preparing:'Elevando a agulha',starting:'Posicionando o braço',lowering:'Descendo a agulha',playing:'Em reprodução',raised:'Agulha elevada',lifting:'Elevando a agulha',returning:'Retornando ao repouso',resting:'Descendo a agulha'};
             const duration=()=>dev.audioBuffer?.duration||180;
             const position=()=>dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?(appState.audio.context.currentTime-dev.demoStartedAt)*dev.ttRate():0);
-            const leadIn=()=>tt.size===7?1.35:.85;
+            const leadIn=()=>tt.size===7?1.45:.58;
             const pause=()=>{
                 const seconds=position();
                 const pending=setSourcePlaying(dev,false,true);
@@ -8552,8 +8555,9 @@ const Hardware = (() => {
                 motion.arm=reduced?motion.target:motion.arm+(motion.target-motion.arm)*(1-Math.exp(-elapsed/.15));
                 motion.lift=reduced?Number(motion.lifted):motion.lift+(Number(motion.lifted)-motion.lift)*(1-Math.exp(-elapsed/.085));
                 // Project a fixed-length arm rotating about its stationary bearing.
-                const angle=.04+motion.arm*.48,x=454-210*Math.sin(angle);
-                const y=64+(contactY-64)*Math.min(1,motion.arm/.65)-motion.lift*12;
+                // A 300-unit arm spans the full-size 12-inch record from lead-in to run-out.
+                const angle=.028+motion.arm*.48,x=454-300*Math.sin(angle);
+                const y=64+(contactY-64)*Math.min(1,motion.arm/.5)-motion.lift*12;
                 const pose=`M454 39L${x.toFixed(2)} ${y.toFixed(2)}`;
                 if(pose!==armPose){
                     armPose=pose;

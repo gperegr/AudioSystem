@@ -1007,10 +1007,10 @@ const Hardware = (() => {
         }else if(device.classList.contains('device-type-turntableLinear')){
             const art=device.querySelector('.linear-art');
             if(art){
-                const rect=box(art),unitX=rect.width/660,unitY=rect.height/252;
+                const rect=box(art),unitX=rect.width/760,unitY=rect.height/252;
                 const part=(x,y,w,h,r=0)=>fill({x:rect.x+x*unitX,y:rect.y+y*unitY,width:w*unitX,height:h*unitY},r);
-                part(4,122,652,116,3);
-                part(35,102,380,18,3);part(41,40,511,9,2);part(559,56,69,66,2);
+                part(4,122,752,116,3);
+                part(35,102,540,18,3);part(41,40,611,9,2);part(659,56,69,66,2);
             }
         }else{
             const plinth=device.querySelector('.at-plinth');
