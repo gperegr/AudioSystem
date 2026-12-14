@@ -85,13 +85,17 @@ const root=path.join(__dirname,'..');
                     const expectedElectrical=!!(api.amps[type]||api.passive[type]||api.active[type]||api.activeSubs[type]||api.bookshelf[type]||api.floor[type]||api.headphones[type]);
                     const dimensions={width:box.width,height:box.height};
                     const badDimensions=!Number.isFinite(box.width)||!Number.isFinite(box.height)||box.width<=0||box.height<=0;
-                    const result={type,name,english,ports,malformed,missingPorts,outside,power,specs,electricalSpec:dev.electricalSpec,expectedElectrical,dimensions,badDimensions};
+                    const face=PhysicalScale.FACES[type],drawn={width:dev.el.offsetWidth,height:dev.el.offsetHeight};
+                    const physical=face?{expected:{width:PhysicalScale.px(face.width),height:PhysicalScale.px(face.height)},drawn}:null;
+                    const result={type,name,english,ports,malformed,missingPorts,outside,power,specs,electricalSpec:dev.electricalSpec,expectedElectrical,dimensions,badDimensions,physical};
                     api.deleteDevice(dev,false);
                     return result;
                 },type);
                 await scanVisibleLanguage();
                 if(result.error)throw new Error(result.error);
                 assert(!result.badDimensions,`zero or invalid dimensions ${JSON.stringify(result.dimensions)}`);
+                // Drawn size must follow the physical catalogue (src/modules/physical-scale.js) within rounding.
+                if(result.physical&&!compatibilityOnly.includes(type))assert(Math.abs(result.physical.drawn.width-result.physical.expected.width)<=2&&Math.abs(result.physical.drawn.height-result.physical.expected.height)<=2,`size differs from the physical catalogue ${JSON.stringify(result.physical)}`);
                 assert(!result.missingPorts,'audio equipment must expose at least one routable port');
                 assert.equal(result.malformed.length,0,`invalid port contract ${JSON.stringify(result.malformed)}`);
                 assert.equal(result.outside.length,0,`ports outside chassis ${JSON.stringify(result.outside)}`);

@@ -257,7 +257,6 @@
                 else port.removeAttribute('data-cable-focus');
                 const occupied = isPortOccupied(port);
                 const direction = port.dataset.io === 'out' ? 'saída' : 'entrada';
-                const type = port.dataset.type || 'conector';
                 const name = canonicalPortLabel(port);
                 port.dataset.baseTitle = name;
                 let status = occupied ? 'ocupado' : 'livre';
@@ -345,7 +344,6 @@
             let minDist = maxDist;
             document.querySelectorAll('.port').forEach(p => {
                 if (p === startPort || p.closest('.catalog-placement-preview')) return;
-                const rect = p.getBoundingClientRect();
                 const anchor=getPortScreenAnchor(p);
                 const cx=anchor.x,cy=anchor.y;
                 const dist = Math.hypot(clientX - cx, clientY - cy);
@@ -381,7 +379,6 @@
                     hoveredGuidancePort = guidancePort;
                     updatePortGuidance();
                 }
-                const c = canvas.getBoundingClientRect();
                 const now = performance.now();
                 const dt = Math.max(8, Math.min(50, now - (dragPhysics.lastTime || now))) / 1000;
                 

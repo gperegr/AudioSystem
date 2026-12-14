@@ -1422,7 +1422,6 @@
             svgLayer.appendChild(path);
             src.btLinkEl = path;
             dest.btLinkEl = path;
-            const srcName = DEVICE_NAMES[src.type] || src.type;
             const destName = DEVICE_NAMES[dest.type] || dest.type;
             const srcLabel = src.el.querySelector('.bt-device-name');
             if (srcLabel) srcLabel.textContent = destName;

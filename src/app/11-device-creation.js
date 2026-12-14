@@ -624,13 +624,6 @@
                 dev.filter.connect(dev.analyzer);
                 dev.analyzer.connect(appState.audio.masterGain);
                 dev.dataArray = new Uint8Array(dev.analyzer.frequencyBinCount);
-            } else if (PASSIVE_SUB_TYPES.has(type)) {
-                dev.nodes.inR = appState.audio.context.createGain(); dev.nodes.inL = appState.audio.context.createGain();
-                dev.filter = appState.audio.context.createBiquadFilter(); dev.filter.type = 'lowpass'; dev.filter.frequency.value = 120;
-                dev.analyzer = appState.audio.context.createAnalyser();
-                dev.nodes.inR.connect(dev.filter); dev.nodes.inL.connect(dev.filter);
-                dev.filter.connect(dev.analyzer); dev.analyzer.connect(appState.audio.masterGain);
-                dev.dataArray = new Uint8Array(dev.analyzer.frequencyBinCount);
             } else if (HP_TYPES.has(type)) {
                 wireSpeakerIn(dev, false);
             }

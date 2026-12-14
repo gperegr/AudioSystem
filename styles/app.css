@@ -89,19 +89,17 @@
             border: 1px solid #343c45;
             border-radius: 4px;
             background: linear-gradient(145deg, #313941 0%, #1b2026 48%, #111519 100%);
-            box-shadow: inset 1px 1px rgba(255,255,255,0.12), inset -2px -2px rgba(0,0,0,0.55), 0 9px 15px rgba(0,0,0,0.25);
         }
-        .device-node.device-type-eqVintage { border-color: #704b2b; background: linear-gradient(145deg, #55371f 0%, #352316 48%, #24170f 100%); }
-        .device-node.device-type-eqStudio { border-color: #45515e; background: linear-gradient(145deg, #303b47 0%, #202831 48%, #171d23 100%); }
+        .device-node.device-type-eqVintage { border-color: #704b2b; }
+        .device-node.device-type-eqStudio { border-color: #45515e; }
         .device-node.device-type-receiver { width: 350px; }
         .device-node.device-type-cdPlayer { width: 242px; border:1px solid #4b5563; border-radius:7px; background:linear-gradient(145deg,#444b52,#252b31 48%,#15191d); box-shadow:inset 1px 1px rgba(255,255,255,.13),inset -2px -2px rgba(0,0,0,.6),0 8px 14px rgba(0,0,0,.3); }
-        .device-node.device-type-powerAmp { width:260px; border:1px solid #465767; border-radius:7px; background:linear-gradient(145deg,#3a4651,#1c242b 55%,#11161a); box-shadow:inset 1px 1px rgba(255,255,255,.14),inset -2px -2px rgba(0,0,0,.58),0 9px 16px rgba(0,0,0,.32); }
+        .device-node.device-type-powerAmp { width:260px; border-radius:7px; }
         .device-node.device-type-rcaSwitch { width:258px; border:1px solid #3e5961; border-radius:8px; background:linear-gradient(145deg,#303a40,#1b2227 55%,#111619); box-shadow:inset 1px 1px rgba(255,255,255,.12),inset -2px -2px rgba(0,0,0,.58),0 9px 16px rgba(0,0,0,.32); }
         .device-node.device-type-headphoneAmp4 { width:286px; border:1px solid #4b525a; border-radius:8px; background:linear-gradient(145deg,#343a40,#1b1f23 55%,#101316); box-shadow:inset 1px 1px rgba(255,255,255,.12),inset -2px -2px rgba(0,0,0,.58),0 9px 16px rgba(0,0,0,.32); }
-        .device-type-headphoneAmp4 .amp4-channels { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-        .device-type-headphoneAmp4 .amp4-channel { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:7px 3px; border:1px solid #333a40; border-radius:5px; background:linear-gradient(180deg,#171a1d,#090b0d); }
+        .device-type-headphoneAmp4 .amp4-channel { display:flex; flex-direction:column; align-items:center; min-width:0; }
         .device-type-headphoneAmp4 .amp4-knob {position:relative;}
-        .device-type-headphoneAmp4 .amp4-level-label { color:#858d94; font:600 6px/1 "Inter",sans-serif; letter-spacing:.08em; }
+        .device-type-headphoneAmp4 .amp4-level-label { font:600 6px/1 "Inter",sans-serif; }
         .device-type-headphoneAmp4 .amp4-channel .port { margin-top:2px; }
         .device-type-headphoneAmp4 .amp4-power-slot { position:relative; display:flex; flex:none; align-items:center; justify-content:center; width:40px; height:40px; border:2px solid #4b525a; border-radius:5px; background:linear-gradient(145deg,#343a40,#15191c); box-shadow:inset 0 1px rgba(255,255,255,.16),0 2px 4px rgba(0,0,0,.55); }
         .device-type-headphoneAmp4 .amp4-power-slot .power-panel-embedded { position:static; margin:0; }
@@ -174,7 +172,6 @@
         .device-type-rcaSwitch .rca-switch-port-pair { display:flex; align-items:center; justify-content:center; gap:4px; }
         .device-type-receiver .receiver-tone-knob {position:relative;flex:none;}
         .device-type-receiver [data-receiver-control="volume"]::after { left:calc(50% - 1px); transform:rotate(var(--knob-angle,0deg)); transform-origin:1px 19px; transition:transform .16s ease-out; }
-        .device-type-receiver [data-receiver-control="volume"]::before { content:'VOLUME'; }
         .headphone-body {
             display:flex;
             flex-direction:column;
@@ -270,11 +267,7 @@
         .device-node.grille-off:hover .grille-restore { opacity:1; visibility:visible; pointer-events:auto; }
         .grille-restore svg {display:block;width:15px;height:15px;flex:none;pointer-events:none;}
         /* Toca-discos · vista superior, preto */
-        .device-node.device-type-turntable {
-            width:760px; padding:16.8px; box-sizing:border-box;
-            border:1px solid #2c3136; border-radius:13.44px;
-            background:linear-gradient(145deg,#26292d 0%,#111315 50%,#08090a 100%);
-            box-shadow:inset 1px 1px rgba(255,255,255,.1),inset -3.36px -3.36px rgba(0,0,0,.6),0 15.12px 25.2px rgba(0,0,0,.28);
+        .device-node.device-type-turntable { box-sizing:border-box;
         }
         .at-plinth { width:100%; display:flex; flex-direction:column; gap:13.44px; }
         .at-deck { position:relative; width:100%; height:389.76px; }
@@ -303,7 +296,6 @@
         .at-arm { transform-origin:270px 38px; transition:transform .9s cubic-bezier(.45,.05,.3,1); }
         .device-node.tt-stopped .at-arm, .device-node.power-off .at-arm { transform:rotate(-16deg); }
         @keyframes at-spin { to { transform:rotate(360deg); } }
-        .device-node.tt-motor .at-record { animation:at-spin var(--tt-period,1.8s) linear infinite; }
         @media (prefers-reduced-motion: reduce) { .device-node .at-record { animation:none !important; } }
         .at-pitch {
             position:absolute; left:440.16px; top:268.8px; width:70.56px; height:104.16px; border-radius:11.76px; cursor:ns-resize; outline:none;
@@ -405,7 +397,6 @@
             padding: 10px 12px 12px;
             border: 1px solid #46515d;
             border-radius: 5px;
-            background: linear-gradient(180deg, #343d47, #20262d 36%, #171c22);
             box-shadow: inset 0 1px rgba(255,255,255,0.12), 0 4px 8px rgba(0,0,0,0.35);
         }
         .eq-studio-brand { color: #d1d5db; font: 700 8px/1.2 "Inter",sans-serif; letter-spacing: .18em; }
@@ -415,7 +406,6 @@
             margin-top: 8px;
             border: 1px solid #303842;
             border-radius: 2px;
-            background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(148,163,184,.45) 9px 10px), linear-gradient(90deg, #173b32, #42552b 44%, #6b5424 72%, #632d2d);
             opacity: .9;
         }
         .eq-vintage-face {
@@ -473,13 +463,9 @@
             transform: translate(-50%, -100%);
             align-self: flex-start;
             width: max-content;
-            max-width: 240px;
             background: linear-gradient(180deg, rgba(30,41,59,0.98), rgba(15,23,42,0.98)) !important;
             border: 1px solid rgba(203,213,225,0.38) !important;
-            border-radius: 3px !important;
-            padding: 6px 11px;
             margin: 0;
-            font-size: 10px;
             line-height: 1.15;
             font-weight: 600;
             font-family: "Inter",sans-serif;
@@ -495,7 +481,6 @@
             display: flex;
             align-items: center;
             justify-content: flex-start;
-            gap: 7px;
         }
         /* Títulos e conectores continuam legíveis enquanto o corpo do aparelho
            acompanha o zoom do canvas. A compensação acontece nas dimensões locais. */
@@ -520,8 +505,6 @@
         .device-node .device-header::after {
             content: '';
             position: absolute;
-            width: 4px;
-            height: 4px;
             border-radius: 50%;
             background: radial-gradient(circle at 35% 30%, #fff, #89919a 55%, #30363b 80%);
             box-shadow: 0 1px 2px rgba(0,0,0,.8);
@@ -609,17 +592,8 @@
             position: relative;
         }
         .power-btn::before {
-            content: '';
-            position: absolute;
             top: 1px;
             left: 17px;
-            width: 13px;
-            height: 13px;
-            border-radius: 50%;
-            background: linear-gradient(145deg, #fff, #cbd5e1);
-            border: 1px solid rgba(15,23,42,0.35);
-            box-shadow: 0 1px 2px rgba(0,0,0,0.5);
-            transition: left 0.18s;
         }
         .power-btn:hover { filter: brightness(1.12); }
         .power-btn:active { filter: brightness(0.92); }
@@ -962,25 +936,16 @@
            cones, materiais e detalhes preservam a identidade de cada modelo. */
 
         .device-type-receiver .device-display {
-            color:#9be0b5 !important;
             border-color:#243d32 !important;
-            background:linear-gradient(180deg,#07110d,#10241a) !important;
-            text-shadow:0 0 7px rgba(84,211,137,.45);
         }
         .device-type-receiver .device-display + div { border-radius:6px; }
-        .device-type-receiver .bg-gradient-to-br.from-gray-600 {
-            position:relative;
-            box-shadow:inset 0 1px 3px rgba(255,255,255,.25),inset 0 -3px 4px rgba(0,0,0,.65),0 2px 4px #000 !important;
-        }
         .device-type-receiver .bg-gradient-to-br.from-gray-600::after {
             content:"";
             position:absolute;
             left:50%;top:4px;
             width:2px;height:8px;
             border-radius:2px;
-            background:#d9e5eb;
             transform:translateX(-50%);
-            box-shadow:0 0 3px rgba(255,255,255,.5);
         }
         .device-type-headphoneAmp .device-display {
             border-color:#6b512e !important;
@@ -1016,7 +981,6 @@
             box-shadow:inset 0 1px 3px #000,0 0 5px rgba(96,165,250,.12);
         }
         .device-type-eqStudio .eq-slider { filter:drop-shadow(0 0 2px rgba(96,165,250,.35)); }
-        .device-type-eqVintage .eq-slider { filter:drop-shadow(0 0 2px rgba(217,177,109,.3)); }
         .device-type-eqVintage .eq-vintage-meter { box-shadow:inset 0 1px 3px rgba(68,39,18,.5),0 1px 2px rgba(255,238,190,.25); }
 
         /* Receiver e equalizador vintage: gabinete de madeira e frente champanhe. */
@@ -1033,23 +997,19 @@
         .device-node.device-type-eqStudio,
         .device-node.device-type-powerAmp { width:430px; }
         .poweramp-body { display:flex; flex-direction:column; gap:10px; padding:12px; }
-        .poweramp-control-panel {
-            display:flex; align-items:center; gap:12px; min-height:78px; padding:10px 12px;
-            border:1px solid #3b4b56; border-radius:5px;
-            background:linear-gradient(110deg,#151c22,#0b1014 50%,#171e23);
-            box-shadow:inset 0 1px rgba(255,255,255,.1),inset 0 -3px 6px rgba(0,0,0,.6);
+        .poweramp-control-panel { align-items:center; min-height:78px; border-radius:5px;
         }
-        .poweramp-meter { display:flex; flex:1; align-items:center; gap:12px; min-width:0; height:54px; padding:5px 9px; border:1px solid #26343d; border-radius:4px; background:linear-gradient(180deg,#080c0f,#10171c); box-shadow:inset 0 2px 5px #050708; }
-        .poweramp-meter-channel { display:flex; flex:1; align-items:center; justify-content:space-between; gap:5px; min-width:0; height:100%; color:#6e8794; font:700 7px/1 "Inter",sans-serif; }
-        .poweramp-meter-channel > div { display:flex; align-items:flex-end; justify-content:center; gap:3px; width:48%; height:100%; padding-bottom:2px; border-bottom:1px solid #315062; }
-        .poweramp-meter-channel i { display:block; width:4px; min-height:3px; border-radius:2px 2px 0 0; background:linear-gradient(180deg,#a9d4e5,#5595b3 75%,#34667e); box-shadow:0 0 4px rgba(96,165,250,.25); }
+        .poweramp-meter { display:flex; align-items:center; min-width:0; border-radius:4px; }
+        .poweramp-meter-channel { flex:1; align-items:center; min-width:0; font:700 7px/1 "Inter",sans-serif; }
+        .poweramp-meter-channel > div { display:flex; justify-content:center; padding-bottom:2px; border-bottom:1px solid #315062; }
+        .poweramp-meter-channel i { width:4px; min-height:3px; border-radius:2px 2px 0 0; background:linear-gradient(180deg,#a9d4e5,#5595b3 75%,#34667e); box-shadow:0 0 4px rgba(96,165,250,.25); }
         .poweramp-indicators { display:flex; flex-direction:column; gap:7px; flex:none; color:#75838a; font:700 7px/1 "Inter",sans-serif; letter-spacing:.08em; }
         .poweramp-indicators span { display:flex; align-items:center; gap:5px; }
         .poweramp-indicators i { width:5px; height:5px; border-radius:50%; background:#47545a; box-shadow:inset 0 1px 2px #080a0b; }
-        .poweramp-power-slot { display:flex; align-items:center; justify-content:center; flex:none; width:44px; height:44px; border:2px solid #46535d; border-radius:5px; background:linear-gradient(145deg,#3a444c,#171d22); box-shadow:inset 0 1px rgba(255,255,255,.18),0 2px 4px #050708; }
+        .poweramp-power-slot { display:flex; align-items:center; justify-content:center; flex:none; border-radius:5px; }
         .poweramp-power-slot .power-panel-embedded .power-btn { width:27px; height:27px; }
-        .poweramp-io-panel { display:flex; align-items:center; justify-content:space-between; gap:18px; min-height:54px; padding:8px 12px; border:1px solid #35424a; border-radius:5px; background:linear-gradient(180deg,#10161a,#080b0d); box-shadow:inset 0 1px rgba(255,255,255,.06); }
-        .poweramp-io-group { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; color:#a0aab0; font:700 7px/1 "Inter",sans-serif; letter-spacing:.08em; }
+        .poweramp-io-panel { align-items:center; border-radius:5px; }
+        .poweramp-io-group { display:flex; align-items:center; min-width:0; color:#a0aab0; font:700 7px/1 "Inter",sans-serif; letter-spacing:.08em; }
         .poweramp-io-group > div { display:flex; align-items:center; gap:5px; }
         .poweramp-io-group i { color:#7d8b92; font:700 7px/1 "Inter",sans-serif; font-style:normal; }
         .poweramp-io-group:last-child > div i { color:#d5a06a; }
@@ -1063,8 +1023,6 @@
         .device-node.device-type-receiver,
         .device-node.device-type-eqStudio,
         .device-node.device-type-powerAmp { min-height:340px; }
-        .device-node.device-type-receiver,
-        .device-node.device-type-powerAmp { min-height:220px; }
         .device-node.device-type-eqVintage > div:not(.device-header):not(.auto-stack-foot),
         .device-node.device-type-receiver > div:not(.device-header):not(.auto-stack-foot),
         .device-node.device-type-eqStudio > div:not(.device-header):not(.auto-stack-foot),
@@ -1075,21 +1033,13 @@
         }
         .device-node.device-type-powerAmp > .poweramp-body {
             flex:1 1 0;
-            min-height:0;
         }
         .device-node.device-type-receiver,
         .device-node.device-type-powerAmp {
-            box-sizing:border-box;
-            width:430px;
-            height:232px;
-            min-height:232px;
-            max-height:232px;
             flex:none;
         }
         .device-node.device-type-receiver > .p-4 {
-            box-sizing:border-box;
             flex:1 1 0;
-            min-height:0;
         }
         .device-type-eqVintage > .p-4 {
             gap:10px !important;
@@ -1316,31 +1266,30 @@
         }
         .device-node.device-family-vintage .port { box-shadow:inset 0 1px rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.48); }
         /* Frente inspirada nos receivers de bancada: instrumentos acima, controles abaixo. */
-        .device-node.device-type-receiver {height:190px;min-height:190px;max-height:190px;padding:6px 12px;border-radius:3px;}
-        .device-node.device-type-receiver > .p-4 {padding:9px!important;gap:9px;background:var(--material-brushed-steel),linear-gradient(#e5e2d8,#bcb9af);border:1px solid #aaa79e;border-radius:2px;}
-        .device-node.device-type-receiver > .p-4 > .receiver-front {display:flex;flex-direction:column;gap:10px;padding:0;border:0;background:none!important;box-shadow:none;}
-        .receiver-instruments {display:flex;align-items:center;gap:8px;}
-        .receiver-vu {position:relative;flex:none;width:45px;height:35px;border:2px solid #25251f;border-radius:2px;background:linear-gradient(#e4c991,#f0d9a6);color:#383023;box-shadow:inset 0 2px 4px #0004;overflow:hidden;}
+        .device-node.device-type-receiver {height:190px;min-height:190px;max-height:190px;border-radius:3px;}
+        .device-node.device-type-receiver > .p-4 {gap:9px;}
+        .device-node.device-type-receiver > .p-4 > .receiver-front {display:flex;flex-direction:column;gap:10px;background:none!important;}
+        .receiver-instruments {display:flex;align-items:center;}
+        .receiver-vu {position:relative;flex:none;border:2px solid #25251f;border-radius:2px;background:linear-gradient(#e4c991,#f0d9a6);color:#383023;box-shadow:inset 0 2px 4px #0004;overflow:hidden;}
         .receiver-vu span {display:block;text-align:center;font:600 5px/12px monospace;}
-        .receiver-vu i {position:absolute;bottom:1px;left:24px;height:25px;width:1px;background:#292821;transform:rotate(-25deg);transform-origin:bottom;transition:transform .2s;}
+        .receiver-vu i {position:absolute;bottom:1px;width:1px;background:#292821;transform:rotate(-25deg);transform-origin:bottom;transition:transform .2s;}
         .receiver-vu b {position:absolute;bottom:2px;right:3px;font:500 5px monospace;}
-        .receiver-radio {position:relative;flex:1;height:39px;border:2px solid #25251f;border-radius:2px!important;background:#10120f!important;color:#d7a744;overflow:hidden;box-shadow:inset 0 2px 8px #000;}
+        .receiver-radio {position:relative;flex:1;border:2px solid #25251f;border-radius:2px!important;background:#10120f!important;color:#d7a744;overflow:hidden;box-shadow:inset 0 2px 8px #000;}
         .receiver-radio span {display:block;text-align:center;font:600 5px/13px monospace;white-space:nowrap;}
-        .receiver-radio i {display:block;height:10px;margin:0 8px;background:repeating-linear-gradient(90deg,#bc943a 0 1px,transparent 1px 9px);}
-        .receiver-radio b {display:block;text-align:center;font:500 5px/10px monospace;letter-spacing:1px;color:#9eaa88;}
-        .receiver-controls {display:flex;align-items:center;gap:14px;}
+        .receiver-radio i {display:block;margin:0 8px;}
+        .receiver-radio b {text-align:center;font:500 5px/10px monospace;letter-spacing:1px;color:#9eaa88;}
+        .receiver-controls {display:flex;align-items:center;}
         .receiver-control {display:flex;flex-direction:column;align-items:center;gap:4px;}
         .receiver-control > span {font:700 5px/1 "Inter",sans-serif;letter-spacing:1px;color:#565650;}
         .receiver-dial {position:relative;flex:none;display:block;}
-        .receiver-master::after {height:12px;top:5px;transform-origin:.6px 13px;}
         .receiver-signature {margin-left:auto;color:#55564f;font:800 9px Georgia,serif;letter-spacing:2px;}
         .receiver-signature small {display:block;margin-top:4px;font:500 4px "Inter",sans-serif;letter-spacing:1px;}
         .device-node.device-type-receiver .receiver-power-slot {width:24px;min-width:24px;height:21px;border:0;background:none;box-shadow:none;}
         .device-type-receiver .receiver-power-slot .power-btn {width:17px!important;height:13px!important;border:1px solid #92938e;border-radius:3px;background:linear-gradient(#ddd,#999);transform:none;}
         .device-type-receiver .receiver-power-slot .power-btn::before,.device-type-receiver .receiver-power-slot .power-btn::after {content:none;}
         .device-type-receiver .receiver-power-slot .power-indicator {width:3px;height:3px;}
-        .device-node.device-type-receiver > .p-4 > div:nth-child(2) {min-height:38px;padding:5px 3px;border:0;border-top:1px solid #92938a;border-radius:0;background:none!important;box-shadow:none;}
-        .device-node.device-type-receiver > .p-4 > div:nth-child(2) > div > span {font-size:5px;white-space:nowrap;}
+        .device-node.device-type-receiver > .p-4 > div:nth-child(2) {border-top:1px solid #92938a;border-radius:0;background:none!important;}
+        .device-node.device-type-receiver > .p-4 > div:nth-child(2) > div > span {white-space:nowrap;}
         .device-type-receiver.power-off .receiver-radio {opacity:.35;}
         /* Shared 5.3:1 chassis proportions. */
         .device-node.device-type-receiver,
@@ -1356,12 +1305,11 @@
         .receiver-radio span {font-size:7px;line-height:18px;}
         .receiver-radio i {height:15px;background:repeating-linear-gradient(90deg,#bc943a 0 1px,transparent 1px 14px);}
         .receiver-radio::after {content:'';position:absolute;left:51%;top:6px;width:2px;height:32px;background:#e74f36;box-shadow:0 0 6px #ef482b;}
-        .receiver-radio b {display:none;}
         .receiver-master::after {height:18px;top:7px;transform-origin:.6px 20px;}
         .receiver-controls {position:absolute;left:22px;bottom:18px;gap:15px;height:32px;}
         .receiver-control > span {font-size:6px;}
         .receiver-signature {display:none;}
-        .device-node.device-type-receiver > .p-4 > div:nth-child(2) {position:absolute;left:203px;right:20px;bottom:17px;height:34px;min-height:0;padding:0;border:0;gap:12px;align-items:flex-start;}
+        .device-node.device-type-receiver > .p-4 > div:nth-child(2) {position:absolute;left:203px;right:20px;min-height:0;gap:12px;}
         .device-node.device-type-receiver > .p-4 > div:nth-child(2) > div {flex-direction:column-reverse;gap:6px;}
         .device-node.device-type-receiver > .p-4 > div:nth-child(2) > div > span {font-size:6px;letter-spacing:.3px;color:#4f504d!important;}
         .device-type-receiver .port,.device-type-powerAmp .port {width:17px!important;height:17px!important;min-width:17px;border-width:3px;}
@@ -1445,11 +1393,8 @@
         .rack-standard .rack-power-slot .power-indicator {top:-8px;right:7px;width:4px;height:4px;}
         .rack-standard .rack-power-slot::after {content:none;position:absolute;top:27px;font:600 6px "Inter",sans-serif;color:#92999e;letter-spacing:.6px;}
         .rack-standard.device-family-vintage .rack-power-slot::after {color:#4f504d;}
-        .device-node.rack-standard:is(.device-type-mixer,.device-type-mixerVintage) > .rack-face {grid-template-columns:minmax(0,1fr) 112px 32px;}
-        .rack-standard .mixer-face {padding:0;border:0;background:none!important;box-shadow:none;}
-        .rack-standard .mixer-channel-strips {gap:12px;}
-        .rack-standard .mixer-strip {padding:5px;gap:3px;}
-        .rack-standard .mixer-master-io {flex-direction:column;gap:8px;}
+        .rack-standard .mixer-face {border:0;background:none!important;box-shadow:none;}
+        .rack-standard .mixer-master-io {flex-direction:column;}
         .device-node.rack-standard:is(.device-type-crossover,.device-type-crossoverVintage) > .rack-face {grid-template-columns:minmax(0,1fr) 115px 32px;}
         .rack-standard .crossover-face {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;border:0;background:none!important;box-shadow:none;}
         .rack-standard .crossover-face > div:not(.crossover-band) {grid-column:1/-1;font-size:6px;}
@@ -1542,12 +1487,12 @@
         .device-node .sp-sub .sp-woofer {border:9px solid #292f2e;background:radial-gradient(circle at 38% 30%,#3f4845,#0d1110 66%,#040605 75%);box-shadow:0 0 0 3px #68716d,0 4px 10px #0008,inset 0 2px 6px #000;}
         .device-node .sp-sub .sp-woofer::before {inset:8%;background:radial-gradient(circle at 39% 30%,#4b5450,#141918 62%,#070908);}
         .device-node .sp-sub .sp-cone {background:radial-gradient(circle at 40% 30%,#3b413e,#131817 61%,#060807);}
-        .device-node .sp-sub .sp-panel {width:100%;box-sizing:border-box;min-height:52px;margin-top:auto;padding:8px 10px;align-items:center;justify-content:space-around;border:1px solid #34403c;border-radius:4px;background:linear-gradient(#151b19,#090c0b);}
+        .device-node .sp-sub .sp-panel {width:100%;box-sizing:border-box;min-height:52px;margin-top:auto;padding:8px 10px;align-items:center;justify-content:space-around;border-radius:4px;}
         .device-node .sp-sub .sp-conn {gap:5px;}.device-node .sp-sub .sp-conn > span {font-size:6px;color:#a3ada7;letter-spacing:.1em;}
         .device-node .sp-sub .sp-slot {width:58%;height:11px;margin:10px auto 0;border-radius:2px;background:repeating-linear-gradient(90deg,#050706 0 3px,#151a18 3px 5px);}
         .device-node .sp-sub.sp-sub-cube {width:320px;height:320px;}.device-node .sp-sub.sp-sub-cube .sp-woofer {width:196px;height:196px;}
         .device-node.device-type-subwoofer .sp-sub {width:290px;height:350px;}.device-node.device-type-subwoofer .sp-sub .sp-woofer {width:182px;height:182px;}
-        .device-node .sp-sub.sp-sub-pro {width:390px;height:410px;border-color:#562d30;background:linear-gradient(145deg,#442d30,#171314 20%,#100b0c 74%,#321d20);}.device-node .sp-sub.sp-sub-pro .sp-face {background:linear-gradient(145deg,#241617,#090607 75%);}.device-node .sp-sub.sp-sub-pro .sp-woofer {width:246px;height:246px;border-color:#56252a;box-shadow:0 0 0 3px #8c3036,0 4px 12px #0009;}.device-node .sp-sub.sp-sub-pro .sp-panel {border-color:#51272b;}
+        .device-node .sp-sub.sp-sub-pro {width:390px;border-color:#562d30;background:linear-gradient(145deg,#442d30,#171314 20%,#100b0c 74%,#321d20);}.device-node .sp-sub.sp-sub-pro .sp-face {background:linear-gradient(145deg,#241617,#090607 75%);}.device-node .sp-sub.sp-sub-pro .sp-woofer {width:246px;height:246px;border-color:#56252a;box-shadow:0 0 0 3px #8c3036,0 4px 12px #0009;}.device-node .sp-sub.sp-sub-pro .sp-panel {border-color:#51272b;}
         .device-node .sp-sub.sp-sub-passive {width:340px;height:340px;}.device-node .sp-sub.sp-sub-passive .sp-woofer {width:218px;height:218px;}.device-node .sp-sub.sp-sub-passive .sp-panel {min-height:56px;}.device-node .sp-sub.sp-sub-passive .sp-terminal {border-color:#6f7b76;background:#080a09;}
         .device-node .sp-sub.sp-vintage {padding:10px;border-color:#5c351d;border-radius:4px;background:var(--material-wood-grain),linear-gradient(108deg,#966841,#654124 60%,#835a36);}.device-node .sp-sub.sp-vintage .sp-face {background:linear-gradient(145deg,#3d291b,#1b120c 72%);}.device-node .sp-sub.sp-vintage .sp-woofer {border-color:#70421f;box-shadow:0 0 0 3px #b0783e,0 4px 10px #0008;}.device-node .sp-sub.sp-vintage .sp-panel {border-color:#754722;background:#1c120b;}.device-node .sp-sub.sp-vintage .sp-conn > span {color:#e2c38b;}
         /* Mixer front: each input channel has its own vertical strip and a separate master area. */
@@ -1608,26 +1553,22 @@
         .device-node.device-type-mixerVintage .mixer-rack-output {border-color:#0003;}.device-node.device-type-mixerVintage .mixer-rack-fader output {color:#41473d;}
         /* Fones em escala de bancada, com arco acolchoado, hastes metálicas e conchas. */
         .device-node:is(.device-type-headphone,.device-type-hpStudio,.device-type-hpClassic,.device-type-hpMonitor,.device-type-hpMax,.reference-headphone) {width:250px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;}
-        .device-node .headphone-body {width:250px;gap:16px;padding:8px 0 0;}
-        .device-node .headphone-object {width:240px;height:220px;filter:drop-shadow(0 9px 7px #0004);}
-        .device-node .headphone-band {box-sizing:border-box;left:25px;top:5px;width:190px;height:166px;border:12px solid #242a2d;border-bottom:0;border-radius:105px 105px 0 0;background:transparent;box-shadow:inset 0 3px 2px #ffffff16,0 -2px 0 #68747b;filter:none;}
-        .device-node .headphone-band::after {content:'';position:absolute;left:7px;right:7px;top:5px;height:117px;border:6px solid #111617;border-bottom:0;border-radius:90px 90px 0 0;box-shadow:inset 0 2px 3px #0007;}
-        .device-node .headphone-cups {left:8px;right:8px;bottom:7px;height:111px;align-items:center;}
+        .device-node .headphone-body {width:250px;padding:8px 0 0;}
+        .device-node .headphone-object {width:240px;}
+        .device-node .headphone-band {box-sizing:border-box;border:12px solid #242a2d;filter:none;}
+        .device-node .headphone-band::after {position:absolute;left:7px;right:7px;top:5px;height:117px;border:6px solid #111617;border-bottom:0;border-radius:90px 90px 0 0;box-shadow:inset 0 2px 3px #0007;}
+        .device-node .headphone-cups {align-items:center;}
         .device-node .headphone-cup {box-sizing:border-box;width:68px;height:103px;border:3px solid #78848a;border-radius:34px;background:linear-gradient(105deg,#4d575c,#22282b 40%,#101516 82%);box-shadow:inset 3px 1px 4px #ffffff20,inset -4px -2px 7px #000b,0 3px 5px #0008;transform:rotate(-8deg);}
         .device-node .headphone-cup:last-child {transform:rotate(8deg);}
-        .device-node .headphone-cup::before {top:-24px;left:24px;width:12px;height:26px;border:1px solid #68777e;border-radius:4px;background:linear-gradient(90deg,#4c5b64,#c4ced0 45%,#57656d);z-index:-1;}
         .device-node .headphone-cup::after {inset:9px 8px;border:6px solid #111617;border-radius:25px;background:radial-gradient(ellipse at 35% 25%,#4c565a,#20272a 65%,#101517);box-shadow:inset 0 1px 3px #ffffff1a,0 0 0 1px #5b6568;}
         .device-node .headphone-controls {box-sizing:border-box;width:236px;min-height:44px;justify-content:center;gap:10px;padding:9px 10px;border:1px solid #4a555a;border-radius:4px;background:linear-gradient(#292f32,#171c1e);box-shadow:inset 0 1px #ffffff14,0 3px 7px #0003;}
         .device-node .headphone-controls > span {font:700 7px/1.2 "Inter",sans-serif;letter-spacing:.08em;color:#b7c2c7;white-space:nowrap;}
         .device-node .headphone-controls .port {width:21px!important;height:21px!important;min-width:21px!important;border-width:3px!important;}
-        .device-node .headphone-controls .btn-bt-pair {padding:6px 8px;border-radius:3px;font:600 8px/1 "Inter",sans-serif;letter-spacing:.02em;}
+        .device-node .headphone-controls .btn-bt-pair {border-radius:3px;font:600 8px/1 "Inter",sans-serif;letter-spacing:.02em;}
         .device-node.device-type-hpStudio .headphone-band {border-color:#39454c;box-shadow:inset 0 3px 2px #ffffff18,0 -2px 0 #a5b2b9;}
-        .device-node.device-type-hpStudio .headphone-cup {border-color:#a9b7be;background:linear-gradient(110deg,#64757d,#28353c 50%,#10191f);}
         .device-node.device-type-hpStudio .headphone-cup::after {background:repeating-linear-gradient(90deg,#131d23 0 2px,#53616a 2px 3px);border-color:#1b252a;}
-        .device-node.device-type-hpClassic .headphone-band {border-color:#523923;box-shadow:inset 0 3px 2px #d7b68c33,0 -2px 0 #ab855b;}
         .device-node.device-type-hpClassic .headphone-band::after {border-color:#2a2017;}
-        .device-node.device-type-hpClassic .headphone-cup {border-color:#ad8c61;background:var(--material-wood-grain),linear-gradient(110deg,#94683f,#52351f 60%,#332115);}
-        .device-node.device-type-hpClassic .headphone-cup::after {border-color:#30251c;background:radial-gradient(ellipse at 35% 25%,#805b3a,#3f2e20 75%);box-shadow:inset 0 1px 3px #e7c28b33,0 0 0 1px #ad8c61;}
+        .device-node.device-type-hpClassic .headphone-cup::after {box-shadow:inset 0 1px 3px #e7c28b33,0 0 0 1px #ad8c61;}
         .device-node.device-type-hpClassic .headphone-controls {background:linear-gradient(#e0dcd0,#bcb6a8);border-color:#827665;box-shadow:inset 0 1px #fff9,0 3px 7px #0003;}
         .device-node.device-type-hpClassic .headphone-controls > span {color:#444538;}
         .device-node.device-type-spkPassiveGridOrange.device-family-vintage,
@@ -1640,7 +1581,7 @@
         .cable-color-swatch:focus-visible {outline:2px solid #93c5fd;outline-offset:3px;}
         .cable-user-label {fill:#e2e8f0;stroke:#141b23;stroke-width:4px;paint-order:stroke;font:600 11px "Inter",sans-serif;text-anchor:middle;pointer-events:none;}
         .device-node.listening-muted {opacity:.65;}
-        :is(#audio-world,.equipment-preview-world) .device-node.equipment-dragging {z-index:150!important;opacity:.85;cursor:grabbing;will-change:translate,opacity;}
+        :is(#audio-world,.equipment-preview-world) .device-node.equipment-dragging {z-index:150!important;cursor:grabbing;will-change:translate,opacity;}
         .device-node.listening-solo {outline:2px solid #38bdf8;outline-offset:3px;}
         .catalog-discard-zone {position:absolute;inset:0;z-index:60;display:flex;align-items:center;padding:20px;background:#181d23;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,visibility .16s;}
         .catalog-discard-content {width:100%;min-height:280px;padding:32px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;border:2px dashed #526070;border-radius:14px;text-align:center;color:#b4c0ce;transition:background .16s,border-color .16s,color .16s,transform .16s;}
@@ -1680,7 +1621,7 @@
         .device-node .source-play-button {position:absolute;right:36px;bottom:6px;z-index:5;padding:4px 7px;border:1px solid #64727a;border-radius:3px;background:#1c2428;color:#b7d7e6;font:700 7px/1 "Inter",sans-serif;cursor:pointer;}
         .device-node .source-play-button[aria-pressed="true"] {border-color:#39805a;color:#b3edca;}
         /* O zoom ajusta ambos os eixos; mínimos fixos e flex-shrink não podem deformar as portas. */
-        :is(#audio-world,.equipment-preview-world) .device-node .port {box-sizing:border-box;flex-shrink:0!important;min-width:0!important;min-height:0!important;aspect-ratio:1 / 1;border-radius:50%;}
+        :is(#audio-world,.equipment-preview-world) .device-node .port {flex-shrink:0!important;aspect-ratio:1 / 1;border-radius:50%;}
         /* Dimensões no mundo do canvas: todos os conectores escalam com o equipamento. */
         :is(#audio-world,.equipment-preview-world) .device-node .port {--port-diameter:17px;--port-ring:3px;width:var(--port-diameter)!important;height:var(--port-diameter)!important;min-width:var(--port-diameter)!important;min-height:var(--port-diameter)!important;max-width:var(--port-diameter)!important;max-height:var(--port-diameter)!important;border-width:var(--port-ring)!important;flex:0 0 auto!important;box-sizing:border-box;}
         :is(#audio-world,.equipment-preview-world) .device-node .port[data-type="p10"] {--port-diameter:19px;--port-ring:3px;}
@@ -1690,8 +1631,8 @@
         .cable-group.selected .cable-plug {filter:drop-shadow(0 0 3px #93c5fd);}
         #equipment-catalog [hidden] {display:none!important;}
         /* Toca-discos frontal: prato de perfil e painel de operação acessível. */
-        .device-node.device-type-turntable {width:760px;padding:14px 16px 18px;border-radius:6px;background:linear-gradient(#343a3d,#181e21 24%,#101517);}
-        .device-type-turntable .at-plinth {display:grid;grid-template-columns:minmax(0,1fr) 122px;grid-template-rows:100px 88px;column-gap:10px;row-gap:0;}
+        .device-node.device-type-turntable {width:760px;border-radius:6px;}
+        .device-type-turntable .at-plinth {display:grid;grid-template-columns:minmax(0,1fr) 122px;column-gap:10px;row-gap:0;}
         .device-type-turntable .at-deck {box-sizing:border-box;grid-column:1 / -1;width:100%;height:100px;border:1px solid #465259;border-radius:3px;background:linear-gradient(#101719,#182024);overflow:hidden;}
         .device-type-turntable .at-deck::before {content:'';position:absolute;left:0;right:0;bottom:0;height:23px;background:linear-gradient(#77858b 0,#48565c 3px,#252f34 8px,#1c252a);border-radius:2px 2px 0 0;box-shadow:inset 0 1px #a8b7bd55;}
         .device-type-turntableVintage .at-deck::before {background:var(--material-brushed-steel),linear-gradient(#d9d9cf 0,#b9bdb2 3px,#989f94 8px,#8a9287);box-shadow:inset 0 1px #f4f2dd77;}
@@ -1705,7 +1646,7 @@
         .device-type-turntable .at-controls {grid-column:1;grid-row:2;gap:12px;padding:12px 16px;border-radius:3px;background:linear-gradient(#252f34,#11191e);}
         .device-type-turntable .at-ctl {gap:7px;font-size:8px;}
         .device-type-turntable .at-startstop {width:64px;height:27px;}
-        .device-type-turntable .at-sw {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;box-sizing:border-box;width:112px;min-width:112px;height:29px;padding:3px;gap:3px;}
+        .device-type-turntable .at-sw {box-sizing:border-box;}
         .device-type-turntable .at-sw span {display:flex;align-items:center;justify-content:center;min-width:0;font-size:8px;line-height:1;letter-spacing:.05em;padding:0 4px;}
         .device-type-turntable .at-power-slot {width:34px;height:28px;}
         .device-type-turntable .at-power-slot .power-btn {width:25px;height:25px;}
@@ -1722,7 +1663,7 @@
         .device-type-turntable .at-plinth {box-sizing:border-box;padding:14px 16px 12px;border:1px solid #465159;border-radius:6px;background:linear-gradient(#343a3d,#181e21 24%,#101517);box-shadow:inset 0 1px #ffffff16,0 6px 10px #0004;}
         .device-type-turntable::after {content:none;}
         @media(prefers-reduced-motion:reduce){.device-type-turntable.tt-motor .at-platter::after {animation:none;}}
-        .device-node.device-type-turntableVintage .at-plinth {border:4px solid transparent;border-left-width:13px;border-right-width:13px;border-radius:4px;background:repeating-linear-gradient(0deg,#ffffff12 0 1px,transparent 1px 3px) padding-box,linear-gradient(#dfdfd7,#bebfb6) padding-box,repeating-linear-gradient(91deg,#785032 0 3px,#694226 3px 6px,#855a36 6px 8px) border-box;box-shadow:inset 0 1px #fff7,0 7px 12px #0005;}
+        .device-node.device-type-turntableVintage .at-plinth {border-left-width:13px;border-right-width:13px;border-radius:4px;}
         .device-type-turntableVintage .at-deck {border-color:#858a80;background:linear-gradient(#29312c,#131b18);}
         .device-type-turntableVintage .at-controls,.device-type-turntableVintage .at-io {border-color:#92968b;background:linear-gradient(#e3e2d8,#b9bbae);box-shadow:inset 0 1px #fff8;}
         .device-type-turntableVintage .at-ctl > span,.device-type-turntableVintage .at-io > span {color:#454b40;}
@@ -1737,8 +1678,7 @@
         .device-type-turntable .at-deck::after {content:'';position:absolute;inset:0 0 23px;z-index:3;box-sizing:border-box;pointer-events:none;border:1px solid #b8d2dc99;border-top:2px solid #dbeaf0bb;border-radius:7px 7px 2px 2px;background:linear-gradient(118deg,transparent 0 15%,#edfaff14 15.2% 19%,transparent 19.2% 71%,#edfaff0c 71.2% 81%,transparent 81.2%),linear-gradient(115deg,#e1f3ff25 0%,#adc8d514 25%,#dff4ff08 58%,#d8efff24 100%);box-shadow:inset 0 1px #fff5,inset -1px 0 #fff2,0 1px 2px #0002;}
         /* O gabinete termina abaixo da tampa: não há painel opaco atrás do acrílico. */
         .device-node.device-type-turntable .at-plinth {position:relative;padding:0 16px 12px;border:0;border-radius:0;background:transparent;box-shadow:none;isolation:isolate;}
-        .device-node.device-type-turntable .at-plinth::before {content:'';position:absolute;z-index:-1;left:0;right:0;top:100px;bottom:0;border:1px solid #465159;border-radius:3px 3px 6px 6px;background:linear-gradient(#343a3d,#181e21 28%,#101517);box-shadow:inset 0 1px #ffffff16,0 6px 10px #0004;pointer-events:none;}
-        .device-node.device-type-turntable .at-deck {overflow:hidden;}
+        .device-node.device-type-turntable .at-plinth::before {content:'';position:absolute;z-index:-1;left:0;right:0;bottom:0;border:1px solid #465159;border-radius:3px 3px 6px 6px;background:linear-gradient(#343a3d,#181e21 28%,#101517);box-shadow:inset 0 1px #ffffff16,0 6px 10px #0004;pointer-events:none;}
         .device-node.device-type-turntableVintage .at-plinth {padding:0 16px 12px;border:0;background:transparent;box-shadow:none;}
         .device-node.device-type-turntableVintage .at-plinth::before {border:4px solid transparent;border-left-width:13px;border-right-width:13px;background:linear-gradient(#dfdfd7,#bebfb6) padding-box,repeating-linear-gradient(91deg,#785032 0 3px,#694226 3px 6px,#855a36 6px 8px) border-box;box-shadow:inset 0 1px #fff7,0 7px 12px #0005;}
         .device-node.device-type-turntableVintage .at-controls {border-color:#92968b;}
@@ -1770,12 +1710,12 @@
 .device-type-furnitureCoverflow .spotify-flow-card.is-extracted .spotify-flow-vinyl {visibility:hidden;}
 .spotify-coverflow-inspector .spotify-inspector-transport {display:none;}
 .device-type-furnitureCoverflow .spotify-flow-play,.device-type-furnitureCoverflow .spotify-flow-prev,.device-type-furnitureCoverflow .spotify-flow-next {display:none!important;}
-.spotify-canvas-vinyl {position:absolute;z-index:32;width:144px;height:144px;box-sizing:border-box;border:3px solid #111819;border-radius:50%;cursor:grab;touch-action:none;background:conic-gradient(from 8deg,#ffffff24,transparent 14% 36%,#ffffff16 42%,transparent 55% 77%,#ffffff20 85%,transparent),repeating-radial-gradient(circle,#0b1011 0 2px,#202629 3px 4px,#0a0e10 5px 7px);box-shadow:0 12px 17px #000a,inset 0 0 0 3px #59646755;}
+.spotify-canvas-vinyl {position:absolute;z-index:32;box-sizing:border-box;border:3px solid #111819;border-radius:50%;cursor:grab;touch-action:none;background:conic-gradient(from 8deg,#ffffff24,transparent 14% 36%,#ffffff16 42%,transparent 55% 77%,#ffffff20 85%,transparent),repeating-radial-gradient(circle,#0b1011 0 2px,#202629 3px 4px,#0a0e10 5px 7px);box-shadow:0 12px 17px #000a,inset 0 0 0 3px #59646755;}
 .spotify-canvas-vinyl::after {content:'';position:absolute;left:49%;top:49%;width:2%;height:2%;border-radius:50%;background:#c7c6b4;}
 .spotify-canvas-vinyl span {position:absolute;inset:34%;border-radius:50%;background-color:#8a7151;background-position:center;background-size:cover;box-shadow:0 0 0 3px #141615;}
 .spotify-canvas-vinyl.is-dragging {z-index:200;cursor:grabbing;filter:drop-shadow(0 20px 12px #0009);}
 .spotify-canvas-vinyl.is-on-platter {box-shadow:0 4px 7px #0009,inset 0 0 0 3px #59646755;}
-.spotify-canvas-vinyl.is-linear {height:12px;margin-top:66px;border-radius:50%;background:linear-gradient(#74817b,#080c0d 38%,#292e2d 70%,#0a1010);}
+.spotify-canvas-vinyl.is-linear {border-radius:50%;background:linear-gradient(#74817b,#080c0d 38%,#292e2d 70%,#0a1010);}
 .spotify-canvas-vinyl.is-linear span,.spotify-canvas-vinyl.is-linear::after {display:none;}
 .spotify-canvas-vinyl {width:var(--spotify-vinyl-size);height:var(--spotify-vinyl-size);}
 .spotify-canvas-album {position:absolute;z-index:9;width:calc(var(--spotify-vinyl-size) + 16px);height:calc(var(--spotify-vinyl-size) + 16px);cursor:grab;touch-action:none;}
@@ -1874,14 +1814,13 @@
         .device-node .headphone-body {position:relative;gap:0;}
         .device-node .headphone-object {height:302px;filter:none;isolation:isolate;}
         .headphone-stand {position:absolute;inset:0;z-index:0;pointer-events:none;}
-        .headphone-stand-post {position:absolute;left:102px;top:38px;width:36px;height:230px;border:1px solid #68452a;border-radius:2px;background:var(--material-wood-grain),linear-gradient(100deg,#b58b5c,#88613e 65%,#68462b);box-shadow:inset 1px 0 #e7c79a66,inset -3px 0 #37211255,3px 2px 5px #0003;}
-        .headphone-stand-cradle {position:absolute;left:88px;top:19px;width:64px;height:38px;border:1px solid #765034;border-radius:19px;background:linear-gradient(180deg,#c29a6d,#906744 68%,#624025);box-shadow:inset 0 1px #f1d0a166,0 3px 4px #0005;}
-        .headphone-stand-cradle::before {content:'';position:absolute;left:-1px;top:-1px;width:36px;height:38px;box-sizing:border-box;border:1px solid #a37b50;border-radius:50%;background:repeating-radial-gradient(ellipse at 45% 45%,#d2ac7955 0 1px,#92653c33 2px 3px),linear-gradient(100deg,#cba271,#aa7d50);box-shadow:inset 1px 0 #ffe4b477;}
-        .headphone-stand-base {position:absolute;left:15px;top:264px;width:210px;height:38px;box-sizing:border-box;border:1px solid #624127;border-radius:6px 6px 4px 4px;background:var(--material-wood-grain),linear-gradient(#b58a5d 0 6px,#765135 7px,#563822);box-shadow:inset 0 1px #edcba188,inset -2px -2px #38201155,0 3px 4px #0003;}
-        .device-node .headphone-band {z-index:2;}.device-node .headphone-cups {z-index:3;top:100px;bottom:auto;height:111px;filter:drop-shadow(0 5px 5px #0005);}
-        .device-node .headphone-controls,.device-node.device-type-hpClassic .headphone-controls {position:absolute;left:25px;bottom:5px;z-index:4;box-sizing:border-box;width:200px;height:28px;min-height:28px;gap:8px;padding:3px 4px;border:0;border-radius:2px;background:transparent;box-shadow:none;}
-        .device-node .headphone-controls>span,.device-node.device-type-hpClassic .headphone-controls>span {font-size:6px;letter-spacing:.03em;color:#f1dfc5;}
-        .device-node .headphone-controls .btn-bt-pair {font-size:7px;padding:4px 6px;}
+        .headphone-stand-post {position:absolute;border:1px solid #68452a;}
+        .headphone-stand-cradle {position:absolute;}
+        .headphone-stand-cradle::before {position:absolute;left:-1px;top:-1px;width:36px;height:38px;box-sizing:border-box;border:1px solid #a37b50;border-radius:50%;background:repeating-radial-gradient(ellipse at 45% 45%,#d2ac7955 0 1px,#92653c33 2px 3px),linear-gradient(100deg,#cba271,#aa7d50);box-shadow:inset 1px 0 #ffe4b477;}
+        .headphone-stand-base {position:absolute;box-sizing:border-box;border:1px solid #624127;}
+        .device-node .headphone-band {z-index:2;}.device-node .headphone-cups {z-index:3;bottom:auto;}
+        .device-node .headphone-controls,.device-node.device-type-hpClassic .headphone-controls {position:absolute;z-index:4;box-sizing:border-box;}
+        .device-node .headphone-controls>span,.device-node.device-type-hpClassic .headphone-controls>span {letter-spacing:.03em;}
         /* Fones e suporte em projeção frontal, com almofadas voltadas para dentro. */
         .device-node .headphone-band {left:32px;top:8px;width:176px;height:151px;border-width:11px;border-bottom:0;border-radius:96px 96px 0 0;background:transparent;box-shadow:inset 0 2px 2px #ffffff12,0 -1px 0 #7a858c;}
         .device-node .headphone-band::after {content:none;}
@@ -1903,7 +1842,7 @@
         .device-node .headphone-controls>span,.device-node.device-type-hpClassic .headphone-controls>span {color:#b9c8d0;font-size:6px;}
         .device-node .headphone-controls .btn-bt-pair {padding:3px 6px;font-size:7px;border-color:#5c6c76;background:linear-gradient(#4b5c65,#26333b);color:#d5e0e6;}
 
-        #canvas {touch-action:none;min-width:0;}
+        #canvas {touch-action:none;}
         #canvas .device-node,#canvas .port,#canvas input[type=range] {touch-action:none;}
         button,select {touch-action:manipulation;}
         #equipment-catalog,#inspector {overscroll-behavior:contain;}
@@ -2022,7 +1961,7 @@
         .app-settings>summary .settings-icon {display:block;flex:none;width:20px;height:20px;}
         .app-settings>summary:hover,.app-settings[open]>summary {background:#344153;color:#f1f5f9;}
         .app-settings>summary:focus-visible {outline:2px solid #60a5fa;outline-offset:2px;}
-        .app-settings-content {position:absolute;right:0;top:calc(100% + 12px);width:min(310px,calc(100vw - 24px));box-sizing:border-box;max-height:calc(100dvh - 80px);overflow-y:auto;padding:16px;background:#181f28;border:1px solid #46515e;border-radius:10px;box-shadow:0 12px 36px #0007;display:flex;flex-direction:column;gap:14px;}
+        .app-settings-content {position:absolute;right:0;top:calc(100% + 12px);box-sizing:border-box;padding:16px;background:#181f28;border:1px solid #46515e;border-radius:10px;box-shadow:0 12px 36px #0007;display:flex;flex-direction:column;gap:14px;}
         .app-settings-content .canvas-theme-control {display:flex;align-items:center;justify-content:space-between;gap:12px;color:#cbd5e1;}
         .app-settings-content .canvas-theme-control select {max-width:170px;width:170px;background:#26313e;border-color:#475569;color:#e2e8f0;color-scheme:dark;}
         .app-settings-content #ui-sound-volume {width:100%;margin-top:8px;}
@@ -2081,7 +2020,7 @@
 
         .signal-face {height:100%;display:grid;grid-template-columns:minmax(0,1fr) 110px 100px 36px;align-items:center;gap:22px;padding:16px 24px;box-sizing:border-box;background:linear-gradient(110deg,#2c3438,#171e22);}
         .signal-screen {display:flex;flex-direction:column;gap:7px;padding:8px 14px;border:1px solid #425a62;border-radius:3px;background:#0b1c20;color:#92dbc8;font:600 8px/1.2 "Inter",sans-serif;}
-        .signal-screen>span {font-size:15px;}.signal-screen small {font-size:6px;color:#72a79b;}
+        .signal-screen>span {font-size:15px;}.signal-screen small {color:#72a79b;}
         .signal-face>[data-source-play] {font-size:9px;padding:9px 6px;}
         .signal-ports {display:flex;justify-content:center;gap:20px;}.signal-ports>div {display:flex;flex-direction:column;align-items:center;gap:7px;}.signal-ports small {font:600 7px/1 "Inter",sans-serif;color:#a3adb5;}
         .signal-properties {display:flex;flex-direction:column;gap:15px;}.signal-properties label {display:flex;flex-direction:column;gap:8px;font-size:13px;color:#cbd5e1;}.signal-properties select,.room-settings select {width:100%;padding:8px;border:1px solid #475569;border-radius:5px;background:#26313e;color:#e2e8f0;font-size:13px;}
@@ -2285,19 +2224,19 @@
         .headphone-equipment .headphone-band::before {content:'';position:absolute;inset:-6px -6px auto;height:119px;border:1px dashed #9ba7a735;border-bottom:0;border-radius:100px 100px 0 0;pointer-events:none;}
         .device-node.headphone-equipment .headphone-cups {top:102px;height:104px;left:10px;right:10px;align-items:flex-start;filter:drop-shadow(0 4px 4px #0004);}
         .device-node.headphone-equipment .headphone-cup,.device-node.headphone-equipment .headphone-cup:last-child {width:58px;height:100px;box-sizing:border-box;transform:none;border-width:1.5px;border-radius:27px;box-shadow:inset 1px 1px 2px #ffffff30,inset -2px -1px 4px #0007,0 2px 3px #0004;}
-        .device-node.headphone-equipment .headphone-cup::before {left:23px;top:-23px;width:10px;height:26px;border:1px solid #65757c;border-radius:4px;background:linear-gradient(90deg,#687a83,#d2dce1 45%,#80909a 65%,#465761);box-shadow:inset 0 1px #fff5,0 1px 2px #0005;}
+        .device-node.headphone-equipment .headphone-cup::before {top:-23px;width:10px;height:26px;border:1px solid #65757c;border-radius:4px;background:linear-gradient(90deg,#687a83,#d2dce1 45%,#80909a 65%,#465761);box-shadow:inset 0 1px #fff5,0 1px 2px #0005;}
         .device-node.headphone-equipment .headphone-cup::after,.device-node.headphone-equipment .headphone-cup:last-child::after {left:5px;right:5px;top:5px;bottom:5px;width:auto;height:auto;box-sizing:border-box;border:5px solid #161e22;border-radius:23px;background:linear-gradient(110deg,#172229,#303c43 55%,#152026);box-shadow:inset 1px 1px 4px #0009,0 0 0 1px #8e9c9e33;}
         .device-node.headphone-equipment.device-type-hpStudio .headphone-cup {border-color:#9cabb2;background:linear-gradient(115deg,#8e9ca4,#425965 40%,#1e3540);}
-        .device-node.headphone-equipment.device-type-hpStudio .headphone-cup::after {border-color:#111c24;background:repeating-linear-gradient(90deg,transparent 0 2px,#8cabb133 2px 3px),repeating-linear-gradient(0deg,#11212a 0 2px,#63848b44 2px 3px);}
-        .device-node.headphone-equipment.device-type-hpClassic .headphone-cup {border-color:#9a7954;background:var(--material-wood-grain),linear-gradient(100deg,#b18e62,#795739 60%,#9e7b4f);}
-        .device-node.headphone-equipment.device-type-hpClassic .headphone-cup::after {left:7px;right:7px;border-color:#30251c;background:radial-gradient(ellipse at 40% 32%,#62513d,#30271f 65%,#1d1a15);box-shadow:inset 0 1px 3px #0009,0 0 0 1px #d3b38755;}
+        .device-node.headphone-equipment.device-type-hpStudio .headphone-cup::after {border-color:#111c24;}
+        .device-node.headphone-equipment.device-type-hpClassic .headphone-cup {border-color:#9a7954;}
+        .device-node.headphone-equipment.device-type-hpClassic .headphone-cup::after {left:7px;right:7px;border-color:#30251c;}
         .device-node.headphone-equipment.device-type-hpClassic .headphone-cup::before {border-color:#7b735f;background:linear-gradient(90deg,#746e58,#cac0a3 45%,#887e63);}
-        .device-node.headphone-equipment.device-type-hpMonitor .headphone-cup {width:57px;border-radius:19px;border-color:#93815c;background:repeating-linear-gradient(38deg,#c5bf9d0b 0 1px,transparent 1px 3px),repeating-linear-gradient(-38deg,#c5bf9d0a 0 1px,#181c16 1px 3px);}
-        .device-node.headphone-equipment.device-type-hpMonitor .headphone-cup::after {border-radius:16px;border-color:#171d14;background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px),radial-gradient(ellipse at 40% 30%,#3c4231,#20261a 70%);box-shadow:inset 0 1px 4px #000a,0 0 0 1px #b39c6b55;}
+        .device-node.headphone-equipment.device-type-hpMonitor .headphone-cup {border-color:#93815c;background:repeating-linear-gradient(38deg,#c5bf9d0b 0 1px,transparent 1px 3px),repeating-linear-gradient(-38deg,#c5bf9d0a 0 1px,#181c16 1px 3px);}
+        .device-node.headphone-equipment.device-type-hpMonitor .headphone-cup::after {border-color:#171d14;}
         .device-node.headphone-equipment.device-type-hpMonitor .headphone-cup::before {border-color:#716a4f;background:linear-gradient(90deg,#4c503f,#afa17b 45%,#5f624b);}
         .device-node.headphone-equipment.device-type-hpMonitor .headphone-band::before {border-color:#c5b99a44;}
-        .device-node.headphone-equipment.device-type-hpMax .headphone-cup {width:59px;height:102px;border-radius:19px;border-color:#a0afb6;background:linear-gradient(115deg,#f0f4f5,#c6d0d6 45%,#9eafb8 80%,#dae2e6);box-shadow:inset 1px 1px 3px #fff9,inset -2px 0 3px #6c838f66,0 2px 3px #0004;}
-        .device-node.headphone-equipment.device-type-hpMax .headphone-cup::after {left:6px;right:6px;top:6px;bottom:6px;border-radius:15px;border-color:#a9b8b8;background:repeating-linear-gradient(0deg,#dce8e344 0 1px,transparent 1px 2px),repeating-linear-gradient(90deg,#e4efea22 0 1px,#819a9522 1px 3px),linear-gradient(120deg,#c9d7cf,#8da69d);box-shadow:inset 0 1px 3px #385e5266,0 0 0 1px #edf9f888;}
+        .device-node.headphone-equipment.device-type-hpMax .headphone-cup {border-color:#a0afb6;background:linear-gradient(115deg,#f0f4f5,#c6d0d6 45%,#9eafb8 80%,#dae2e6);}
+        .device-node.headphone-equipment.device-type-hpMax .headphone-cup::after {left:6px;right:6px;top:6px;bottom:6px;border-color:#a9b8b8;}
         .device-node.headphone-equipment.device-type-hpMax .headphone-cup::before {width:8px;left:24px;border-color:#82969e;background:linear-gradient(90deg,#8aa0ab,#eaf6f9 45%,#9eb0ba);}
         .device-node.headphone-equipment.device-type-hpMax .headphone-band::before {display:none;}
         .device-node.headphone-equipment .headphone-model-detail {font-size:0;color:transparent;text-shadow:none;pointer-events:none;}
@@ -2443,7 +2382,7 @@
         .pre-finish-reference {padding-left:45px;padding-right:45px;background:repeating-linear-gradient(0deg,#ffffff33 0 1px,transparent 1px 3px),linear-gradient(110deg,#d5d8d4,#9ba6a3 65%,#c6cfca);border-color:#a9b5ad;}
         .pre-handle {position:absolute;top:15px;width:10px;height:92px;box-sizing:border-box;border:1px solid #65746e;border-radius:5px;background:linear-gradient(90deg,#687b74,#eff5ee 35%,#a5b8ae 65%,#3d5046);box-shadow:4px 2px 5px #0006;}
         .handle-left {left:14px;}.handle-right {right:14px;}
-        .pre-finish-reference .custom-pre-screen {width:260px;height:65px;border:4px solid #293f30;background:linear-gradient(#142f1f,#0c2014);color:#a9f97e;}
+        .pre-finish-reference .custom-pre-screen {width:260px;height:65px;border:4px solid #293f30;color:#a9f97e;}
         .pre-finish-reference .pre-volume-text {font-size:24px;}
         .custom-pre-face.pre-finish-reference .integrated-connections small,.custom-pre-face.pre-finish-reference .integrated-knob-group>span,.custom-pre-face.pre-finish-control .integrated-connections small,.custom-pre-face.pre-finish-control .integrated-knob-group>span {color:#46564b;}
         .pre-finish-reference .integrated-direct,.pre-finish-control .integrated-direct {background:linear-gradient(#d9e4db,#9caea0);color:#374c3b;border-color:#7f9482;}
@@ -2865,14 +2804,11 @@
         :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-subwoofer,.device-type-subwooferCube,.device-type-subwooferPro,.device-type-subwooferPassive,.device-type-subwooferPassiveVintage)>.sp-body {width:var(--sub-cabinet-width);zoom:1.35;}
         .receiver-radio,.poweramp-screen {touch-action:none;}
         .receiver-radio:focus-visible,.poweramp-screen:focus-visible {outline:2px solid #93c5fd;outline-offset:3px;}
-        .receiver-radio .radio-tuning-needle {position:absolute;top:17px;bottom:11px;width:2px;background:#f4c66a;box-shadow:0 0 3px #f2bd5799;pointer-events:none;}
+        .receiver-radio .radio-tuning-needle {position:absolute;pointer-events:none;}
         #radio-frequency {touch-action:pan-y;}
-
-        :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-receiver,.device-type-powerAmp) {height:260px!important;min-height:260px!important;max-height:260px!important;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4 {height:100%;box-sizing:border-box;}
+        :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4 {box-sizing:border-box;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp>.poweramp-body {height:100%!important;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-controls {top:91px;bottom:auto;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4>.receiver-io-banks,:is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {position:absolute;left:22px;right:22px;bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:14px;height:88px!important;padding:0!important;background:none!important;border:0!important;align-items:stretch;}
+        :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4>.receiver-io-banks,:is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {position:absolute;left:22px;right:22px;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0!important;background:none!important;border:0!important;align-items:stretch;}
         :is(#audio-world,.equipment-preview-world) .receiver-io-banks>.receiver-input-bank,:is(#audio-world,.equipment-preview-world) .receiver-io-banks>.receiver-output-bank {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:6px;flex-direction:row;}
         .receiver-connection {display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;}
         .receiver-connection>span {font:700 6px/1.4 "Inter",sans-serif;color:#a8b4bd;text-align:center;white-space:nowrap;letter-spacing:.2px;}
@@ -2883,20 +2819,14 @@
         .receiver-source-buttons>button[aria-pressed="true"] {background:linear-gradient(#192b32,#30464d);color:#b4ecf5;box-shadow:inset 0 2px 3px #0008;border-color:#7dabb5;}
         .device-type-receiver .receiver-source-buttons>button {background:linear-gradient(#d3d7ce,#929f98);color:#35453e;border-color:#85958b;}
         .device-type-receiver .receiver-source-buttons>button[aria-pressed="true"] {background:#809b8c;box-shadow:inset 0 2px 3px #0005;color:#153c2a;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {top:99px;left:75px;right:22px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {bottom:auto;top:101px;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {bottom:auto;}
         .receiver-radio::after {display:none;}
-        .receiver-radio b {display:block;font-size:6px;line-height:9px;}
+        .receiver-radio b {font-size:6px;line-height:9px;}
         #inspector [data-receiver-inspector-input][aria-pressed="true"] {background:#29445c;border-color:#7baacb;color:#d1e9fc;}
 
         /* 220 px chassis leaves clearance inside the tall rack's 240 px openings. */
-        :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-receiver,.device-type-powerAmp) {height:220px!important;min-height:220px!important;max-height:220px!important;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4 {height:220px!important;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-controls {top:84px;bottom:auto;}
+        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-controls {bottom:auto;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4>.receiver-io-banks,:is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {height:70px!important;bottom:8px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons {top:89px;left:240px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {top:89px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {top:91px;}
         .receiver-tuning-control {display:flex;flex:none;flex-direction:column;align-items:center;gap:4px;width:44px;}
         .receiver-tuning-control>span {font:700 6px/1 "Inter",sans-serif;letter-spacing:.6px;color:#a6b4bd;}
         .device-type-receiver .receiver-tuning-control>span {color:#48564e;}
@@ -2909,7 +2839,7 @@
         .receiver-fm-animation .fm-center {stroke:#c2f0ff;stroke-width:.7;opacity:.6;}
         .receiver-fm-animation .fm-strength-track {fill:#24516d;}
         .receiver-fm-animation [data-fm-strength] {fill:#8edfb9;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {height:62px;gap:5px;padding:5px 8px;box-sizing:border-box;min-width:0;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {box-sizing:border-box;min-width:0;}
         .device-type-powerAmp .poweramp-screen strong {font-size:11px;}
         .receiver-fm-tuned .poweramp-screen strong {color:#b9efce;}
         @media(prefers-reduced-motion:reduce){.receiver-radio .radio-tuning-needle {transition:none;}}
@@ -2918,7 +2848,6 @@
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons,
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {top:85px;right:auto;bottom:auto;width:350px;height:38px;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:5px 6px 7px;border:1px solid #11191d;border-radius:3px;background:linear-gradient(#10171b,#263138);box-shadow:inset 0 2px 4px #000a,0 1px #ffffff24;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons {left:242px;border-color:#848d84;background:linear-gradient(#6b746d,#a8afa4);box-shadow:inset 0 2px 4px #26342f88,0 1px #ffffff88;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {left:210px;}
         :is(#audio-world,.equipment-preview-world) .receiver-source-buttons>button {position:relative;display:grid;place-items:center;box-sizing:border-box;width:auto;height:25px;min-height:0;padding:0 3px;border:1px solid #59666d;border-top-color:#839097;border-bottom:3px solid #121b21;border-radius:2px;background:linear-gradient(#56616a 0%,#343f47 16%,#29343c 82%,#3b4851 100%);color:#c4ced5;text-shadow:0 -1px #111b22;box-shadow:inset 0 1px #c1cbd04d,inset 1px 0 #b2bdc222,0 2px 1px #060b0fc9,0 3px 3px #0007;translate:0 0;transition:translate .09s ease,box-shadow .09s ease,background .09s ease;touch-action:manipulation;cursor:pointer;}
         :is(#audio-world,.equipment-preview-world) .receiver-source-buttons>button>span {font:700 7px/1 "Inter",sans-serif;letter-spacing:.2px;pointer-events:none;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons>button {border-color:#969f96;border-top-color:#edf0e4;border-bottom:3px solid #778479;background:repeating-linear-gradient(0deg,#ffffff12 0 1px,transparent 1px 3px),linear-gradient(#e4e7dc,#b9c2b6 18%,#b0b9ad 80%,#cdd2c5);color:#354338;text-shadow:0 1px #f2f4e977;box-shadow:inset 0 1px #ffffffe0,inset 1px 0 #ffffff55,0 2px 1px #4a584bc9,0 3px 3px #24302466;}
@@ -2930,7 +2859,6 @@
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons>button.mechanical-pressed {background:linear-gradient(#9aa798,#bcc6b7);border-top-color:#7b887b;color:#263c2a;box-shadow:inset 0 2px 3px #4b5c4988,inset 1px 0 #71826b55,0 1px #e9eedb88;}
         :is(#audio-world,.equipment-preview-world) .receiver-source-buttons>button:focus-visible {outline:2px solid #93c5fd;outline-offset:3px;}
         @media(prefers-reduced-motion:reduce){:is(#audio-world,.equipment-preview-world) .receiver-source-buttons>button {transition:none;}}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-controls {left:80px;top:89px;gap:18px;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-power-slot,
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {position:absolute!important;left:22px;top:83px;bottom:auto;width:36px;height:52px;display:flex;align-items:center;justify-content:center;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-power-slot .power-control-panel,
@@ -2943,33 +2871,32 @@
         /* Modern receiver: power, instrumentation, display and dials on one aligned row. */
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp>.poweramp-body {padding:0!important;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-control-panel {display:block;height:auto;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {left:22px;top:28px;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {left:22px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-meter {position:absolute;left:82px;top:26px;width:128px;height:52px;display:flex;gap:8px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-meter-channel {box-sizing:border-box;width:60px;height:52px;padding:8px 6px;gap:9px;border:1px solid #35434a;background:linear-gradient(#101b20,#071014);box-shadow:inset 0 1px 4px #0009;color:#8ebfcd;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-meter-channel>div {height:10px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {position:absolute;left:226px;right:142px;top:22px;height:70px;flex:none;border:2px solid #111b22;border-radius:4px;background:linear-gradient(#152a3e,#102132);box-shadow:inset 0 2px 6px #0009,0 1px #72879644;gap:5px;padding:7px 12px;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {position:absolute;flex:none;border:2px solid #111b22;border-radius:4px;background:linear-gradient(#152a3e,#102132);box-shadow:inset 0 2px 6px #0009,0 1px #72879644;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen strong {font-size:12px;letter-spacing:.6px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-level {position:absolute;right:68px;top:27px;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-level {position:absolute;}
         .modern-receiver-volume-label {position:absolute;top:91px;right:67px;width:58px;text-align:center;font:700 6px/1 "Inter",sans-serif;letter-spacing:.7px;color:#a6b4bd;pointer-events:none;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-tuning-control {position:absolute;top:30px;right:10px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {left:226px;right:142px;top:104px;width:auto;height:36px;gap:5px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {left:22px;right:22px;bottom:12px;height:54px!important;grid-template-columns:1fr 1fr;gap:20px;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-tuning-control {position:absolute;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {left:22px;right:22px;grid-template-columns:1fr 1fr;gap:20px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-input-bank,
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-output-bank {position:relative;box-sizing:border-box;padding:5px 6px 0;border-top:1px solid #50616a77;background:linear-gradient(#ffffff03,transparent);border-radius:0;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-input-bank::before,
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-output-bank::before {position:absolute;top:-12px;left:6px;font:700 6px/1 "Inter",sans-serif;letter-spacing:1px;color:#738894;pointer-events:none;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-input-bank::before {content:none;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-output-bank::before {content:none;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-connection {gap:8px;flex-direction:column;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-connection {flex-direction:column;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-connection>span {font-size:6px;letter-spacing:.25px;color:#a9b7be;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-port-pair {gap:8px;}
 
         /* Stereo meters are regions of the same continuous LED display. */
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {left:82px;display:grid;grid-template-columns:120px minmax(0,1fr);grid-template-rows:18px 12px 20px;gap:3px 16px;padding:6px 12px;align-content:center;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {left:82px;display:grid;grid-template-columns:120px minmax(0,1fr);padding:6px 12px;align-content:center;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen>.poweramp-meter {position:static;grid-column:1;grid-row:1/4;box-sizing:border-box;width:100%;height:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));align-items:stretch;justify-items:stretch;gap:5px;padding:2px 12px 2px 0;border-right:1px solid #6aafca44;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen .poweramp-meter-channel {position:static;display:grid;grid-template-columns:25px minmax(0,1fr);align-items:center;justify-content:stretch;justify-items:stretch;gap:5px;width:100%;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#8dd4e8;font:600 6px/1 "Inter",sans-serif;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen .poweramp-meter-channel>div {position:relative;display:block;width:100%;height:8px;padding:0;border:0;background:#1f3f51;overflow:hidden;border-radius:0;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen .poweramp-meter-channel [data-receiver-level] {display:block;width:100%;height:100%!important;transform:scaleX(0);transform-origin:left;background:repeating-linear-gradient(90deg,transparent 0 4px,#102132 4px 6px),linear-gradient(90deg,#71d7a7 0 75%,#d6d676 87%,#ea9b7b);opacity:1;transition:transform .08s linear;}
+        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen .poweramp-meter-channel [data-receiver-level] {transform-origin:left;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen>strong {grid-column:2;grid-row:1;text-align:center;white-space:nowrap;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen>span {grid-column:2;grid-row:2;text-align:center;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen>.receiver-fm-animation {grid-column:2;grid-row:3;}
@@ -2977,7 +2904,6 @@
         @media(prefers-reduced-motion:reduce){:is(#audio-world,.equipment-preview-world) [data-receiver-level]{transition:none!important;}}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {left:82px;right:169px;width:auto;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-left:8px;padding-right:8px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen .poweramp-meter-channel [data-receiver-level] {position:absolute;left:0;top:0;display:block;width:0;height:100%!important;min-height:0;transform:none!important;border:0;border-radius:0;box-shadow:none;opacity:1!important;transition:width .06s linear;background:repeating-linear-gradient(90deg,transparent 0 4px,#102132 4px 6px),linear-gradient(90deg,#71d7a7 0 75%,#d6d676 87%,#ea9b7b);}
-        :is(#audio-world,.equipment-preview-world) .device-node.rack-standard.device-type-streamer>.rack-face {grid-template-columns:minmax(0,1fr) 54px 150px 76px 32px;}
         .device-type-streamer .rack-face>.device-display {grid-column:1;grid-row:1;}
         .device-type-streamer .rack-face>div:nth-child(2) {grid-column:3;grid-row:1;}
         :is(#audio-world,.equipment-preview-world) .device-type-streamer .streamer-aux-output {grid-column:4;}
@@ -2990,15 +2916,10 @@
         /* Match the 180 px chassis of Potência · Visor Circular. */
         :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-receiver,.device-type-powerAmp) {height:180px!important;min-height:180px!important;max-height:180px!important;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4 {height:180px!important;padding-top:10px!important;}
-        :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-controls {top:78px;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-power-slot {top:73px;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver .receiver-source-buttons {top:77px;height:36px;}
         :is(#audio-world,.equipment-preview-world) .device-type-receiver>.p-4>.receiver-io-banks {bottom:5px;height:48px!important;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-screen {right:169px;top:12px;height:62px;grid-template-rows:16px 10px 18px;gap:3px 16px;padding-top:5px;padding-bottom:5px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-power-slot {top:17px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .poweramp-level {top:14px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .modern-receiver-volume-label {top:77px;}
-        :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-tuning-control {top:19px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-source-buttons {top:82px;height:34px;padding-top:3px;padding-bottom:5px;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-io-banks {bottom:5px;height:45px!important;}
         :is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-input-bank,:is(#audio-world,.equipment-preview-world) .device-type-powerAmp .receiver-output-bank {padding-top:3px;}
@@ -3053,7 +2974,6 @@
         .font-serif {font-family:var(--font-accent)!important;}
         .font-mono {font-family:var(--font-readout)!important;font-variant-numeric:tabular-nums;}
         #equipment-catalog .catalog-item>span {font-size:14px;line-height:1.3;font-weight:600;}
-        #equipment-catalog h3 {font-size:12px;letter-spacing:.08em;font-weight:700;}
         #inspector .text-xs,.app-settings-content .text-xs {font-size:14px;line-height:1.4;}
         #inspector .text-sm,.app-settings-content .text-sm {font-size:16px;line-height:1.4;}
         #app-topbar button,#app-topbar summary {font-family:var(--font-ui);font-weight:600;}
@@ -3168,7 +3088,6 @@
 :is(#audio-world,.equipment-preview-world) .hw-slide-power .hw-switch-grip {position:absolute;left:50%;top:3px;transform:translateX(-50%);width:7px;height:5px;background:repeating-linear-gradient(90deg,#efefedb3 0 1px,#656967 1px 2px,transparent 2px 3px);box-shadow:inset 0 1px #3d413e44; border-top:1px solid #e7e8e744;border-bottom:1px solid #5e626255;}
 :is(#audio-world,.equipment-preview-world) .hw-slide-power .hw-switch-lamp {position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:2px;height:2px;border:1px solid #68877b;border-radius:50%;background:#b9d8bc;box-shadow:0 0 3px #b9d8bc88;transition:background 140ms,box-shadow 140ms;}
 :is(#audio-world,.equipment-preview-world) .hw-slide-power.off .hw-switch-lamp {background:#53685d;box-shadow:inset 0 1px #c9dbbf44;}
-:is(#audio-world,.equipment-preview-world) .device-type-preControl .preamp-output-power {min-width:48px;}
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmpModern .phone-amp-face {grid-template-columns:48px 70px 56px 58px 58px!important;gap:8px!important;}
 @media(prefers-reduced-motion:reduce){:is(#audio-world,.equipment-preview-world) .hw-knob-scale .hw-ring-dot,:is(#audio-world,.equipment-preview-world) .hw-slide-power .hw-switch-thumb,:is(#audio-world,.equipment-preview-world) .hw-slide-power .hw-switch-lamp {transition:none!important;}}
 
@@ -3277,7 +3196,7 @@
 :is(#audio-world,.equipment-preview-world) .hw-mechanical-key .hw-mechanical-key-face {
     position:absolute;display:block;inset:var(--hw-key-inset);border:1px solid #bcbebc7a;border-radius:var(--hw-key-radius);background:var(--hw-key-finish);
     box-shadow:inset 0 1px #f9f9f54d,inset 0 -1px #3a3d3a40,0 1px 1px #0005;
-    transform:translateY(var(--hw-key-depth));transition:transform 180ms cubic-bezier(.18,.9,.24,1.14),box-shadow 150ms;pointer-events:none;
+    transform:translateY(var(--hw-key-depth));pointer-events:none;
 }
 :is(#audio-world,.equipment-preview-world) .hw-mechanical-key .hw-mechanical-key-face::before {content:'';position:absolute;inset:2px;border:1px solid #ffffff10;border-bottom-color:#2b2e2b1a;border-radius:inherit;pointer-events:none;}
 :is(#audio-world,.equipment-preview-world) .hw-mechanical-key .hw-mechanical-key-face>i {position:absolute;left:50%;top:50%;width:10px;height:1px;transform:translate(-50%,-50%);background:var(--hw-key-mark);box-shadow:0 1px #ffffe0bb;}
@@ -3394,7 +3313,7 @@
     position:relative;isolation:isolate;padding:0!important;border:1px solid #51555666!important;background:linear-gradient(#5f6364,#36393a)!important;
     box-shadow:inset 0 1px #e0e2e31a,0 .5px 1px #0004!important;
 }
-:is(#audio-world,.equipment-preview-world) .hw-plunger-key .hw-plunger-face {position:absolute;inset:2px;display:block;border:1px solid #8f929333;border-radius:calc(var(--hw-button-radius) - 1px);background:var(--hw-cap-finish);box-shadow:inset 0 1px #e8eae826,inset 0 -1px #25282955,0 .8px 1px #0005;transform:translateY(var(--hw-cap-depth));transition:transform 160ms cubic-bezier(.18,.85,.25,1.12),box-shadow 150ms;pointer-events:none;}
+:is(#audio-world,.equipment-preview-world) .hw-plunger-key .hw-plunger-face {position:absolute;inset:2px;display:block;border:1px solid #8f929333;border-radius:calc(var(--hw-button-radius) - 1px);background:var(--hw-cap-finish);box-shadow:inset 0 1px #e8eae826,inset 0 -1px #25282955,0 .8px 1px #0005;transform:translateY(var(--hw-cap-depth));pointer-events:none;}
 :is(#audio-world,.equipment-preview-world) .hw-plunger-key .hw-plunger-face::before {content:'';position:absolute;inset:1px;border:1px solid #dce0df0c;border-radius:inherit;background:linear-gradient(125deg,#ffffff06,transparent 60%);}
 :is(#audio-world,.equipment-preview-world) .device-node button.hw-button.hw-plunger-key[data-button-model="transport"] {--hw-cap-finish:repeating-linear-gradient(0deg,#ffffff09 0 .5px,#00000008 .5px 1px),linear-gradient(135deg,#c1c3c3,#767a7a 65%,#a3a6a5);border-color:#91959566!important;}
 :is(#audio-world,.equipment-preview-world) .device-node button.hw-button.hw-plunger-key[data-button-model="transport"] .hw-plunger-face {inset:3px;border-color:#d2d4d33d;border-radius:2px;box-shadow:inset 0 1px #f6f8f64d,inset 0 -1px #4c505155,0 .8px 1px #0005;}
@@ -3435,7 +3354,6 @@
 :is(#audio-world,.equipment-preview-world) .hw-slide-selector>[data-m]:nth-child(2) {right:5px;}
 :is(#audio-world,.equipment-preview-world) .hw-selector-track {position:absolute;left:calc(50% - 16px);top:calc(50% - 5px);width:32px;height:10px;border:1px solid #17191766;border-radius:2px;background:linear-gradient(#0a0c0a,#383937);box-shadow:inset 0 1px 1px #0007;pointer-events:none;}
 :is(#audio-world,.equipment-preview-world) .hw-selector-thumb {position:absolute;left:0;top:-3px;width:16px;height:16px;box-sizing:border-box;border:1px solid #86898577;border-radius:2px;background:repeating-linear-gradient(90deg,#aeb0ac55 0 1px,#676a6655 1px 2px,transparent 2px 3px),linear-gradient(110deg,#d8d9d4,#8d908a 75%);box-shadow:inset 0 1px #f5f5f14d,0 .7px 1px #0005;transform:translateX(0);transition:transform 180ms cubic-bezier(.18,.85,.25,1.06);}
-:is(#audio-world,.equipment-preview-world) .hw-slide-selector[aria-checked="true"] .hw-selector-thumb {transform:translateX(16px);}
 :is(#audio-world,.equipment-preview-world) .hw-slide-selector.hw-pressing .hw-selector-thumb {box-shadow:inset 0 1px 2px #2e312c44,0 1px 1px #0008;}
 :is(#audio-world,.equipment-preview-world) .device-node .signal-hardware-selector {display:flex;align-items:center;justify-content:center;gap:3px;padding:0!important;height:26px;min-height:26px;border:0;box-shadow:none;background:none;}
 :is(#audio-world,.equipment-preview-world) .device-node .signal-hardware-selector>[data-signal-choice] {flex:0 0 26px!important;}
@@ -3445,7 +3363,7 @@
 @media(prefers-reduced-motion:reduce){:is(#audio-world,.equipment-preview-world) .hw-selector-thumb {transition:none!important;}}
 
 :is(#audio-world,.equipment-preview-world) .device-node .hw-plunger-key:is(.source-play-button,.tt-lid-button,.grille-restore) {position:absolute!important;}
-:is(#audio-world,.equipment-preview-world) .device-node .hw-button.hw-mechanical-key::before {content:''!important; background:#1f222088; box-shadow:inset 0 1px 1px #0005;}
+:is(#audio-world,.equipment-preview-world) .device-node .hw-button.hw-mechanical-key::before {content:''!important;}
 
 :is(#audio-world,.equipment-preview-world) .device-node .hw-button.hw-mechanical-key::before {position:absolute;inset:2px;width:auto;height:auto;border:0;border-radius:1px;background:#1f222088;transform:none;box-shadow:inset 0 1px 1px #0005;pointer-events:none;}
 :is(#audio-world,.equipment-preview-world) .hw-round-key[data-pairing="search"] .hw-plunger-legend {color:#e0f4ff;}
@@ -3501,7 +3419,7 @@
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .phone-housing-screws i:nth-child(2),:is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .phone-housing-screws i:nth-child(4) {left:auto;right:4px;}
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .phone-housing-vent {left:auto;right:24px;bottom:8px;width:26px;}
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .amp4-input {padding:7px 10px 7px 0;border-color:#99aeb544;box-shadow:1px 0 #0b1d2966;}
-:is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .amp4-channel {box-sizing:border-box;position:relative;padding:8px 5px!important;gap:8px;border:1px solid #6c87913d;border-top-color:#132936;border-radius:3px;background:linear-gradient(145deg,#10263466,#233d4944);box-shadow:inset 0 1px 3px #0006,0 1px #c9e7eb1a;}
+:is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .amp4-channel {box-sizing:border-box;position:relative;padding:8px 5px!important;border:1px solid #6c87913d;border-top-color:#132936;border-radius:3px;background:linear-gradient(145deg,#10263466,#233d4944);box-shadow:inset 0 1px 3px #0006,0 1px #c9e7eb1a;}
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .amp4-channels {gap:9px;}
 :is(#audio-world,.equipment-preview-world) .device-type-headphoneAmp4 .amp4-rack-power {height:65px;border-left:1px solid #a5b9c322;box-shadow:-1px 0 #0a203066;}
 
@@ -3568,8 +3486,7 @@
 :is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-face {grid-template-columns:190px minmax(0,1fr) 62px 28px;gap:14px;padding:14px 18px;}
 :is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-control-bank {gap:12px;align-items:center;}
 :is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-control {gap:7px;align-items:center;}
-:is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-stepper {width:100%;max-width:100px;}
-:is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-hardware-selector {gap:3px;min-height:24px;height:24px;}
+:is(#audio-world,.equipment-preview-world) .device-type-signalGenerator .signal-stepper {width:100%;}
 :is(#audio-world,.equipment-preview-world) .device-node .selector-station {gap:8px;}
 :is(#audio-world,.equipment-preview-world) .device-node .matrix-face {gap:14px;padding:14px 24px;}
 :is(#audio-world,.equipment-preview-world) .device-node .graphic-eq-controls {justify-content:center;gap:7px;}
@@ -3591,7 +3508,7 @@
 :is(#audio-world,.equipment-preview-world) .device-node .grille-restore {font-size:7px;}
 
 /* Mixer strips require the medium chassis to keep faders and scales inside their panels. */
-:is(#audio-world,.equipment-preview-world) .device-node.rack-standard:is(.device-type-mixer,.device-type-mixerVintage)>.mixer-rack-panel.rack-face {padding:14px 20px!important;gap:18px!important;grid-template-columns:minmax(0,1fr) 112px 32px!important;}
+:is(#audio-world,.equipment-preview-world) .device-node.rack-standard:is(.device-type-mixer,.device-type-mixerVintage)>.mixer-rack-panel.rack-face {gap:18px!important;grid-template-columns:minmax(0,1fr) 112px 32px!important;}
 :is(#audio-world,.equipment-preview-world) .device-node .mixer-rack-channels {gap:12px;}
 :is(#audio-world,.equipment-preview-world) .device-node .mixer-rack-strip {grid-template-rows:12px 10px 24px minmax(58px,1fr);gap:5px;padding:5px 10px;}
 :is(#audio-world,.equipment-preview-world) .device-node .mixer-rack-inputs {gap:9px;}
@@ -4136,7 +4053,6 @@
 #app-topbar .canvas-tools .movement-history-tools button {width:34px;height:34px;min-width:34px;min-height:34px;padding:6px;}
 
 /* Slide full-width sidebars beyond the viewport while retaining their reopening handles. */
-#equipment-catalog,#inspector {transition:margin 240ms cubic-bezier(.22,.7,.2,1),transform 240ms cubic-bezier(.22,.7,.2,1),opacity 180ms ease;}
 /* Keep the properties panel's flex basis fixed: equipment content must not
    influence the sidebar width, and collapsing should slide it off-canvas. */
 #inspector {box-sizing:border-box;width:18rem;min-width:18rem;flex:0 0 18rem;}
@@ -4366,7 +4282,7 @@ body.inspector-collapsed .sidebar-edge-tab-right {right:0;}
 #inspector-content #source-remove-audio:active svg {transform:scale(.88);}
 @media (prefers-reduced-motion:reduce){#inspector-content #source-remove-audio,#inspector-content #source-remove-audio .source-trash-lid {transition:none;}}
 
-#inspector-content .audio-transport .transport-buttons button {display:grid;place-items:center;min-height:36px;}
+#inspector-content .audio-transport .transport-buttons button {display:grid;place-items:center;}
 #inspector-content .audio-transport .transport-buttons svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;}
 #inspector-content .audio-transport .source-play-toggle .source-pause-icon {display:none;}
 #inspector-content .audio-transport .source-play-toggle.is-playing .source-play-icon {display:none;}
@@ -4498,7 +4414,7 @@ body.tutorial-open .app-settings-content {max-height:calc(100dvh - 90px - var(--
 #inspector-content .audio-transport>label {display:block;font-size:14px;line-height:1.4;}
 #inspector-content .audio-transport .spotify-track-title {display:block;width:100%;min-width:0;}
 #inspector-content .transport-time {display:flex;justify-content:space-between;gap:12px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums;}
-#inspector-content .audio-transport .transport-buttons {display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:7px;min-width:0;}
+#inspector-content .audio-transport .transport-buttons {display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));min-width:0;}
 #inspector-content .audio-transport .transport-buttons button {width:100%;height:44px!important;min-height:44px;padding:6px!important;box-sizing:border-box;}
 #inspector-content .audio-transport .transport-buttons {gap:4px;}
 /* Keep tutorial navigation together and show located targets at screen scale. */

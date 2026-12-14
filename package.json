@@ -8,14 +8,18 @@
     "build:css": "tailwindcss -c tools/tailwind.config.cjs -i tools/tailwind.input.css -o styles/tailwind.css --minify",
     "build": "node tools/build-script.cjs && node tools/build-dist.cjs",
     "check": "node tools/build-script.cjs --check",
-    "test": "npm run check && npm run test:unit && npm run test:browser",
+    "lint": "eslint .",
+    "test": "npm run check && npm run lint && npm run test:unit && npm run test:browser",
     "test:unit": "node tools/run-tests.cjs unit",
     "test:browser": "node tools/run-tests.cjs browser",
     "test:perf": "node tests/performance.browser.cjs",
     "serve": "node tools/serve.cjs"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
     "playwright": "1.63.0",
     "tailwindcss": "3.4.19"
   },

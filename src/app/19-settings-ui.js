@@ -72,7 +72,7 @@
             roomPresetButtons.setAttribute('aria-label',AudioSystemLanguage.translate('Ambiente sonoro'));
             roomPresetButtons.querySelectorAll('button').forEach(button=>{const name=AudioSystemLanguage.translate(ROOM_PRESETS[button.dataset.value].name);button.title=name;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(button.dataset.value===roomPresetSelect.value));});
         }
-        for(const [key,preset] of Object.entries(ROOM_PRESETS)){
+        for(const key of Object.keys(ROOM_PRESETS)){
             const button=document.createElement('button');button.type='button';button.dataset.value=key;button.setAttribute('aria-pressed','false');
             button.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${roomPresetIconPaths[key]}</svg>`;
             button.addEventListener('click',()=>{roomPresetSelect.value=key;roomPresetSelect.dispatchEvent(new Event('input',{bubbles:true}));});roomPresetButtons.appendChild(button);

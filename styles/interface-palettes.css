@@ -26,8 +26,7 @@
 #app-topbar .canvas-tools button:hover:not(:disabled),#app-topbar .canvas-tools button:focus-visible{background:var(--ui-hover);color:var(--ui-text);}
 #app-topbar .canvas-tools #zoom-label,#app-topbar .canvas-tools .selection-hint{color:var(--ui-secondary);}
 #equipment-catalog,#inspector{background:var(--ui-side)!important;border-color:var(--ui-border)!important;color:var(--ui-text);color-scheme:var(--ui-scheme);}
-#equipment-catalog .catalog-item{background:var(--ui-panel);border-color:var(--ui-border);color:var(--ui-text);}
-#equipment-catalog .catalog-item:hover{background:var(--ui-hover);border-color:var(--ui-accent);}
+#equipment-catalog .catalog-item{color:var(--ui-text);}
 #equipment-catalog .catalog-item>span{color:var(--ui-text)!important;}
 #equipment-catalog .catalog-item svg{color:var(--ui-secondary)!important;}
 #equipment-catalog h3,#equipment-catalog .touch-catalog-hint{color:var(--ui-secondary)!important;}
@@ -48,12 +47,12 @@
 #inspector-content :is(.sonic-profile,.sonic-signature-panel,.model-specs,.headphone-output-specs,.port-signal-panel,.listening-output-controls,.ai-inspector,.spectrum-panel,.signal-history-panel,.spotify-coverflow-inspector){background:var(--ui-panel);color:var(--ui-text);}
 #inspector-content :is(.sonic-profile-title,.sonic-trait-label,.sonic-signature-panel h3,.port-signal-panel h3,.port-signal-row strong,.model-specs-heading,.headphone-output-heading,.ai-inspector h3,.signal-history-panel summary){color:var(--ui-text);}
 #inspector-content :is(.sonic-trait-extremes,.sonic-trait-extremes>span:nth-child(2),.sonic-profile-note,.port-signal-row small,.ai-inspector p,.ai-inspector small,.signal-history-panel>small,.signal-history-legend small,.signal-history-reading small){color:var(--ui-secondary);}
-#inspector-content :is(.model-spec,.sonic-band,.headphone-output-specs dl>div){background:var(--ui-control);border-color:var(--ui-border);}
+#inspector-content :is(.model-spec,.sonic-band,.headphone-output-specs dl>div){background:var(--ui-control);}
 #inspector-content :is(.model-spec dt,.headphone-output-specs dt,.sonic-band-name){color:var(--ui-secondary);}
 #inspector-content :is(.model-spec dd,.headphone-output-specs dd,.signal-history-reading output){color:var(--ui-text);}
 #inspector-content .port-signal-direction{background:var(--ui-panel);border-color:var(--ui-border);color:var(--ui-secondary);}
-#inspector-content :is(.tt-insp-btn,button:not(.signal-history-name)):not([data-state=protection]){background:var(--ui-control)!important;border-color:var(--ui-border)!important;color:var(--ui-text)!important;}
-#inspector-content :is(.tt-insp-btn,button):is(.is-on,[aria-pressed=true]){background:var(--ui-active)!important;border-color:var(--ui-accent)!important;color:var(--ui-text)!important;}
+#inspector-content :is(.tt-insp-btn,button:not(.signal-history-name)):not([data-state=protection]){background:var(--ui-control)!important;color:var(--ui-text)!important;}
+#inspector-content :is(.tt-insp-btn,button):is(.is-on,[aria-pressed=true]){background:var(--ui-active)!important;color:var(--ui-text)!important;}
 #inspector-content :is(.tt-insp-btn,button):hover:not(:disabled){background:var(--ui-hover)!important;}
 #inspector-content .sonic-trait-dot,#inspector-content .sonic-band-dots i{background:var(--ui-control);border-color:var(--ui-border);}
 #inspector-content .sonic-trait-dot.is-active,#inspector-content .sonic-band-dots i.is-active{background:var(--ui-accent);border-color:var(--ui-text);}
@@ -61,14 +60,14 @@
 .app-settings>summary,.sidebar-pin,.sidebar-edge-tab,.mobile-inspector-close,.mobile-panel-controls button{background:var(--ui-control)!important;border-color:var(--ui-border)!important;color:var(--ui-text)!important;}
 .app-settings>summary:hover,.app-settings[open]>summary,.mobile-panel-controls button:hover{background:var(--ui-hover)!important;}
 .app-settings-content{background:var(--ui-side);border-color:var(--ui-border);color:var(--ui-text);box-shadow:0 12px 36px var(--ui-shadow);color-scheme:var(--ui-scheme);}
-.app-settings-content :is(.settings-group,.language-setting){background:var(--ui-panel);border-color:var(--ui-border);color:var(--ui-text);}
+.app-settings-content :is(.settings-group,.language-setting){background:var(--ui-panel);color:var(--ui-text);}
 .app-settings-content :is(.settings-group>summary,.canvas-theme-control,.connection-help-setting,.language-setting){color:var(--ui-text);}
 .app-settings-content :is(.settings-group>summary svg,.settings-group>summary::after,.connection-help-setting small,.settings-particle-control small,.room-settings p,.headphone-calibration-setting p,.listening-level-settings p){color:var(--ui-secondary);}
 .app-settings-content .settings-group-content{border-color:var(--ui-border);}
-.app-settings-content :is(button,select):not(#clear-system){background:var(--ui-control);border-color:var(--ui-border);color:var(--ui-text);color-scheme:var(--ui-scheme);}
+.app-settings-content :is(button,select):not(#clear-system){background:var(--ui-control);color:var(--ui-text);color-scheme:var(--ui-scheme);}
 .app-settings-content :is(button,select):not(#clear-system):hover:not(:disabled){background:var(--ui-hover);border-color:var(--ui-accent);}
 .app-settings-content :is(.settings-icon-options button,.language-options .language-choice)[aria-pressed=true]{background:var(--ui-active);border-color:var(--ui-accent);color:var(--ui-text);}
-.app-settings-content .language-options{background:var(--ui-side);border-color:var(--ui-border);}
+.app-settings-content .language-options{border-color:var(--ui-border);}
 :is(#inspector-content,.app-settings-content,.headphone-calibration-dialog){--menu-slider-track:var(--ui-border);--menu-slider-thumb:var(--ui-accent);}
 .app-select-trigger,.app-settings-content .app-select-trigger{background:var(--ui-control)!important;border-color:var(--ui-border)!important;color:var(--ui-text)!important;}
 .app-select-popup{background:var(--ui-panel);border-color:var(--ui-border);color:var(--ui-text);scrollbar-color:var(--ui-border) var(--ui-panel);}
@@ -80,7 +79,7 @@
 .tutorial-bar{background:var(--ui-side);border-color:var(--ui-border);color:var(--ui-text);}
 .sidebar-pin:focus-visible,.sidebar-edge-tab:focus-visible,:is(#equipment-catalog,#inspector,.app-settings-content) button:focus-visible{outline-color:var(--ui-accent);}
 /* Shared hardware inspector gives every section a card background. */
-#inspector-content[data-hardware-panel] section{background:var(--ui-panel);border-color:var(--ui-border)!important;color:var(--ui-text);}
+#inspector-content[data-hardware-panel] section{background:var(--ui-panel);color:var(--ui-text);}
 #inspector-content .sonic-band-state{color:var(--ui-secondary)!important;}
 #inspector-content .spotify-track-panel{background:var(--ui-panel);border-color:var(--ui-border);color:var(--ui-text);}
 #inspector-content :is(.spotify-track-album,.spotify-track-title,.spotify-track-number,.spotify-track-item time){color:var(--ui-secondary);}
@@ -106,14 +105,14 @@
 @media(prefers-reduced-motion:reduce){:root[data-ui-palette] :is(#app-topbar,#equipment-catalog,#inspector,#inspector-empty,#inspector-content,.inspector-panel-header,.catalog-item,.catalog-item>span,.catalog-item svg,.app-settings>summary,.app-settings-content,.app-settings-content *,#app-topbar .canvas-tools button,.mobile-panel-controls button,.sidebar-pin,.sidebar-edge-tab,.tutorial-bar,.tutorial-bar button,.app-select-trigger,.app-select-popup,.app-select-option,.app-confirm-dialog,.tutorial-dialog,.headphone-calibration-dialog,.spectrum-panel,#audio-spectrum){transition-duration:0s;}}
 
 /* Quiet UI surfaces: hierarchy comes from spacing, tone and soft depth, not heavy outlines. */
-#equipment-catalog .catalog-item{border-color:color-mix(in srgb,var(--ui-border) 34%,var(--ui-panel));box-shadow:0 1px 3px var(--ui-shadow);}
-#equipment-catalog .catalog-item:hover{border-color:transparent;box-shadow:0 3px 10px var(--ui-shadow);}
+#equipment-catalog .catalog-item{border-color:color-mix(in srgb,var(--ui-border) 34%,var(--ui-panel));}
+#equipment-catalog .catalog-item:hover{border-color:transparent;}
 #inspector-content[data-hardware-panel] section,
 #inspector-content :is(.sonic-profile,.sonic-signature-panel,.model-specs,.headphone-output-specs,.port-signal-panel,.listening-output-controls,.ai-inspector,.spectrum-panel,.signal-history-panel,.spotify-coverflow-inspector,.spotify-track-panel){border-color:transparent!important;box-shadow:0 1px 5px var(--ui-shadow);}
 #inspector-content :is(.model-spec,.sonic-band,.headphone-output-specs dl>div){border-color:transparent!important;box-shadow:0 1px 3px var(--ui-shadow);}
 #inspector-content :is(button,.tt-insp-btn):not([data-state=protection]){border-color:transparent!important;box-shadow:0 1px 3px var(--ui-shadow);}
 #inspector-content :is(button,.tt-insp-btn):is(.is-on,[aria-pressed=true]){box-shadow:0 2px 7px var(--ui-shadow),inset 0 0 0 1px color-mix(in srgb,var(--ui-accent) 30%,transparent);}
-.app-settings-content :is(.settings-group,.language-setting){border-color:transparent;box-shadow:0 1px 5px var(--ui-shadow);}
+.app-settings-content :is(.settings-group,.language-setting){border-color:transparent;}
 .app-settings-content :is(button,select):not(#clear-system){border-color:transparent;box-shadow:0 1px 3px var(--ui-shadow);}
 .app-select-trigger,.app-select-popup,.app-confirm-dialog,.tutorial-dialog,.headphone-calibration-dialog,.tutorial-bar{border-color:color-mix(in srgb,var(--ui-border) 40%,transparent);box-shadow:0 8px 28px var(--ui-shadow);}
 #inspector[data-floating="true"]{border-color:transparent;}
@@ -136,7 +135,6 @@
 #equipment-catalog .catalog-item,#inspector-content section,#inspector-content .model-spec,
 #inspector-content .sonic-band,#inspector-content .headphone-output-specs dl>div,
 .app-settings-content .settings-group,.app-settings-content .language-setting{border-width:0!important;}
-#equipment-catalog .catalog-item{box-shadow:0 2px 8px var(--ui-shadow);}
 #inspector-content section{box-shadow:none!important;}
 #inspector-content[data-hardware-panel] section{border-color:transparent!important;border-width:0!important;box-shadow:none!important;}
 #inspector-content :is(.tt-insp-btn,button:not(.signal-history-name)):not([data-state=protection]){border-color:transparent!important;}
@@ -144,8 +142,7 @@
 /* OFF stays close to the card surface; ON uses the active palette accent. */
 #equipment-catalog .catalog-favorite{display:grid;place-items:center;color:var(--ui-muted);opacity:1;text-shadow:none;}
 #equipment-catalog .catalog-favorite svg{width:16px;height:16px;overflow:visible;}
-#equipment-catalog .catalog-favorite path{stroke:none!important;stroke-width:0!important;fill:color-mix(in srgb,var(--ui-panel) 88%,var(--ui-muted));transition:fill .18s ease;}
-#equipment-catalog .catalog-favorite[aria-pressed="true"] path{fill:var(--ui-accent);}
+#equipment-catalog .catalog-favorite path{transition:fill .18s ease;}
 #equipment-catalog .catalog-favorite:hover{transform:scale(1.12);}
 @media(prefers-reduced-motion:reduce){#equipment-catalog .catalog-favorite path{transition:none;}}
 /* Device silhouettes use separate palette colors for persistent selection and mouse hover. */
@@ -258,7 +255,7 @@
 @media(prefers-reduced-motion:reduce){#equipment-catalog .setup-object{transition:none;}}
 
 /* Bottom catalog: the setup stays anchored while equipment scrolls sideways. */
-#workspace-shell{--catalog-width:0px;--catalog-dock-height:224px;--setup-dock-width:200px;}
+#workspace-shell{--catalog-width:0px;--setup-dock-width:200px;}
 #workspace-shell #equipment-catalog{position:absolute!important;top:auto!important;bottom:var(--phone-nav-height,0px)!important;left:0;right:0;width:100%!important;height:var(--catalog-dock-height)!important;display:block;border-right:0;border-top:1px solid var(--ui-border);overflow:hidden;}
 /* Paint beneath the dock cutouts while retaining the usable canvas dimensions. */
 #workspace-shell #canvas{margin-left:0;margin-bottom:var(--catalog-dock-height);overflow:visible;clip-path:inset(0 0 calc(0px - var(--catalog-dock-height)) 0);}
@@ -267,15 +264,15 @@
 /* The tutorial bar sits under the dock; lift the dock and properties so the step's target stays reachable. */
 body.tutorial-open #workspace-shell #equipment-catalog{bottom:calc(var(--tutorial-height) + var(--phone-nav-height,0px))!important;}
 body.tutorial-open #inspector-layer{bottom:calc(var(--catalog-dock-height) + var(--tutorial-height) + var(--phone-nav-height,0px));}
-#equipment-catalog .catalog-panel-header{position:absolute;top:0;left:0;right:auto;width:var(--setup-dock-width);height:48px;padding:8px!important;}
+#equipment-catalog .catalog-panel-header{position:absolute;left:0;right:auto;width:var(--setup-dock-width);height:48px;}
 #equipment-catalog .catalog-search{min-height:32px;height:32px;}
-#equipment-catalog>.catalog-setup{position:absolute;left:8px;bottom:4px;width:calc(var(--setup-dock-width) - 16px);margin:0;}
-#equipment-catalog>.overflow-y-auto{position:absolute;left:var(--setup-dock-width);right:0;top:0;bottom:0;display:flex;align-items:flex-start;gap:20px;padding:16px!important;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;}
+#equipment-catalog>.catalog-setup{position:absolute;left:8px;width:calc(var(--setup-dock-width) - 16px);margin:0;}
+#equipment-catalog>.overflow-y-auto{position:absolute;left:var(--setup-dock-width);right:0;bottom:0;display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;}
 #equipment-catalog .catalog-category,#equipment-catalog .catalog-quick-access,#equipment-catalog .catalog-quick-access>.mb-6{flex:0 0 auto;margin:0;}
 #equipment-catalog .catalog-quick-access{display:flex;gap:20px;}
 #equipment-catalog .catalog-category[hidden],#equipment-catalog .catalog-quick-access[hidden]{display:none;}
-#equipment-catalog .grid{display:flex;flex-wrap:nowrap;gap:12px;}
-#equipment-catalog .catalog-item{width:128px;min-width:128px;height:156px;box-sizing:border-box;}
+#equipment-catalog .grid{display:flex;flex-wrap:nowrap;}
+#equipment-catalog .catalog-item{box-sizing:border-box;}
 #equipment-catalog .catalog-category>h3{white-space:nowrap;}
 
 
@@ -293,7 +290,7 @@ body.tutorial-open #inspector-layer{bottom:calc(var(--catalog-dock-height) + var
 #equipment-catalog>.overflow-y-auto{padding:18px 24px 20px!important;gap:24px;}
 #equipment-catalog .catalog-category>h3,#equipment-catalog .catalog-quick-access h3{margin:0 0 12px;padding-left:4px;}
 #equipment-catalog .grid{gap:12px;}
-#equipment-catalog .catalog-item{flex:0 0 136px;width:136px;min-width:136px;height:144px;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px 16px 16px!important;border:0;border-radius:18px;background:var(--ui-panel);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-secondary) 9%,transparent),0 3px 8px var(--ui-shadow);touch-action:pan-x;}
+#equipment-catalog .catalog-item{flex:0 0 136px;width:136px;min-width:136px;height:144px;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px 16px 16px!important;border:0;background:var(--ui-panel);touch-action:pan-x;}
 #equipment-catalog .catalog-item:hover{background:var(--ui-hover);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-accent) 20%,transparent),0 4px 10px var(--ui-shadow);}
 #equipment-catalog .catalog-item>svg{flex:0 0 44px;width:56px;height:44px;}
 #equipment-catalog .catalog-item>span{display:flex;align-items:center;justify-content:center;min-height:34px;line-height:1.4;font-size:12px;overflow-wrap:anywhere;}
@@ -318,7 +315,7 @@ body.tutorial-open #inspector-layer{bottom:calc(var(--catalog-dock-height) + var
 .app-select-popup{padding:var(--ui-space-sm);scroll-padding-block:var(--ui-space-sm);}
 .app-select-option{min-height:var(--ui-control-height);padding:10px var(--ui-space-md);gap:var(--ui-space-md);}
 #inspector-content{padding:var(--ui-space-lg);scroll-padding-block:var(--ui-space-lg);}
-#inspector .inspector-panel-header{padding:var(--ui-space-md) var(--ui-space-lg);gap:var(--ui-space-md);}
+#inspector .inspector-panel-header{padding:var(--ui-space-md) var(--ui-space-lg);}
 #inspector-content .tt-insp-btn{box-sizing:border-box;height:auto;min-height:var(--ui-control-height);padding:10px var(--ui-space-md);line-height:1.4;white-space:normal;}
 #inspector-content :is(.model-specs,.sonic-signature-panel,.spotify-track-panel){padding:var(--ui-space-lg);}
 #app-topbar .canvas-tools button,#app-topbar .movement-history-tools button{box-sizing:border-box;width:var(--ui-icon-size);height:var(--ui-icon-size);min-width:var(--ui-icon-size);min-height:var(--ui-icon-size);padding:10px;flex-shrink:0;}

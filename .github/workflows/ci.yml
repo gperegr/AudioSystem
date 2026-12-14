@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - name: script.js matches src/app
         run: npm run check
+      - run: npm run lint
       - run: npm run test:unit
       - name: Production build
         run: npm run build

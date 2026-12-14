@@ -503,7 +503,6 @@
                     const list=routes.get(dev.id)||[];
                     if(!list.length){notes.push('Conecte a uma saída amplificada para calcular a carga.');statusNotes.push({state:'waiting',detail:'Conecte a uma saída amplificada para calcular a carga.'});}
                     list.forEach(route=>{
-                        const group=loads.get(route.key);
                         const load=route.amp.channelLoads[route.channel];
                         const amp=route.amp,available=ampPowerAtLoad(amp.type,load);
                         const delivered=available*(load/dev.state.speakerOhms);

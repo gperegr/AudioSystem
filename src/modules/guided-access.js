@@ -50,7 +50,7 @@
     async function replaceExample(adapter,spec){
         const checkpoint=await adapter.checkpoint();
         try{await adapter.begin();await adapter.build(spec);await adapter.validate(spec);await adapter.commit();}
-        catch(error){try{await adapter.restore(checkpoint);}catch(restoreError){adapter.recoveryFailed?.(checkpoint);throw new Error('A restauração falhou. Recarregue para recuperar o projeto anterior. '+restoreError.message);}throw error;}
+        catch(error){try{await adapter.restore(checkpoint);}catch(restoreError){adapter.recoveryFailed?.(checkpoint);throw new Error('A restauração falhou. Recarregue para recuperar o projeto anterior. '+restoreError.message,{cause:restoreError});}throw error;}
         finally{await adapter.end();}
     }
     let activeController;

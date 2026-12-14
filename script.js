@@ -3666,7 +3666,6 @@ const Hardware = (() => {
                     const list=routes.get(dev.id)||[];
                     if(!list.length){notes.push('Conecte a uma saída amplificada para calcular a carga.');statusNotes.push({state:'waiting',detail:'Conecte a uma saída amplificada para calcular a carga.'});}
                     list.forEach(route=>{
-                        const group=loads.get(route.key);
                         const load=route.amp.channelLoads[route.channel];
                         const amp=route.amp,available=ampPowerAtLoad(amp.type,load);
                         const delivered=available*(load/dev.state.speakerOhms);
@@ -7995,13 +7994,6 @@ const Hardware = (() => {
                 dev.filter.connect(dev.analyzer);
                 dev.analyzer.connect(appState.audio.masterGain);
                 dev.dataArray = new Uint8Array(dev.analyzer.frequencyBinCount);
-            } else if (PASSIVE_SUB_TYPES.has(type)) {
-                dev.nodes.inR = appState.audio.context.createGain(); dev.nodes.inL = appState.audio.context.createGain();
-                dev.filter = appState.audio.context.createBiquadFilter(); dev.filter.type = 'lowpass'; dev.filter.frequency.value = 120;
-                dev.analyzer = appState.audio.context.createAnalyser();
-                dev.nodes.inR.connect(dev.filter); dev.nodes.inL.connect(dev.filter);
-                dev.filter.connect(dev.analyzer); dev.analyzer.connect(appState.audio.masterGain);
-                dev.dataArray = new Uint8Array(dev.analyzer.frequencyBinCount);
             } else if (HP_TYPES.has(type)) {
                 wireSpeakerIn(dev, false);
             }
@@ -9566,7 +9558,6 @@ const Hardware = (() => {
             svgLayer.appendChild(path);
             src.btLinkEl = path;
             dest.btLinkEl = path;
-            const srcName = DEVICE_NAMES[src.type] || src.type;
             const destName = DEVICE_NAMES[dest.type] || dest.type;
             const srcLabel = src.el.querySelector('.bt-device-name');
             if (srcLabel) srcLabel.textContent = destName;
@@ -10827,7 +10818,6 @@ const Hardware = (() => {
                 else port.removeAttribute('data-cable-focus');
                 const occupied = isPortOccupied(port);
                 const direction = port.dataset.io === 'out' ? 'saída' : 'entrada';
-                const type = port.dataset.type || 'conector';
                 const name = canonicalPortLabel(port);
                 port.dataset.baseTitle = name;
                 let status = occupied ? 'ocupado' : 'livre';
@@ -10915,7 +10905,6 @@ const Hardware = (() => {
             let minDist = maxDist;
             document.querySelectorAll('.port').forEach(p => {
                 if (p === startPort || p.closest('.catalog-placement-preview')) return;
-                const rect = p.getBoundingClientRect();
                 const anchor=getPortScreenAnchor(p);
                 const cx=anchor.x,cy=anchor.y;
                 const dist = Math.hypot(clientX - cx, clientY - cy);
@@ -10951,7 +10940,6 @@ const Hardware = (() => {
                     hoveredGuidancePort = guidancePort;
                     updatePortGuidance();
                 }
-                const c = canvas.getBoundingClientRect();
                 const now = performance.now();
                 const dt = Math.max(8, Math.min(50, now - (dragPhysics.lastTime || now))) / 1000;
                 
@@ -11947,7 +11935,7 @@ const Hardware = (() => {
             roomPresetButtons.setAttribute('aria-label',AudioSystemLanguage.translate('Ambiente sonoro'));
             roomPresetButtons.querySelectorAll('button').forEach(button=>{const name=AudioSystemLanguage.translate(ROOM_PRESETS[button.dataset.value].name);button.title=name;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(button.dataset.value===roomPresetSelect.value));});
         }
-        for(const [key,preset] of Object.entries(ROOM_PRESETS)){
+        for(const key of Object.keys(ROOM_PRESETS)){
             const button=document.createElement('button');button.type='button';button.dataset.value=key;button.setAttribute('aria-pressed','false');
             button.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${roomPresetIconPaths[key]}</svg>`;
             button.addEventListener('click',()=>{roomPresetSelect.value=key;roomPresetSelect.dispatchEvent(new Event('input',{bubbles:true}));});roomPresetButtons.appendChild(button);
