@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..');
 const DEVICES=['cdPlayer','integratedBlue','eqStudio','crossover','floorCoax','floorCoax','benchMeter','headphoneAmp','hpStudio','tapeDeck'];
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));

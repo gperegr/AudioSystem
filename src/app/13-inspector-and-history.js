@@ -64,7 +64,7 @@
                 for(const connection of entry.connections){
                     const from=appState.project.devices[connection.from],to=appState.project.devices[connection.to];if(!from||!to)continue;
                     const already=appState.project.connections.some(c=>c.outDeviceId===from.id&&c.inDeviceId===to.id&&document.getElementById(c.outId)?.dataset.node===connection.out&&document.getElementById(c.inId)?.dataset.node===connection.input);if(already)continue;
-                    try{connectProjectPorts(from,connection.out,to,connection.input);const cable=appState.project.connections.at(-1);Object.assign(cable,{label:connection.label||'',color:connection.color||null,hidden:!!connection.hidden,slack:connection.slack??5});applyCableAppearance(cable);}catch{}
+                    try{connectProjectPorts(from,connection.out,to,connection.input);const cable=appState.project.connections.at(-1);Object.assign(cable,{label:connection.label||'',color:connection.color||null,hidden:!!connection.hidden,slack:connection.slack??5});applyCableAppearance(cable);}catch(error){AppErrors.report('Desfazer conexão',error,{silent:true});}
                 }
                 for(const {saved,vinylUri} of entry.records){const dev=appState.project.devices[saved.id],vinyl=vinylUri&&spotifyVinyls.get(vinylUri);if(dev&&vinyl&&!dev.spotifyVinyl){vinyl.turntableId=dev.id;dev.spotifyVinyl=vinyl;vinyl.el.classList.add('is-on-platter');vinyl.el.classList.toggle('is-linear',dev.type==='turntableLinear');moveSpotifyVinyl(vinyl,vinyl.x,vinyl.y);}}
                 setDeviceSelection(entry.selected.filter(id=>appState.project.devices[id]));if(!appState.interface.selectedDeviceIds.size&&entry.records[0])selectDevice(entry.records[0].saved.id,true);

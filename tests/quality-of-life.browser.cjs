@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
     try{
         const page=await browser.newPage({viewport:{width:1600,height:1100},hasTouch:true}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..');
             let body=fs.readFileSync(file);
             if(file===path.join(root,'script.js')){
                 const source=body.toString(),marker='        renderVisuals();',index=source.lastIndexOf(marker);
-                assert(index>0);body=source.slice(0,index)+'window.__signal={findTargetPortNear,createDevice,selectDevice,deleteDevice,connectProjectPorts,toggleDevicePower,updateSignalHistory,names:DEVICE_NAMES,appState,records:signalHistoryRecords};\n'+source.slice(index);
+                assert(index>0);body=source.slice(0,index)+'window.__signal={findTargetPortNear,centerDeviceSet,createDevice,selectDevice,deleteDevice,connectProjectPorts,toggleDevicePower,updateSignalHistory,names:DEVICE_NAMES,appState,records:signalHistoryRecords};\n'+source.slice(index);
             }
             const ext=path.extname(file),mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json'};
             return route.fulfill({contentType:mime[ext]||'application/octet-stream',body});
@@ -27,8 +27,9 @@ const root=path.resolve(__dirname,'..');
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
         async function assertCatalogVisible(){
             await page.waitForTimeout(500);
-            const state=await page.locator('#equipment-catalog').evaluate(el=>{const r=el.getBoundingClientRect(),canvas=document.querySelector('#canvas').getBoundingClientRect();return {visible:getComputedStyle(el).visibility,inert:el.inert,left:r.left,right:r.right,width:r.width,canvasLeft:canvas.left};});
-            assert.equal(state.visible,'visible');assert.equal(state.inert,false);assert(state.width>0&&state.left>=0);assert(state.canvasLeft>=state.right-1,JSON.stringify(state));
+            const state=await page.locator('#equipment-catalog').evaluate(el=>{const r=el.getBoundingClientRect(),canvas=document.querySelector('#canvas').getBoundingClientRect();return {visible:getComputedStyle(el).visibility,inert:el.inert,left:r.left,top:r.top,width:r.width,height:r.height,canvasBottom:canvas.bottom};});
+            // The catalog is a dock along the bottom edge; the canvas ends where it begins.
+            assert.equal(state.visible,'visible');assert.equal(state.inert,false);assert(state.width>0&&state.height>0&&state.left>=0,JSON.stringify(state));assert(state.canvasBottom<=state.top+1,JSON.stringify(state));
             assert.equal(await page.locator('#catalog-sidebar-toggle,#catalog-sidebar-pin,.mobile-catalog-close,[data-mobile-panel=catalog]').count(),0);
         }
         await assertCatalogVisible();
@@ -66,6 +67,8 @@ const root=path.resolve(__dirname,'..');
             assert(await panel.isVisible(),'panel must remain visible after toggle');
             assert.equal(await panel.evaluate(el=>el.getAnimations().filter(a=>a.animationName==='inspector-elastic-fill'&&a.playState==='running').length),0,'toggle must not replay the opening animation');
         }
+        // Bring the unit into view before dragging it; the default view may not include it.
+        await page.evaluate(()=>__signal.centerDeviceSet([__signal.appState.project.devices['regression-speaker']]));await page.waitForTimeout(700);
         const device=page.locator('#regression-speaker'),box=await device.boundingBox();
         await page.mouse.move(box.x+box.width/2,box.y+12);await page.mouse.down();
         await page.mouse.move(box.x+box.width/2+35,box.y+30,{steps:5});
@@ -95,16 +98,19 @@ const root=path.resolve(__dirname,'..');
         assert.equal(await page.locator('.catalog-placement-preview').count(),1);await page.mouse.up();
         assert.equal(await page.locator('.catalog-placement-preview').count(),0);assert.equal(await page.locator('.catalog-quick-access .catalog-item[data-template="preClassic"]').count(),1);
         await page.evaluate(()=>{const key='audio-system-interface-preferences';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),catalogPinned:false}));});
-        await page.reload();await assertCatalogVisible();await page.waitForSelector('.catalog-quick-access .catalog-item[data-template="preClassic"]');
+        await page.reload();await assertCatalogVisible();
+        // Favourites live behind the dock's star button.
+        await page.locator('[data-setup-category="favorites"]').click();await page.waitForSelector('.catalog-quick-access .catalog-item[data-template="preClassic"]');
         assert.equal(await page.locator('.catalog-item[data-template="preClassic"] .catalog-favorite').getAttribute('aria-pressed'),'true');
-        await page.locator('.catalog-item[data-template="preClassic"] .catalog-favorite').click();
+        await page.locator('[data-setup-all]').click();await page.locator('.catalog-item[data-template="preClassic"] .catalog-favorite').click();
         assert.equal(await page.locator('.catalog-quick-access .catalog-item[data-template="preClassic"]').count(),0);
         await page.setViewportSize({width:390,height:844});await assertCatalogVisible();if(await page.locator('[data-mobile-panel=properties]').getAttribute('aria-expanded')==='true')await page.locator('[data-mobile-panel=properties]').click();await page.screenshot({path:'/tmp/permanent-catalog-mobile.png'});
         const mobileCard=page.locator('.catalog-item[data-template="preClassic"]').filter({has:page.locator('.catalog-favorite')});await mobileCard.scrollIntoViewIfNeeded();
         await mobileCard.locator('span').last().tap();assert.equal(await page.locator('.catalog-preview-actions').count(),1);assert.equal(await page.locator('.catalog-placement-preview').count(),1);
         await page.locator('[data-preview-cancel]').click();assert.equal(await page.locator('.catalog-placement-preview').count(),0);
         await mobileCard.scrollIntoViewIfNeeded();await mobileCard.locator('span').last().tap();await page.locator('[data-preview-confirm]').click();assert.equal(await page.locator('.catalog-preview-actions').count(),0);
-        for(const width of [800,1200,1600]){await page.setViewportSize({width,height:1100});await assertCatalogVisible();}
+        // Narrow windows keep the 1280 px desktop workspace and scroll; measure from the page origin.
+        for(const width of [800,1200,1600]){await page.setViewportSize({width,height:1100});await page.evaluate(()=>scrollTo(0,0));await assertCatalogVisible();}
         await page.screenshot({path:'/tmp/permanent-catalog-desktop.png'});
         assert.equal(await page.locator('#frame-selection').count(),0);assert.equal(await page.locator('#fit-selection').count(),1);assert.equal(await page.locator('#center-devices,#fit-canvas').count(),0);
         assert.equal(await page.locator('#equipment-sound-volume').count(),1);

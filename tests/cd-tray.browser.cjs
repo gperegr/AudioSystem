@@ -4,7 +4,7 @@ const equipmentPage = require('./helpers/equipment-page.cjs');
 
 (async () => {
     const browser = await chromium.launch({
-        executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+        executablePath: process.env.CHROMIUM_PATH || undefined,
         args: ['--no-sandbox'],
     });
     try {

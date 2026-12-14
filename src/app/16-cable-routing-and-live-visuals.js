@@ -297,10 +297,12 @@
         let pendantLightTick=0,pendantLightSignature='',visualFrame=0,visualTimer=0,visualRendering=false;
         // The visual loop runs every frame while something on screen changes and slows to a few
         // checks per second once nothing has changed for a moment. Any DOM change (a needle, a
-        // platter, a display, a user action) counts as activity; input events wake it at once.
+        // platter, a display, a user action) counts as activity; input events and new equipment
+        // wake it at once.
         const VISUAL_SETTLE_MS=800,IDLE_VISUAL_INTERVAL_MS=250;
         let lastVisualChange=performance.now();
         const visualActivityObserver=new MutationObserver(()=>{});
+        function wakeVisuals(){lastVisualChange=performance.now();if(!visualRendering)scheduleVisuals();}
         visualActivityObserver.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
         function scheduleVisuals(delay=0){
             if(document.visibilityState!=='visible'||visualFrame)return;

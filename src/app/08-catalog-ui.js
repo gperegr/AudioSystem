@@ -342,12 +342,14 @@
             // The placement click must not also activate a control beneath the equipment.
             window.addEventListener('click',click=>{click.preventDefault();click.stopImmediatePropagation();},{capture:true,once:true});
         }
-        function startCatalogCursorPlacement(item){
+        // Mouse placement accepts both gestures: click the card then click the canvas, or press
+        // on the card and release over the canvas.
+        function startCatalogCursorPlacement(item,pressEvent=null){
             activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
             const type=item.dataset.template,preview=createDevice(type,0,0,null,true);
             if(!preview)return;
             equipmentSearch.blur();
-            let target=null;
+            let target=null,press=pressEvent?{x:pressEvent.clientX,y:pressEvent.clientY,id:pressEvent.pointerId}:null;
             const inside=event=>{const rect=canvas.getBoundingClientRect();return event.clientX>=rect.left&&event.clientX<rect.right&&event.clientY>=rect.top&&event.clientY<rect.bottom;};
             const move=event=>{
                 preview.el.hidden=!inside(event);
@@ -360,7 +362,7 @@
             };
             const cleanup=()=>{
                 preview.el.remove();document.body.classList.remove('equipment-cursor-placement','equipment-drag-active');
-                window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',place,true);
+                window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',place,true);window.removeEventListener('pointerup',release,true);
                 window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cleanup);window.removeEventListener('pointercancel',cleanup);
                 if(activeCatalogPreviewCleanup===cleanup)activeCatalogPreviewCleanup=null;
             };
@@ -370,11 +372,16 @@
                 if(!target||preview.el.classList.contains('is-invalid'))return;
                 const {x,y}=target;cleanup();createDevice(type,x,y);playUiSound('drop');
             };
+            const release=event=>{
+                const dragged=press&&event.pointerId===press.id&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8;
+                press=null;
+                if(dragged)place(event);
+            };
             const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();cleanup();}};
             activeCatalogPreviewCleanup=cleanup;
             document.body.classList.add('equipment-cursor-placement','equipment-drag-active');
             hideCatalogAmpTip();
-            window.addEventListener('pointermove',move);window.addEventListener('pointerdown',place,true);
+            window.addEventListener('pointermove',move);window.addEventListener('pointerdown',place,true);window.addEventListener('pointerup',release,true);
             window.addEventListener('keydown',escape,true);window.addEventListener('blur',cleanup);window.addEventListener('pointercancel',cleanup);
         }
 
@@ -383,7 +390,7 @@
             item.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 stopWheelMomentumScroll(catalogStrip);
-                if(e.pointerType!=='touch'){e.preventDefault();startCatalogCursorPlacement(item);return;}
+                if(e.pointerType!=='touch'){e.preventDefault();startCatalogCursorPlacement(item,e);return;}
                 activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
                 if(e.pointerType==='touch'&&!item.firstElementChild.contains(e.target)){
                     const start={x:e.clientX,y:e.clientY,id:e.pointerId};

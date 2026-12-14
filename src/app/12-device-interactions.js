@@ -829,11 +829,8 @@
             if(dev.type==='furnitureTable')updateBenchAppearance(dev);
             if(dev.type==='furnitureCoverflow')SpotifyCoverflow.mount(dev.el.querySelector('.spotify-coverflow-host'),dev.state,()=>{},{preview:true});
             if(dev.type==='tapeDeck')updateTapeReels(dev,0,0,false);
-            if(BENCH_METER_TYPES.has(dev.type)){
-                drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'));
-                const label=dev.el.querySelector('[data-correlation-value]');if(label)label.textContent='CORR · SEM SINAL';
-                const dot=dev.el.querySelector('[data-correlation-dot]');if(dot){dot.style.left='50%';dot.style.opacity='.2';}
-            }
+            if(AURENNE_220.has(dev.type))previewAurenne220(dev);
+            if(BENCH_METER_TYPES.has(dev.type))paintIdleBenchMeter(dev);
             Hardware.preview(dev);
             drawReferencePreampDisplay(dev);
             if(RADIO_RECEIVERS.has(dev.type))updateReceiverRadioDisplay(dev,0);

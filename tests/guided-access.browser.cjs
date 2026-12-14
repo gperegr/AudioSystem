@@ -1,16 +1,18 @@
-// Optional integration suite: start python -m http.server 8000 and run this file
+// Integration suite: serves the app itself (or uses TEST_BASE_URL) and runs this file
 // with Playwright and Chromium installed. Instrumentation is injected only in tests.
+const {startAppServer}=require('./helpers/static-server.cjs');
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.join(__dirname,'..');
 function wav(){const b=Buffer.alloc(44+16000);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(16000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(16000,40);return b;}
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const app=await startAppServer();
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
         await page.route('**/guided-access.js?*',route=>{const body=fs.readFileSync(path.join(root,'src/modules/guided-access.js'),'utf8')+'\nconst originalMount=GuidedAccess.mount;GuidedAccess.mount=a=>{window.__adapter=a;return originalMount(a)};';return route.fulfill({contentType:'application/javascript',body});});
         await page.route('**/script.js?*',route=>{let body=fs.readFileSync(path.join(root,'script.js'),'utf8');const i=body.lastIndexOf('        renderVisuals();');body=body.slice(0,i)+'window.__test={state:appState.project,world,createDevice,deleteDevice,selectDevice,updateCableFlows,guidedAccess,maxEquipmentBottom,tutorialInspect,projectCapture,saveLocalProject};\n'+body.slice(i);return route.fulfill({contentType:'application/javascript',body});});
-        const url=process.env.TEST_BASE_URL||'http://127.0.0.1:8000/';require('./helpers/studio-entry.cjs')(page);await page.goto(url);
+        const url=app.url;require('./helpers/studio-entry.cjs')(page);await page.goto(url);
         await page.locator('#headphone-calibration-skip').click();await page.getByRole('button',{name:'Começar tutorial',exact:true}).click();
         await page.waitForTimeout(150);assert(await page.locator('[data-tutorial-next]').isDisabled());
         await page.evaluate(()=>__test.createDevice('cdPlayer',500,200));await page.waitForTimeout(150);assert(await page.locator('[data-tutorial-next]').isEnabled());
@@ -53,7 +55,8 @@ function wav(){const b=Buffer.alloc(44+16000);b.write('RIFF');b.writeUInt32LE(b.
             const rects=await page.evaluate(()=>({bar:document.querySelector('.tutorial-bar').getBoundingClientRect().toJSON(),canvas:document.querySelector('#canvas').getBoundingClientRect().toJSON(),footer:document.querySelector('.tutorial-bar footer').getBoundingClientRect().toJSON(),nav:document.querySelector('.mobile-panel-controls').getBoundingClientRect().toJSON()}));
             assert(rects.canvas.bottom<=rects.bar.top+1);assert(rects.footer.bottom<=rects.bar.bottom+1);assert(rects.bar.height<=240);
             if(viewport.width===390)await page.screenshot({path:'/tmp/tutorial-mobile-final.png',animations:'disabled'});
-            if(viewport.width<=700){assert(rects.nav.top>=rects.bar.bottom-1);assert(rects.nav.bottom<=viewport.height+1);}
+            // Phones now share the desktop workspace; the separate phone navigation is only checked if rendered.
+            if(viewport.width<=700&&rects.nav.height){assert(rects.nav.top>=rects.bar.bottom-1);assert(rects.nav.bottom<=viewport.height+1);}
             const originalHeight=rects.bar.height;await page.getByRole('combobox',{name:'Tema do tutorial'}).click();await page.getByRole('option',{name:'Spotify'}).click();await page.waitForTimeout(80);assert.equal(await page.locator('.tutorial-bar').evaluate(n=>n.getBoundingClientRect().height),originalHeight);
         }
         const tabletContext=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true});
@@ -61,8 +64,11 @@ function wav(){const b=Buffer.alloc(44+16000);b.write('RIFF');b.writeUInt32LE(b.
         await tablet.locator('#headphone-calibration-skip').tap();await tablet.getByRole('button',{name:'Começar tutorial',exact:true}).tap();
         await tablet.getByRole('button',{name:'Localizar controle deste passo'}).tap();
         await tablet.locator('.catalog-item[data-template="cdPlayer"] span').last().tap();
-        await tablet.waitForFunction(()=>document.querySelector('#audio-world>.device-type-cdPlayer'));
-        assert(await tablet.locator('[data-tutorial-next]').isEnabled());await tabletContext.close();
+        // Touch placement shows the unit first and adds it once confirmed.
+        await tablet.locator('[data-preview-confirm]').tap();
+        await tablet.waitForFunction(()=>document.querySelector('#audio-world>.device-type-cdPlayer:not(.catalog-placement-preview)'));
+        // The guide re-checks its step on its own cadence, as in the desktop part above.
+        await tablet.waitForFunction(()=>!document.querySelector('[data-tutorial-next]').disabled,null,{timeout:2000});await tabletContext.close();
         assert.deepEqual(errors,[]);console.log('Browser: five examples, persistence, cancellation, audio rollback, live guide checks, four viewports and tablet touch passed.');
-    }finally{await browser.close();}
+    }finally{await browser.close();await app.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,15 +1,17 @@
 // Optional browser integration: serve the repository on localhost:8765, then run this file.
+const {startAppServer}=require('./helpers/static-server.cjs');
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const app=await startAppServer();
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
         if(process.env.TAILWIND_SCRIPT_FILE)await page.route('https://cdn.tailwindcss.com/**',route=>route.fulfill({contentType:'application/javascript',body:require('node:fs').readFileSync(process.env.TAILWIND_SCRIPT_FILE)}));
         require('./helpers/studio-entry.cjs')(page);
-        await page.goto(process.env.TEST_BASE_URL||'http://127.0.0.1:8765/');
+        await page.goto(app.url);
         assert.equal(await page.evaluate(()=>AudioSystemLanguage.translate('Power')),'Power');
         await page.locator('#headphone-calibration-skip').click();
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
@@ -93,5 +95,5 @@ const assert = require('node:assert/strict');
         assert.equal(await page.evaluate(()=>document.documentElement.lang),'pt-BR');
         assert.deepEqual(errors,[]);
         console.log('Browser: language selector, PT/EN toggle, translated labels, dynamic content, attributes, and category lookup passed.');
-    }finally{await browser.close();}
+    }finally{await browser.close();await app.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

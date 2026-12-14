@@ -86,3 +86,11 @@ The two turntable browser tests share `turntable-geometry.helpers.cjs`: they com
 ## Performance
 
 `node tests/performance.browser.cjs` builds a scene of ten connected devices, checks that the precompiled Tailwind stylesheet replaced the Play CDN, and that a still scene lets the visual loop rest (few animation frames and no repeated restyling). It then pans, zooms and drags two devices at 4× CPU throttling and prints main-thread time, style recalculation and frame times. The browser suites still accept `TAILWIND_SCRIPT_FILE`, but the app no longer loads the Play CDN.
+
+## Running the suites
+
+`npm run test:unit` and `npm run test:browser` run every `*.test.cjs` and `*.browser.cjs` file in its own process through `tools/run-tests.cjs`; add words to filter by file name. Browser suites launch Playwright's own Chromium unless `CHROMIUM_PATH` names another executable. Suites that load the app by URL use `helpers/static-server.cjs`, which serves the repository on a free local port, or `TEST_BASE_URL` when set.
+
+## Robustness
+
+`node tests/robustness.browser.cjs` opens a version 1 project whose 590 px turntable would now overlap its neighbour and checks that the migration moves it clear, refuses a project saved by a newer format without replacing the current one, checks that an uncaught error appears as a dismissible notice, and reloads the app offline through the service worker.

@@ -76,6 +76,8 @@
             roomCoverageReady=true;roomViewMetrics=metrics;
             try{roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));}finally{roomViewMetrics=null;}
             world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+            // The properties panel follows its device through animated and programmatic view changes too.
+            scheduleInspectorPosition();
             document.getElementById('zoom-label').textContent = `${Math.round(view.zoom * 100)}%`;
             // Os cabos pertencem ao mundo transformado e acompanham o zoom sem redesenho.
             scheduleViewLighting();

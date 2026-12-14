@@ -155,7 +155,15 @@
                 const key=input.dataset.tapeSetting;dev.state[key]=Number(input.value)/(key==='tapeVolume'?100:1);dev.applyTapeSettings();document.getElementById('tape-value-'+key).textContent=input.value+'%';
             }));
         }
+        // The resting face of a bench meter, shared by catalog previews and new units so both
+        // look the same before the first live update.
+        function paintIdleBenchMeter(dev){
+            drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'));
+            const label=dev.el.querySelector('[data-correlation-value]');if(label)label.textContent='CORR · SEM SINAL';
+            const dot=dev.el.querySelector('[data-correlation-dot]');if(dot){dot.style.left='50%';dot.style.opacity='.2';}
+        }
         function bindExtraDevice(dev){
+            if(BENCH_METER_TYPES.has(dev.type))paintIdleBenchMeter(dev);
             const knobDrag=(knob,get,set,min,max)=>Hardware.bindKnob(knob,{get,set,min,max});
             if(dev.type==='preamp'){
                 dev.el.querySelectorAll('[data-pre-source]').forEach(button=>button.onclick=()=>{dev.state.preSource=Number(button.dataset.preSource);dev.applyPreamp();updateCableFlows();if(appState.interface.selectedDeviceId===dev.id)selectDevice(dev.id,true);});

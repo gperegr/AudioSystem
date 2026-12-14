@@ -897,6 +897,7 @@ const Hardware = (() => {
             const key=el.dataset.integratedKnob||el.dataset.receiverControl||el.dataset.preKnob||el.dataset.classicKnob||'';
             const tone=/bass|treble|balance|trim/i.test(key)||el.hasAttribute('data-linear-trim');
             let min=tone?-10:0,max=tone?10:1,value=tone?0:.8,model;
+            if(el.hasAttribute('data-integrated-knob')&&key==='volume'&&Number.isFinite(dev.state?.volume))value=dev.state.volume;
             if(/balance/i.test(key)){min=-1;max=1;}
             if(el.hasAttribute('data-receiver-control')&&tone&&!/balance/i.test(key)){min=-15;max=15;}
             if(el.hasAttribute('data-pre-knob')&&tone){min=-12;max=12;}
@@ -2351,6 +2352,8 @@ const Hardware = (() => {
             roomCoverageReady=true;roomViewMetrics=metrics;
             try{roomBackdrop.querySelectorAll('.room-scene-image').forEach(image=>positionRoomImage(image));}finally{roomViewMetrics=null;}
             world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+            // The properties panel follows its device through animated and programmatic view changes too.
+            scheduleInspectorPosition();
             document.getElementById('zoom-label').textContent = `${Math.round(view.zoom * 100)}%`;
             // Os cabos pertencem ao mundo transformado e acompanham o zoom sem redesenho.
             scheduleViewLighting();
@@ -3475,8 +3478,8 @@ const Hardware = (() => {
             (dev.modelAudioNodes||=[]).push(before,clip,after);
         }
         function fixDeviceElectricalSpecs(dev){
-            const amp=FIXED_AMP_SPECS[dev.type],reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type],passive=reference||FIXED_PASSIVE_SPECS[dev.type];
-            const fixed=amp?{ratedWatts:amp.watts,ratedOhms:8,minOhms:amp.minOhms}:passive?{speakerWatts:passive.watts,speakerOhms:passive.ohms}:HEADPHONE_SPECS[dev.type]?{headphoneOhms:HEADPHONE_SPECS[dev.type].ohms}:{};
+            const amp=FIXED_AMP_SPECS[dev.type],reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type],passive=reference||FIXED_PASSIVE_SPECS[dev.type],active=ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
+            const fixed=amp?{ratedWatts:amp.watts,ratedOhms:8,minOhms:amp.minOhms}:passive?{speakerWatts:passive.watts,speakerOhms:passive.ohms}:active?{activeWatts:active.watts,inputOhms:active.inputOhms}:HEADPHONE_SPECS[dev.type]?{headphoneOhms:HEADPHONE_SPECS[dev.type].ohms}:{};
             const phones=HEADPHONE_OUTPUT_SPECS[dev.type];if(phones)Object.assign(fixed,{headphoneMaxVrms:phones.voltsRms,headphoneMaxIrms:phones.currentRms,headphoneOutputOhms:phones.outputOhms});
             dev.electricalSpec=Object.freeze({...fixed});
             for(const [key,value]of Object.entries(fixed))if(!Object.getOwnPropertyDescriptor(dev.state,key)?.get)Object.defineProperty(dev.state,key,{enumerable:true,configurable:false,get:()=>value,set:()=>{}});
@@ -5440,12 +5443,14 @@ const Hardware = (() => {
             // The placement click must not also activate a control beneath the equipment.
             window.addEventListener('click',click=>{click.preventDefault();click.stopImmediatePropagation();},{capture:true,once:true});
         }
-        function startCatalogCursorPlacement(item){
+        // Mouse placement accepts both gestures: click the card then click the canvas, or press
+        // on the card and release over the canvas.
+        function startCatalogCursorPlacement(item,pressEvent=null){
             activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
             const type=item.dataset.template,preview=createDevice(type,0,0,null,true);
             if(!preview)return;
             equipmentSearch.blur();
-            let target=null;
+            let target=null,press=pressEvent?{x:pressEvent.clientX,y:pressEvent.clientY,id:pressEvent.pointerId}:null;
             const inside=event=>{const rect=canvas.getBoundingClientRect();return event.clientX>=rect.left&&event.clientX<rect.right&&event.clientY>=rect.top&&event.clientY<rect.bottom;};
             const move=event=>{
                 preview.el.hidden=!inside(event);
@@ -5458,7 +5463,7 @@ const Hardware = (() => {
             };
             const cleanup=()=>{
                 preview.el.remove();document.body.classList.remove('equipment-cursor-placement','equipment-drag-active');
-                window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',place,true);
+                window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',place,true);window.removeEventListener('pointerup',release,true);
                 window.removeEventListener('keydown',escape,true);window.removeEventListener('blur',cleanup);window.removeEventListener('pointercancel',cleanup);
                 if(activeCatalogPreviewCleanup===cleanup)activeCatalogPreviewCleanup=null;
             };
@@ -5468,11 +5473,16 @@ const Hardware = (() => {
                 if(!target||preview.el.classList.contains('is-invalid'))return;
                 const {x,y}=target;cleanup();createDevice(type,x,y);playUiSound('drop');
             };
+            const release=event=>{
+                const dragged=press&&event.pointerId===press.id&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8;
+                press=null;
+                if(dragged)place(event);
+            };
             const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();cleanup();}};
             activeCatalogPreviewCleanup=cleanup;
             document.body.classList.add('equipment-cursor-placement','equipment-drag-active');
             hideCatalogAmpTip();
-            window.addEventListener('pointermove',move);window.addEventListener('pointerdown',place,true);
+            window.addEventListener('pointermove',move);window.addEventListener('pointerdown',place,true);window.addEventListener('pointerup',release,true);
             window.addEventListener('keydown',escape,true);window.addEventListener('blur',cleanup);window.addEventListener('pointercancel',cleanup);
         }
 
@@ -5481,7 +5491,7 @@ const Hardware = (() => {
             item.addEventListener('pointerdown', e => {
                 if (e.button !== 0) return;
                 stopWheelMomentumScroll(catalogStrip);
-                if(e.pointerType!=='touch'){e.preventDefault();startCatalogCursorPlacement(item);return;}
+                if(e.pointerType!=='touch'){e.preventDefault();startCatalogCursorPlacement(item,e);return;}
                 activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
                 if(e.pointerType==='touch'&&!item.firstElementChild.contains(e.target)){
                     const start={x:e.clientX,y:e.clientY,id:e.pointerId};
@@ -5854,7 +5864,15 @@ const Hardware = (() => {
                 const key=input.dataset.tapeSetting;dev.state[key]=Number(input.value)/(key==='tapeVolume'?100:1);dev.applyTapeSettings();document.getElementById('tape-value-'+key).textContent=input.value+'%';
             }));
         }
+        // The resting face of a bench meter, shared by catalog previews and new units so both
+        // look the same before the first live update.
+        function paintIdleBenchMeter(dev){
+            drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'));
+            const label=dev.el.querySelector('[data-correlation-value]');if(label)label.textContent='CORR · SEM SINAL';
+            const dot=dev.el.querySelector('[data-correlation-dot]');if(dot){dot.style.left='50%';dot.style.opacity='.2';}
+        }
         function bindExtraDevice(dev){
+            if(BENCH_METER_TYPES.has(dev.type))paintIdleBenchMeter(dev);
             const knobDrag=(knob,get,set,min,max)=>Hardware.bindKnob(knob,{get,set,min,max});
             if(dev.type==='preamp'){
                 dev.el.querySelectorAll('[data-pre-source]').forEach(button=>button.onclick=()=>{dev.state.preSource=Number(button.dataset.preSource);dev.applyPreamp();updateCableFlows();if(appState.interface.selectedDeviceId===dev.id)selectDevice(dev.id,true);});
@@ -7200,6 +7218,21 @@ const Hardware = (() => {
                 });
             }
         }
+        function aurenneKnobAngle(key,value) {
+            const [min,max]=P220_KNOBS[key],sweep=key==='tuning'||key==='volumeStep'?270:245;
+            return (-sweep/2+(value-min)/(max-min)*sweep)+'deg';
+        }
+        // Catalog previews get the live unit's knob finish and resting meters, with no behaviour.
+        function previewAurenne220(dev) {
+            const state=dev.state.aurenne220={...(dev.type==='preAurenne220'?P220_DEFAULTS:R220_DEFAULTS)};
+            for(const knob of dev.el.querySelectorAll('[data-aurenne-knob]')){
+                const key=knob.dataset.aurenneKnob,[min,max,step]=P220_KNOBS[key],width=knob.offsetWidth;
+                const setting=key==='impedance'?'impedance1':key;
+                Hardware.bindKnob(knob,{min,max,step,width,height:width,get:()=>state[setting],set:()=>{}});
+                if(dev.type==='preAurenne220')knob.style.setProperty('--index',aurenneKnobAngle(key,state[setting]));
+            }
+            dev.el.querySelectorAll('[data-meter]').forEach((canvas,index)=>Aurenne220Panel.drawMeter(canvas,index===3?.5:0));
+        }
         function syncAurenneFront(dev) {
             const state=dev.state.aurenne220;
             dev.el.querySelectorAll('[data-aurenne-switch]').forEach(button=>{
@@ -7219,9 +7252,8 @@ const Hardware = (() => {
             if(dev.type!=='preAurenne220')return;
             const source=p220Band(dev);
             dev.el.querySelectorAll('[data-aurenne-knob]').forEach(knob=>{
-                const key=knob.dataset.aurenneKnob,[min,max,,format]=P220_KNOBS[key],value=state[aurenneKnobState(dev,key)];
-                const sweep=key==='tuning'?270:key==='volumeStep'?270:245;
-                knob.style.setProperty('--index',(-sweep/2+(value-min)/(max-min)*sweep)+'deg');
+                const key=knob.dataset.aurenneKnob,[,,,format]=P220_KNOBS[key],value=state[aurenneKnobState(dev,key)];
+                knob.style.setProperty('--index',aurenneKnobAngle(key,value));
                 knob.setAttribute('aria-valuenow',String(value));
                 knob.setAttribute('aria-valuetext',format?format(value):p220DisplayFrequency(dev,value));
             });
@@ -7386,7 +7418,8 @@ const Hardware = (() => {
             if(type==='hardwareDemo')el.innerHTML=Hardware.demoMarkup();
             if(AURENNE_220.has(type)){
                 el.innerHTML=`<div class="device-header"><span>${deviceName}</span></div>`;
-                Aurenne220Panel.mount(el,type,{preview:previewOnly});
+                // Catalog previews carry the same parts as live units; only behaviour is left unbound.
+                Aurenne220Panel.mount(el,type);
             }
             if(type==='streamIntegrated')el.innerHTML=streamIntegratedMarkup();
             if(SIGNAL_GENERATOR_TYPES.has(type)){el.innerHTML=generatorMarkup();if(type==='signalGeneratorVintage'){el.classList.add('device-type-signalGenerator');el.querySelector('.device-header span').textContent='GERADOR DE SINAIS VINTAGE';const display=document.createElement('canvas');display.className='signal-vintage-lcd';display.width=168;display.height=62;display.setAttribute('aria-hidden','true');el.querySelector('.signal-screen').appendChild(display);}}
@@ -8107,6 +8140,7 @@ const Hardware = (() => {
             animateDevicePower(dev);
             selectDevice(id);
             updateCableFlows();
+            wakeVisuals();
         }
 
         const powerOnAnimations=new WeakMap();
@@ -8939,11 +8973,8 @@ const Hardware = (() => {
             if(dev.type==='furnitureTable')updateBenchAppearance(dev);
             if(dev.type==='furnitureCoverflow')SpotifyCoverflow.mount(dev.el.querySelector('.spotify-coverflow-host'),dev.state,()=>{},{preview:true});
             if(dev.type==='tapeDeck')updateTapeReels(dev,0,0,false);
-            if(BENCH_METER_TYPES.has(dev.type)){
-                drawBenchSpectrum(dev.el.querySelector('[data-bench-spectrum]'));
-                const label=dev.el.querySelector('[data-correlation-value]');if(label)label.textContent='CORR · SEM SINAL';
-                const dot=dev.el.querySelector('[data-correlation-dot]');if(dot){dot.style.left='50%';dot.style.opacity='.2';}
-            }
+            if(AURENNE_220.has(dev.type))previewAurenne220(dev);
+            if(BENCH_METER_TYPES.has(dev.type))paintIdleBenchMeter(dev);
             Hardware.preview(dev);
             drawReferencePreampDisplay(dev);
             if(RADIO_RECEIVERS.has(dev.type))updateReceiverRadioDisplay(dev,0);
@@ -9719,7 +9750,7 @@ const Hardware = (() => {
                 for(const connection of entry.connections){
                     const from=appState.project.devices[connection.from],to=appState.project.devices[connection.to];if(!from||!to)continue;
                     const already=appState.project.connections.some(c=>c.outDeviceId===from.id&&c.inDeviceId===to.id&&document.getElementById(c.outId)?.dataset.node===connection.out&&document.getElementById(c.inId)?.dataset.node===connection.input);if(already)continue;
-                    try{connectProjectPorts(from,connection.out,to,connection.input);const cable=appState.project.connections.at(-1);Object.assign(cable,{label:connection.label||'',color:connection.color||null,hidden:!!connection.hidden,slack:connection.slack??5});applyCableAppearance(cable);}catch{}
+                    try{connectProjectPorts(from,connection.out,to,connection.input);const cable=appState.project.connections.at(-1);Object.assign(cable,{label:connection.label||'',color:connection.color||null,hidden:!!connection.hidden,slack:connection.slack??5});applyCableAppearance(cable);}catch(error){AppErrors.report('Desfazer conexão',error,{silent:true});}
                 }
                 for(const {saved,vinylUri} of entry.records){const dev=appState.project.devices[saved.id],vinyl=vinylUri&&spotifyVinyls.get(vinylUri);if(dev&&vinyl&&!dev.spotifyVinyl){vinyl.turntableId=dev.id;dev.spotifyVinyl=vinyl;vinyl.el.classList.add('is-on-platter');vinyl.el.classList.toggle('is-linear',dev.type==='turntableLinear');moveSpotifyVinyl(vinyl,vinyl.x,vinyl.y);}}
                 setDeviceSelection(entry.selected.filter(id=>appState.project.devices[id]));if(!appState.interface.selectedDeviceIds.size&&entry.records[0])selectDevice(entry.records[0].saved.id,true);
@@ -10998,7 +11029,7 @@ const Hardware = (() => {
                     const devOut = appState.project.devices[outP.closest('.device-node').id];
                     const devIn = appState.project.devices[inP.closest('.device-node').id];
                     if (!miswired && devOut && devIn && devOut.nodes[outP.dataset.node] && devIn.nodes[inP.dataset.node]) {
-                        try{devOut.nodes[outP.dataset.node].connect(devIn.nodes[inP.dataset.node]);}catch{}
+                        try{devOut.nodes[outP.dataset.node].connect(devIn.nodes[inP.dataset.node]);}catch(error){AppErrors.report('Conexão de áudio',error,{silent:true});}
                     }
                     
                     updateCables(); updateCableFlows();
@@ -11357,10 +11388,12 @@ const Hardware = (() => {
         let pendantLightTick=0,pendantLightSignature='',visualFrame=0,visualTimer=0,visualRendering=false;
         // The visual loop runs every frame while something on screen changes and slows to a few
         // checks per second once nothing has changed for a moment. Any DOM change (a needle, a
-        // platter, a display, a user action) counts as activity; input events wake it at once.
+        // platter, a display, a user action) counts as activity; input events and new equipment
+        // wake it at once.
         const VISUAL_SETTLE_MS=800,IDLE_VISUAL_INTERVAL_MS=250;
         let lastVisualChange=performance.now();
         const visualActivityObserver=new MutationObserver(()=>{});
+        function wakeVisuals(){lastVisualChange=performance.now();if(!visualRendering)scheduleVisuals();}
         visualActivityObserver.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
         function scheduleVisuals(delay=0){
             if(document.visibilityState!=='visible'||visualFrame)return;
@@ -11573,11 +11606,25 @@ const Hardware = (() => {
         }
         function scheduleSpotifyVolume(){if(spotifyVolumeTimer)return;spotifyVolumeTimer=setTimeout(()=>{spotifyVolumeTimer=0;const dev=appState.project.devices[spotifyPlayingTurntable],target=dev&&dev.state.playing?spotifyPathVolume(dev):0;spotifyVolume+=Math.max(-.08,Math.min(.08,target-spotifyVolume));if(Math.abs(spotifyVolume-target)<.004)spotifyVolume=target;SpotifyCoverflow.setPlaybackVolume(spotifyVolume).catch(()=>{});if(spotifyPlayingTurntable&&Math.abs(spotifyVolume-target)>.004)scheduleSpotifyVolume();},100);}
         setInterval(()=>{if(spotifyPlayingTurntable)scheduleSpotifyVolume();},240);
-        const PROJECT_FORMAT='audio-system-project',PROJECT_VERSION=1;
+        const PROJECT_FORMAT='audio-system-project',PROJECT_VERSION=2;
+        // Each step upgrades a project saved by an older release by exactly one version.
+        // Add a step (and raise PROJECT_VERSION) whenever saved data changes meaning.
+        const PROJECT_MIGRATIONS={
+            // v1 → v2: turntables grew from 590 to the 760 px standard width; flag the layout so restore can resolve new overlaps.
+            1:value=>{value.legacyLayout={turntableWidth:590};}
+        };
+        function migrateProject(value){
+            if(!value||typeof value!=='object'||value.format!==PROJECT_FORMAT)throw new Error('Arquivo de projeto inválido.');
+            const version=Number(value.version);
+            if(!Number.isInteger(version)||version<1)throw new Error('Versão do projeto desconhecida.');
+            if(version>PROJECT_VERSION)throw new Error('Este projeto foi salvo por uma versão mais nova do Audio Lab. Recarregue a página para atualizar e tente novamente.');
+            for(let step=version;step<PROJECT_VERSION;step++){PROJECT_MIGRATIONS[step](value);value.version=step+1;}
+            return value;
+        }
         let exampleLoading=false;
         let projectDatabase=null,projectPersistenceBlocked=false,projectRestoring=false,projectSaving=false,projectSaveAgain=false,lastProjectSignature='',knownAudioKeys=new Set();
         const projectTools=document.createElement('section');projectTools.className='project-tools';
-        projectTools.innerHTML='<div class="project-file-actions"><button type="button" id="export-project" aria-label="Exportar projeto" title="Exportar projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button><button type="button" id="import-project" aria-label="Abrir projeto" title="Abrir projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 16V10m-3 3 3-3 3 3"/></svg></button></div><input id="project-file" type="file" accept=".json,application/json" hidden><span id="project-save-status" class="sr-only" role="status" aria-live="polite"></span>';
+        projectTools.innerHTML='<div class="project-file-actions"><button type="button" id="export-project" aria-label="Exportar projeto" title="Exportar projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button><button type="button" id="import-project" aria-label="Abrir projeto" title="Abrir projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 16V10m-3 3 3-3 3 3"/></svg></button></div><input id="project-file" type="file" accept=".audiolab,.json,application/json" hidden><span id="project-save-status" class="sr-only" role="status" aria-live="polite"></span>';
         clearCatalogFooter.appendChild(projectTools);
         const projectStatus=(message,error=false)=>{const node=document.getElementById('project-save-status');node.textContent=message;node.classList.toggle('is-error',error);};
         const projectJSON=value=>JSON.parse(JSON.stringify(value),(key,item)=>['__proto__','constructor','prototype'].includes(key)?undefined:item);
@@ -11598,7 +11645,8 @@ const Hardware = (() => {
             }};
         }
         function projectValidate(value){
-            if(!value||value.format!==PROJECT_FORMAT||value.version!==PROJECT_VERSION||!Array.isArray(value.devices)||!Array.isArray(value.connections))throw new Error('Arquivo de projeto inválido ou versão incompatível.');
+            migrateProject(value);
+            if(!Array.isArray(value.devices)||!Array.isArray(value.connections))throw new Error('Arquivo de projeto inválido ou versão incompatível.');
             if(value.devices.length>500||value.connections.length>4000)throw new Error('O projeto excede a quantidade de equipamentos ou cabos suportada.');
             const retiredTypes=new Set(['lightPoint','acousticHorizontal','acousticVertical']);
             const ids=new Set();
@@ -11709,6 +11757,20 @@ const Hardware = (() => {
             dev.syncAurenne?.();
             Hardware.sync(dev);
         }
+        // Projects saved before the 760 px turntables may now have a deck running into its neighbour.
+        // Slide each overlapping deck left (or right) to the nearest free spot; leave it if none exists.
+        function resolveWidenedTurntables(devices){
+            const solid=devices.filter(dev=>!FURNITURE_TYPES[dev.type]&&!WALL_LAMP_TYPES[dev.type]&&dev.type!=='pendantLamp');
+            const box=(dev,x=parseFloat(dev.el.style.left)||0)=>({left:x,right:x+dev.el.offsetWidth,top:parseFloat(dev.el.style.top)||0,bottom:(parseFloat(dev.el.style.top)||0)+dev.el.offsetHeight});
+            const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+            const inset=sceneSideInset(),limit=world.offsetWidth-inset;
+            for(const deck of solid.filter(dev=>TURNTABLE_TYPES.has(dev.type))){
+                const others=solid.filter(dev=>dev!==deck),x=parseFloat(deck.el.style.left)||0;
+                if(!others.some(dev=>hits(box(deck),box(dev))))continue;
+                const free=[-170,-85,85,170,-255,255].map(shift=>x+shift).find(left=>left>=inset&&left+deck.el.offsetWidth<=limit&&!others.some(dev=>hits(box(deck,left),box(dev))));
+                if(free!==undefined)deck.el.style.left=`${free}px`;
+            }
+        }
         async function restoreLocalProject(snapshot,mediaReader){
             projectValidate(snapshot);projectRestoring=true;appStateStore.actions.setProjectRestoring(true);
             const shield=document.createElement('div');shield.className='project-restore-shield';shield.textContent='Restaurando montagem local…';document.body.appendChild(shield);
@@ -11742,6 +11804,7 @@ const Hardware = (() => {
                     }else dev.demoOffset=Math.max(0,Number(saved.position)||0);
                     refreshCdDisplay(dev);
                 }
+                if(snapshot.legacyLayout)resolveWidenedTurntables(restored.map(([,dev])=>dev));
                 const links=[];
                 snapshot.connections.forEach(saved=>{
                     const from=appState.project.devices[ids.get(saved.from)],to=appState.project.devices[ids.get(saved.to)];
@@ -11774,7 +11837,7 @@ const Hardware = (() => {
             try{
                 await saveLocalProject(true);const snapshot=projectCapture(),embeddedAudio={};
                 for(const dev of Object.values(appState.project.devices)){if(dev.mediaKey&&dev.mediaBlob)embeddedAudio[dev.mediaKey]=await readBlobDataURL(dev.mediaBlob);}
-                const url=URL.createObjectURL(new Blob([JSON.stringify({...snapshot,embeddedAudio})],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='audio-lab-projeto.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);projectStatus('Cópia exportada com os arquivos de áudio.');
+                const url=URL.createObjectURL(new Blob([JSON.stringify({...snapshot,embeddedAudio})],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=`audio-lab-${new Date().toISOString().slice(0,10)}.audiolab`;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);projectStatus('Cópia exportada com os arquivos de áudio.');
             }catch(error){projectStatus('Não foi possível exportar: '+error.message,true);}finally{button.disabled=false;}
         };
         document.getElementById('import-project').onclick=()=>document.getElementById('project-file').click();
@@ -11802,8 +11865,8 @@ const Hardware = (() => {
             projectRestoring=true;
             const initialShield=document.createElement('div');initialShield.className='project-restore-shield';initialShield.textContent='Abrindo projeto local…';document.body.appendChild(initialShield);
             try{
-                try{projectDatabase=await openProjectDatabase();knownAudioKeys=new Set(await dbKeys());}catch{}
-                let snapshot=null;try{if(projectDatabase)snapshot=await dbRead('projects','current');}catch{}
+                try{projectDatabase=await openProjectDatabase();knownAudioKeys=new Set(await dbKeys());}catch(error){AppErrors.report('Armazenamento local',error,{silent:true});}
+                let snapshot=null;try{if(projectDatabase)snapshot=await dbRead('projects','current');}catch(error){AppErrors.report('Leitura do projeto local',error,{silent:true});}
                 try{const raw=localStorage.getItem('audio-system-project-fallback'),backup=raw?JSON.parse(raw):null;if(backup&&(!snapshot||(backup.savedAt||0)>(snapshot.savedAt||0)))snapshot=backup;}catch{}
                 if(snapshot){const warnings=await restoreLocalProject(snapshot,key=>projectDatabase?dbRead('audio',key):Promise.resolve(null));setOpeningView();applyView();projectStatus(warnings.length?'Montagem restaurada; alguns áudios ou cabos precisam de revisão.':'Montagem restaurada · fontes pausadas',!!warnings.length);}
                 else projectStatus(projectDatabase?'Salvamento automático local ativado.':'Armazenamento limitado; exporte uma cópia do projeto.',!projectDatabase);

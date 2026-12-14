@@ -328,6 +328,21 @@
                 });
             }
         }
+        function aurenneKnobAngle(key,value) {
+            const [min,max]=P220_KNOBS[key],sweep=key==='tuning'||key==='volumeStep'?270:245;
+            return (-sweep/2+(value-min)/(max-min)*sweep)+'deg';
+        }
+        // Catalog previews get the live unit's knob finish and resting meters, with no behaviour.
+        function previewAurenne220(dev) {
+            const state=dev.state.aurenne220={...(dev.type==='preAurenne220'?P220_DEFAULTS:R220_DEFAULTS)};
+            for(const knob of dev.el.querySelectorAll('[data-aurenne-knob]')){
+                const key=knob.dataset.aurenneKnob,[min,max,step]=P220_KNOBS[key],width=knob.offsetWidth;
+                const setting=key==='impedance'?'impedance1':key;
+                Hardware.bindKnob(knob,{min,max,step,width,height:width,get:()=>state[setting],set:()=>{}});
+                if(dev.type==='preAurenne220')knob.style.setProperty('--index',aurenneKnobAngle(key,state[setting]));
+            }
+            dev.el.querySelectorAll('[data-meter]').forEach((canvas,index)=>Aurenne220Panel.drawMeter(canvas,index===3?.5:0));
+        }
         function syncAurenneFront(dev) {
             const state=dev.state.aurenne220;
             dev.el.querySelectorAll('[data-aurenne-switch]').forEach(button=>{
@@ -347,9 +362,8 @@
             if(dev.type!=='preAurenne220')return;
             const source=p220Band(dev);
             dev.el.querySelectorAll('[data-aurenne-knob]').forEach(knob=>{
-                const key=knob.dataset.aurenneKnob,[min,max,,format]=P220_KNOBS[key],value=state[aurenneKnobState(dev,key)];
-                const sweep=key==='tuning'?270:key==='volumeStep'?270:245;
-                knob.style.setProperty('--index',(-sweep/2+(value-min)/(max-min)*sweep)+'deg');
+                const key=knob.dataset.aurenneKnob,[,,,format]=P220_KNOBS[key],value=state[aurenneKnobState(dev,key)];
+                knob.style.setProperty('--index',aurenneKnobAngle(key,value));
                 knob.setAttribute('aria-valuenow',String(value));
                 knob.setAttribute('aria-valuetext',format?format(value):p220DisplayFrequency(dev,value));
             });

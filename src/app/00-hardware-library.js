@@ -897,6 +897,7 @@ const Hardware = (() => {
             const key=el.dataset.integratedKnob||el.dataset.receiverControl||el.dataset.preKnob||el.dataset.classicKnob||'';
             const tone=/bass|treble|balance|trim/i.test(key)||el.hasAttribute('data-linear-trim');
             let min=tone?-10:0,max=tone?10:1,value=tone?0:.8,model;
+            if(el.hasAttribute('data-integrated-knob')&&key==='volume'&&Number.isFinite(dev.state?.volume))value=dev.state.volume;
             if(/balance/i.test(key)){min=-1;max=1;}
             if(el.hasAttribute('data-receiver-control')&&tone&&!/balance/i.test(key)){min=-15;max=15;}
             if(el.hasAttribute('data-pre-knob')&&tone){min=-12;max=12;}

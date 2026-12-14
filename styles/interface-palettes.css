@@ -264,6 +264,9 @@
 #workspace-shell #canvas{margin-left:0;margin-bottom:var(--catalog-dock-height);overflow:visible;clip-path:inset(0 0 calc(0px - var(--catalog-dock-height)) 0);}
 #workspace-shell #canvas::before{content:"";position:absolute;inset:0 0 calc(0px - var(--catalog-dock-height));background:inherit;pointer-events:none;z-index:-1;}
 #inspector-layer{left:0;bottom:calc(var(--catalog-dock-height) + var(--phone-nav-height,0px));}
+/* The tutorial bar sits under the dock; lift the dock and properties so the step's target stays reachable. */
+body.tutorial-open #workspace-shell #equipment-catalog{bottom:calc(var(--tutorial-height) + var(--phone-nav-height,0px))!important;}
+body.tutorial-open #inspector-layer{bottom:calc(var(--catalog-dock-height) + var(--tutorial-height) + var(--phone-nav-height,0px));}
 #equipment-catalog .catalog-panel-header{position:absolute;top:0;left:0;right:auto;width:var(--setup-dock-width);height:48px;padding:8px!important;}
 #equipment-catalog .catalog-search{min-height:32px;height:32px;}
 #equipment-catalog>.catalog-setup{position:absolute;left:8px;bottom:4px;width:calc(var(--setup-dock-width) - 16px);margin:0;}
@@ -588,3 +591,13 @@ body.equipment-cursor-placement,body.equipment-cursor-placement #canvas,body.equ
 #inspector-content .model-spec dd{
   font-size:12px;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:normal;
 }
+
+/* Error notices (src/modules/error-reporter.js): card surface, danger edge, below the top bar. */
+.app-error-region{position:fixed;top:64px;right:16px;z-index:2147483000;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 32px));pointer-events:none;font-family:var(--font-ui,"Inter",sans-serif);}
+.app-error-notice{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:10px 10px 10px 12px;border:1px solid var(--ui-border,rgba(127,127,127,.35));border-left:3px solid #e5484d;border-radius:9px;background:var(--ui-panel,#1f1f22);color:var(--ui-text,#f2f2f2);box-shadow:0 10px 28px var(--ui-shadow,rgba(0,0,0,.35));}
+.app-error-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+.app-error-text strong{font-size:13px;font-weight:600;}
+.app-error-text span{font-size:12px;line-height:1.4;color:var(--ui-secondary,#b5b5b5);overflow-wrap:anywhere;}
+.app-error-close{flex:none;width:28px;height:28px;border:0;border-radius:7px;background:var(--ui-control,transparent);color:var(--ui-text,inherit);font-size:18px;line-height:1;cursor:pointer;}
+.app-error-close:hover{background:var(--ui-hover,rgba(127,127,127,.2));}
+.app-error-close:focus-visible{outline:2px solid var(--ui-accent,#6aa9ff);outline-offset:2px;}

@@ -1,9 +1,23 @@
 /* Project validation, local persistence, imports, exports, and restore. */
-        const PROJECT_FORMAT='audio-system-project',PROJECT_VERSION=1;
+        const PROJECT_FORMAT='audio-system-project',PROJECT_VERSION=2;
+        // Each step upgrades a project saved by an older release by exactly one version.
+        // Add a step (and raise PROJECT_VERSION) whenever saved data changes meaning.
+        const PROJECT_MIGRATIONS={
+            // v1 → v2: turntables grew from 590 to the 760 px standard width; flag the layout so restore can resolve new overlaps.
+            1:value=>{value.legacyLayout={turntableWidth:590};}
+        };
+        function migrateProject(value){
+            if(!value||typeof value!=='object'||value.format!==PROJECT_FORMAT)throw new Error('Arquivo de projeto inválido.');
+            const version=Number(value.version);
+            if(!Number.isInteger(version)||version<1)throw new Error('Versão do projeto desconhecida.');
+            if(version>PROJECT_VERSION)throw new Error('Este projeto foi salvo por uma versão mais nova do Audio Lab. Recarregue a página para atualizar e tente novamente.');
+            for(let step=version;step<PROJECT_VERSION;step++){PROJECT_MIGRATIONS[step](value);value.version=step+1;}
+            return value;
+        }
         let exampleLoading=false;
         let projectDatabase=null,projectPersistenceBlocked=false,projectRestoring=false,projectSaving=false,projectSaveAgain=false,lastProjectSignature='',knownAudioKeys=new Set();
         const projectTools=document.createElement('section');projectTools.className='project-tools';
-        projectTools.innerHTML='<div class="project-file-actions"><button type="button" id="export-project" aria-label="Exportar projeto" title="Exportar projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button><button type="button" id="import-project" aria-label="Abrir projeto" title="Abrir projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 16V10m-3 3 3-3 3 3"/></svg></button></div><input id="project-file" type="file" accept=".json,application/json" hidden><span id="project-save-status" class="sr-only" role="status" aria-live="polite"></span>';
+        projectTools.innerHTML='<div class="project-file-actions"><button type="button" id="export-project" aria-label="Exportar projeto" title="Exportar projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button><button type="button" id="import-project" aria-label="Abrir projeto" title="Abrir projeto"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 16V10m-3 3 3-3 3 3"/></svg></button></div><input id="project-file" type="file" accept=".audiolab,.json,application/json" hidden><span id="project-save-status" class="sr-only" role="status" aria-live="polite"></span>';
         clearCatalogFooter.appendChild(projectTools);
         const projectStatus=(message,error=false)=>{const node=document.getElementById('project-save-status');node.textContent=message;node.classList.toggle('is-error',error);};
         const projectJSON=value=>JSON.parse(JSON.stringify(value),(key,item)=>['__proto__','constructor','prototype'].includes(key)?undefined:item);
@@ -24,7 +38,8 @@
             }};
         }
         function projectValidate(value){
-            if(!value||value.format!==PROJECT_FORMAT||value.version!==PROJECT_VERSION||!Array.isArray(value.devices)||!Array.isArray(value.connections))throw new Error('Arquivo de projeto inválido ou versão incompatível.');
+            migrateProject(value);
+            if(!Array.isArray(value.devices)||!Array.isArray(value.connections))throw new Error('Arquivo de projeto inválido ou versão incompatível.');
             if(value.devices.length>500||value.connections.length>4000)throw new Error('O projeto excede a quantidade de equipamentos ou cabos suportada.');
             const retiredTypes=new Set(['lightPoint','acousticHorizontal','acousticVertical']);
             const ids=new Set();
@@ -135,6 +150,20 @@
             dev.syncAurenne?.();
             Hardware.sync(dev);
         }
+        // Projects saved before the 760 px turntables may now have a deck running into its neighbour.
+        // Slide each overlapping deck left (or right) to the nearest free spot; leave it if none exists.
+        function resolveWidenedTurntables(devices){
+            const solid=devices.filter(dev=>!FURNITURE_TYPES[dev.type]&&!WALL_LAMP_TYPES[dev.type]&&dev.type!=='pendantLamp');
+            const box=(dev,x=parseFloat(dev.el.style.left)||0)=>({left:x,right:x+dev.el.offsetWidth,top:parseFloat(dev.el.style.top)||0,bottom:(parseFloat(dev.el.style.top)||0)+dev.el.offsetHeight});
+            const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+            const inset=sceneSideInset(),limit=world.offsetWidth-inset;
+            for(const deck of solid.filter(dev=>TURNTABLE_TYPES.has(dev.type))){
+                const others=solid.filter(dev=>dev!==deck),x=parseFloat(deck.el.style.left)||0;
+                if(!others.some(dev=>hits(box(deck),box(dev))))continue;
+                const free=[-170,-85,85,170,-255,255].map(shift=>x+shift).find(left=>left>=inset&&left+deck.el.offsetWidth<=limit&&!others.some(dev=>hits(box(deck,left),box(dev))));
+                if(free!==undefined)deck.el.style.left=`${free}px`;
+            }
+        }
         async function restoreLocalProject(snapshot,mediaReader){
             projectValidate(snapshot);projectRestoring=true;appStateStore.actions.setProjectRestoring(true);
             const shield=document.createElement('div');shield.className='project-restore-shield';shield.textContent='Restaurando montagem local…';document.body.appendChild(shield);
@@ -168,6 +197,7 @@
                     }else dev.demoOffset=Math.max(0,Number(saved.position)||0);
                     refreshCdDisplay(dev);
                 }
+                if(snapshot.legacyLayout)resolveWidenedTurntables(restored.map(([,dev])=>dev));
                 const links=[];
                 snapshot.connections.forEach(saved=>{
                     const from=appState.project.devices[ids.get(saved.from)],to=appState.project.devices[ids.get(saved.to)];
@@ -200,7 +230,7 @@
             try{
                 await saveLocalProject(true);const snapshot=projectCapture(),embeddedAudio={};
                 for(const dev of Object.values(appState.project.devices)){if(dev.mediaKey&&dev.mediaBlob)embeddedAudio[dev.mediaKey]=await readBlobDataURL(dev.mediaBlob);}
-                const url=URL.createObjectURL(new Blob([JSON.stringify({...snapshot,embeddedAudio})],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='audio-lab-projeto.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);projectStatus('Cópia exportada com os arquivos de áudio.');
+                const url=URL.createObjectURL(new Blob([JSON.stringify({...snapshot,embeddedAudio})],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=`audio-lab-${new Date().toISOString().slice(0,10)}.audiolab`;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);projectStatus('Cópia exportada com os arquivos de áudio.');
             }catch(error){projectStatus('Não foi possível exportar: '+error.message,true);}finally{button.disabled=false;}
         };
         document.getElementById('import-project').onclick=()=>document.getElementById('project-file').click();
@@ -228,8 +258,8 @@
             projectRestoring=true;
             const initialShield=document.createElement('div');initialShield.className='project-restore-shield';initialShield.textContent='Abrindo projeto local…';document.body.appendChild(initialShield);
             try{
-                try{projectDatabase=await openProjectDatabase();knownAudioKeys=new Set(await dbKeys());}catch{}
-                let snapshot=null;try{if(projectDatabase)snapshot=await dbRead('projects','current');}catch{}
+                try{projectDatabase=await openProjectDatabase();knownAudioKeys=new Set(await dbKeys());}catch(error){AppErrors.report('Armazenamento local',error,{silent:true});}
+                let snapshot=null;try{if(projectDatabase)snapshot=await dbRead('projects','current');}catch(error){AppErrors.report('Leitura do projeto local',error,{silent:true});}
                 try{const raw=localStorage.getItem('audio-system-project-fallback'),backup=raw?JSON.parse(raw):null;if(backup&&(!snapshot||(backup.savedAt||0)>(snapshot.savedAt||0)))snapshot=backup;}catch{}
                 if(snapshot){const warnings=await restoreLocalProject(snapshot,key=>projectDatabase?dbRead('audio',key):Promise.resolve(null));setOpeningView();applyView();projectStatus(warnings.length?'Montagem restaurada; alguns áudios ou cabos precisam de revisão.':'Montagem restaurada · fontes pausadas',!!warnings.length);}
                 else projectStatus(projectDatabase?'Salvamento automático local ativado.':'Armazenamento limitado; exporte uma cópia do projeto.',!projectDatabase);

@@ -1,12 +1,14 @@
 // Browser contract suite. Serve the repository on localhost:8765, then run this file.
 // It creates every registered equipment type through the real device factory and
 // removes it again, so the contract covers markup, initialized state, and cleanup.
+const {startAppServer}=require('./helpers/static-server.cjs');
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.join(__dirname,'..');
 
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const app=await startAppServer();
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
@@ -19,7 +21,7 @@ const root=path.join(__dirname,'..');
             return route.fulfill({contentType:'application/javascript',body:source.slice(0,index)+hook+source.slice(index)});
         });
         require('./helpers/studio-entry.cjs')(page);
-        await page.goto(process.env.TEST_BASE_URL||'http://127.0.0.1:8765/');
+        await page.goto(app.url);
         await page.locator('#headphone-calibration-skip').click();
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
         const types=await page.evaluate(()=>Object.keys(__equipmentContract.names));
@@ -45,7 +47,7 @@ const root=path.join(__dirname,'..');
                     for(const key of ['aria-label','title','placeholder','alt','data-tooltip']){const value=element.getAttribute(key)?.trim();if(value)candidates.push(value);}
                 });
                 document.querySelectorAll('option').forEach(option=>{const value=option.textContent.trim();if(value)candidates.push(value);});
-                return [...new Set(candidates.filter(value=>portuguese.test(value)&&AudioSystemLanguage.sourceText(value)===value&&AudioSystemLanguage.translate(value)===value))];
+                return [...new Set(candidates.filter(value=>portuguese.test(value)&&AudioSystemLanguage.sourceText(value)===value&&AudioSystemLanguage.translate(value)===value&&!AudioSystemLanguage.knows(value)))];
             });
             for(const value of issues)untranslated.add(value);
         }
@@ -76,7 +78,7 @@ const root=path.join(__dirname,'..');
                     const malformed=ports.filter(port=>!['rca','rca-r','rca-l','p2','p10','wire'].includes(port.type)||!['in','out'].includes(port.io)||!port.node||!port.nodeExists);
                     const missingPorts=!noCableRequired.has(type)&&ports.length===0;
                     const outside=ports.filter(port=>port.rect.left < -2||port.rect.top < -2||port.rect.right > box.width+2||port.rect.bottom > box.height+2);
-                    const button=dev.el.querySelector('.power-btn');
+                    const button=dev.el.querySelector('.power-btn:not([data-demo-button])'); // control showcase samples are not the unit's switch
                     let power=null;
                     if(button){const before=dev.powered;button.click();const off=dev.powered;button.click();power={before,off,on:dev.powered};}
                     const specs=api.amps[type]||api.passive[type]||api.active[type]||api.activeSubs[type]||api.bookshelf[type]||api.floor[type]||api.headphones[type]||api.furniture[type]||api.adapters[type]||null;
@@ -121,5 +123,5 @@ const root=path.join(__dirname,'..');
         assert.deepEqual(contractFailures,[],contractFailures.join('\n'));
         assert.deepEqual([...untranslated],[],'visible Portuguese text/ARIA/title/options have no English translation: '+[...untranslated].join(' | '));
         console.log(`Equipment contracts passed for ${types.length} catalog types: dimensions, ports, ratings, power behavior, translations, and compatibility.`);
-    }finally{await browser.close();}
+    }finally{await browser.close();await app.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

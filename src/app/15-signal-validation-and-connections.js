@@ -459,7 +459,7 @@
                     const devOut = appState.project.devices[outP.closest('.device-node').id];
                     const devIn = appState.project.devices[inP.closest('.device-node').id];
                     if (!miswired && devOut && devIn && devOut.nodes[outP.dataset.node] && devIn.nodes[inP.dataset.node]) {
-                        try{devOut.nodes[outP.dataset.node].connect(devIn.nodes[inP.dataset.node]);}catch{}
+                        try{devOut.nodes[outP.dataset.node].connect(devIn.nodes[inP.dataset.node]);}catch(error){AppErrors.report('Conexão de áudio',error,{silent:true});}
                     }
                     
                     updateCables(); updateCableFlows();

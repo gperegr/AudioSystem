@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
     try{
         const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
@@ -21,6 +21,8 @@ const root=path.resolve(__dirname,'..');
             const ext=path.extname(file),mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json'};
             return route.fulfill({contentType:mime[ext]||'application/octet-stream',body});
         });
+        // Room particles ship switched off; this suite exercises them, so it turns them on.
+        await page.addInitScript(()=>{const key='audio-system-interface-preferences',saved=JSON.parse(localStorage.getItem(key)||'{}');if(!Number.isFinite(saved.roomParticleAmount))localStorage.setItem(key,JSON.stringify({...saved,roomParticleAmount:50,particleScaleVersion:2}));});
         require('./helpers/studio-entry.cjs')(page);
         await page.goto('http://127.0.0.1:9876/');
         await page.locator('#headphone-calibration-skip').click();
@@ -72,8 +74,9 @@ const root=path.resolve(__dirname,'..');
         await page.waitForTimeout(200);
         const buffers=await page.evaluate(()=>({particles:document.querySelector('.room-mote-canvas').width,shadows:document.querySelector('.room-floor-shadows').width}));
         assert(buffers.particles>0&&buffers.particles<=1600);assert(buffers.shadows>0&&buffers.shadows<=2560);
-        await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(100);
-        assert(await page.evaluate(()=>{const e=__signal.getEffects();return e.frame>0||e.timer>0;}),'animation resumes when reduced motion is disabled');
+        // The browser reports the preference change on its next rendering step.
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        assert(await page.waitForFunction(()=>{const e=__signal.getEffects();return e.frame>0||e.timer>0;},null,{timeout:2000}).then(()=>true,()=>false),'animation resumes when reduced motion is disabled');
         await page.evaluate(()=>document.getElementById('room-particle-enabled').click());
         const off=await page.evaluate(()=>{const e=__signal.getEffects(),c=document.querySelector('.room-mote-canvas');return {frame:e.frame,timer:e.timer,painted:c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((value,index)=>index%4===3&&value>0)};});
         assert.deepEqual(off,{frame:0,timer:0,painted:false},'disabled particles release their loop and clear the canvas');

@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));await page.emulateMedia({reducedMotion:'reduce'});
@@ -50,7 +50,16 @@ const root=path.resolve(__dirname,'..');
                     if(badge.closest('.speaker-grille')&&part.closest('.sp-woofer,.sp-tweeter,.tower-driver,.classic-box-driver'))return;
                     const r=part.getBoundingClientRect(),s=getComputedStyle(part);if(!r.width||!r.height||s.visibility==='hidden'||s.display==='none')return;
                     const w=Math.min(box.right,r.right)-Math.max(box.left,r.left),h=Math.min(box.bottom,r.bottom)-Math.max(box.top,r.top);
-                    if(w>.5&&h>.5)collisions.push({type,part:part.className||part.tagName,placement:badge.dataset.placement,mode:badge.dataset.mode});
+                    if(!(w>.5&&h>.5))return;
+                    // Round parts (reels, cones) only collide inside their ellipse,
+                    // not in the empty corners of their bounding box.
+                    const radius=s.borderTopLeftRadius,round=radius.endsWith('%')?parseFloat(radius)>=50:parseFloat(radius)>=Math.min(part.offsetWidth,part.offsetHeight)/2-.5;
+                    if(round){
+                        const cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,rx=r.width/2,ry=r.height/2;
+                        const nx=Math.max(box.left,Math.min(cx,box.right)),ny=Math.max(box.top,Math.min(cy,box.bottom));
+                        if(((nx-cx)/rx)**2+((ny-cy)/ry)**2>=1)return;
+                    }
+                    collisions.push({type,part:part.className||part.tagName,placement:badge.dataset.placement,mode:badge.dataset.mode});
                 });
                 if(dev.el.dataset.productFamily!==product.brand||!badge.dataset.zone)issues.push(type+': missing product family / print rail');
                 if(!dev.el.dataset.brandPrint)issues.push(type+': missing receiving material for maker ink');

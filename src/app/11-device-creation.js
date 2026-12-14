@@ -47,7 +47,8 @@
             if(type==='hardwareDemo')el.innerHTML=Hardware.demoMarkup();
             if(AURENNE_220.has(type)){
                 el.innerHTML=`<div class="device-header"><span>${deviceName}</span></div>`;
-                Aurenne220Panel.mount(el,type,{preview:previewOnly});
+                // Catalog previews carry the same parts as live units; only behaviour is left unbound.
+                Aurenne220Panel.mount(el,type);
             }
             if(type==='streamIntegrated')el.innerHTML=streamIntegratedMarkup();
             if(SIGNAL_GENERATOR_TYPES.has(type)){el.innerHTML=generatorMarkup();if(type==='signalGeneratorVintage'){el.classList.add('device-type-signalGenerator');el.querySelector('.device-header span').textContent='GERADOR DE SINAIS VINTAGE';const display=document.createElement('canvas');display.className='signal-vintage-lcd';display.width=168;display.height=62;display.setAttribute('aria-hidden','true');el.querySelector('.signal-screen').appendChild(display);}}
@@ -768,5 +769,6 @@
             animateDevicePower(dev);
             selectDevice(id);
             updateCableFlows();
+            wakeVisuals();
         }
 

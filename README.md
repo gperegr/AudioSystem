@@ -158,7 +158,7 @@ flowchart LR
     A -->|"Open project"| R["Restored assembly · sources paused"]
 ```
 
-**Export project** downloads a copy containing device positions, cables, settings, and available music files. **Open project** replaces the current assembly; export anything you want to keep first. Clearing browser data, changing browsers or addresses, or using private browsing may prevent local saves from being recovered. Export important projects.
+**Export project** downloads an `.audiolab` file (JSON) containing device positions, cables, settings, and available music files. **Open project** accepts `.audiolab` and older `.json` exports. Projects carry a format version: files from earlier releases are upgraded when opened (turntables saved before the 760 px standard width are moved clear of their neighbours), and a file saved by a newer release is refused without touching the current assembly. **Open project** replaces the current assembly; export anything you want to keep first. Clearing browser data, changing browsers or addresses, or using private browsing may prevent local saves from being recovered. Export important projects.
 
 ## If there is no sound
 
@@ -174,13 +174,21 @@ On iPhone or iPad Safari, tap **Play**. When returning from another tab, an alre
 
 The [architecture decision record](docs/adr/0001-application-architecture.md) describes the runtime, state, storage, configuration, and maintenance workflow.
 
-The app uses HTML, CSS, and JavaScript. These checks require Node.js but no additional dependencies:
+The app uses HTML, CSS, and JavaScript with no runtime dependencies. Development tools are pinned in `package.json` (Node.js 20 or newer):
 
 ```sh
-node tools/build-script.cjs --check
-node --check script.js
-node --test tests/*.test.cjs
+npm ci                     # esbuild, Playwright and Tailwind at fixed versions
+npx playwright install chromium
+npm run serve              # http://127.0.0.1:8765/
+npm run check              # script.js matches src/app/
+npm run test:unit          # Node tests, no browser
+npm run test:browser       # every Playwright suite (performance runs separately: npm run test:perf)
+npm run build              # dist/: minified scripts and styles with content-hashed names
 ```
+
+`node tools/run-tests.cjs browser turntable` runs only the suites whose names contain a word. Browser suites serve the repository themselves; set `TEST_BASE_URL` to test a running server, or `CHROMIUM_PATH` to use another Chromium. GitHub Actions runs the build check, unit tests, the production build and the browser suites on every push to `main` and on pull requests (`.github/workflows/ci.yml`).
+
+Publish the contents of `dist/`: hashed file names let browsers cache scripts and styles indefinitely while still picking up each release. The service worker (`service-worker.js`) keeps the app usable offline after the first visit; it registers on HTTPS and on `localhost`/`127.0.0.1`. Uncaught errors appear as a short notice in the corner instead of failing silently (`src/modules/error-reporter.js`).
 
 Application code is split by responsibility in [`src/app/`](src/app/README.md); supporting modules are in [`src/modules/`](src/modules/README.md), translations in [`src/i18n/`](src/i18n/README.md), and styles in [`styles/`](styles/README.md). After editing a section under `src/app/`, regenerate `script.js` with `node tools/build-script.cjs`. The app and hosting continue to load this classic entry point from the repository root beside `index.html`.
 

@@ -1112,11 +1112,159 @@
         'Transmissor Bluetooth Pro (RCA → fones)':'Pro Bluetooth transmitter (RCA → headphones)'
     });
 
-    const allTranslations = {...translations,...viewTranslations};
+    // Labels found by the equipment contract scan: ports, meters, demo buttons and catalog headings.
+    const coverageTranslations = Object.freeze({
+        'Piso':'Floor',
+        'Desfazer última ação':'Undo last action',
+        'Refazer última ação':'Redo last action',
+        'Ajustar seleção ou todos (atalho: C)':'Fit selection or everything (shortcut: C)',
+        'Ajustar seleção à área visível':'Fit the selection to the visible area',
+        'sem seleção, ajustar todos':'with nothing selected, fit everything',
+        'atalho C':'shortcut C',
+        'Transmissor BT ProRCA → fones':'Pro BT transmitter (RCA → headphones)',
+        'Capas dos álbuns. Arraste, role ou use as setas para navegar.':'Album covers. Drag, scroll, or use the arrow keys to browse.',
+        'Superfície':'Surface',
+        'Madeira':'Wood',
+        'Painel acústico':'Acoustic panel',
+        'Arraste pela luminária para posicionar.':'Drag the lamp to position it.',
+        'Orientação':'Orientation',
+        'livre':'free',
+        'canal esquerdo (L)':'left channel (L)',
+        'canal direito (R)':'right channel (R)',
+        'CONVERSÃO DE NÍVEL':'LEVEL CONVERSION',
+        'AMPLIFICADO → LINHA':'AMPLIFIED → LINE',
+        'FIO L/R':'WIRE L/R',
+        'FIO PARA CAIXAS':'SPEAKER WIRE',
+        'Use as setas para selecionar LINE ou PHONO.':'Use the arrow keys to choose LINE or PHONO.',
+        'Controle de energia integrado ao equipamento':'Power control built into the unit',
+        'Ligar ou desligar equipamento':'Turn the unit on or off',
+        'Ligar ou desligar':'Turn on or off',
+        'Iniciar ou parar o prato':'Start or stop the platter',
+        'Ajuste de pitch':'Pitch adjustment',
+        'AJUSTE':'ADJUST',
+        'SINAL':'SIGNAL',
+        'Sinal':'Signal',
+        'Frequência da senoide':'Sine frequency',
+        'Reprodução':'Playback',
+        'Prévia ilustrativa da forma de onda':'Illustrative waveform preview',
+        'Diminuir frequência':'Lower frequency',
+        'Aumentar frequência':'Raise frequency',
+        'Somente esquerdo':'Left only',
+        'Esquerdo e direito':'Left and right',
+        'Somente direito':'Right only',
+        'Nível do gerador':'Generator level',
+        'Reproduzir sinal':'Play signal',
+        'Reproduzir ou pausar':'Play or pause',
+        'Fita contornando as guias e passando pelos cabeçotes':'Tape wrapping around the guides and across the heads',
+        'Reproduzir ou pausar fita':'Play or pause tape',
+        'Parar e rebobinar':'Stop and rewind',
+        'referência senoidal':'sine reference',
+        'PRÉ-AMPLIFICADOR':'PREAMPLIFIER',
+        'Graves (dB)':'Bass (dB)',
+        'Tensão máx.':'Max voltage',
+        'Corrente':'Current',
+        'Resistência saída':'Output resistance',
+        'Saída amplificada de baixa potência para fones; diferente de SPEAKER. Pode alimentar linha com nível reduzido e adaptador adequado.':'Low-power amplified headphone output; not a SPEAKER output. It can feed a line input at reduced level with a suitable adapter.',
+        'CORR':'CORR',
+        'Correlação estéreo:':'Stereo correlation:',
+        'Espectro ao vivo comparando entrada e saída, de 20 Hz a 20 kHz e de menos 90 a zero dBFS':'Live spectrum comparing input and output, from 20 Hz to 20 kHz and from minus 90 to zero dBFS',
+        'Música interna':'Built-in music',
+        'SILENCIAR / RESTAURAR':'MUTE / RESTORE',
+        'Volume principal':'Main volume',
+        'Mostrar informações da faixa':'Show track information',
+        'Capa da faixa':'Track cover',
+        'Posição da faixa':'Track position',
+        'Abrir menu de fontes':'Open sources menu',
+        'Avançar 10 segundos':'Skip forward 10 seconds',
+        'Silenciar ou restaurar volume':'Mute or restore volume',
+        'Sem carga.':'No load.',
+        'Sem conexão.':'Not connected.',
+        'Atenção.':'Caution.',
+        'Conecte caixas passivas para calcular a carga por canal.':'Connect passive speakers to calculate the load per channel.',
+        'Conecte a uma saída amplificada para calcular a carga.':'Connect to an amplified output to calculate the load.',
+        'Ganho esquerdo':'Left gain',
+        'Ganho direito':'Right gain',
+        'Volume de linha':'Line volume',
+        'Iniciar ou parar captura do computador':'Start or stop computer capture',
+        'Volume de saída':'Output volume',
+        'Rádio FM':'FM radio',
+        'RÁDIO FM':'FM RADIO',
+        'CARREGAR MP3 COMO ESTAÇÃO':'LOAD MP3 AS A STATION',
+        'Nenhuma estação carregada':'No station loaded',
+        'Selecione FM para ouvir o rádio':'Select FM to listen to the radio',
+        'Sintonia FM: arraste horizontalmente ou use as setas':'FM tuning: drag horizontally or use the arrow keys',
+        'Valvulado: use uma carga de caixa adequada; circuito aberto não equivale a 8 Ω.':'Tube amplifier: use a proper speaker load; an open circuit is not the same as 8 Ω.',
+        'Ganho A esquerdo':'Gain A left',
+        'Ganho B direito':'Gain B right',
+        'maior nível entre A e B':'highest level of A and B',
+        'Algo deu errado':'Something went wrong',
+        'Uma operação falhou':'An operation failed',
+        'Fechar aviso':'Dismiss notice',
+        'Arquivo de projeto inválido.':'Invalid project file.',
+        'Versão do projeto desconhecida.':'Unknown project version.',
+        'Este projeto foi salvo por uma versão mais nova do Audio Lab. Recarregue a página para atualizar e tente novamente.':'This project was saved by a newer version of Audio Lab. Reload the page to update and try again.',
+        'Conexão de áudio':'Audio connection',
+        'Modo offline':'Offline mode',
+        'Leitura do projeto local':'Reading the local project',
+        'Desfazer conexão':'Undo connection',
+        'Potência de saída simulada em watts':'Simulated output power in watts',
+        'Potência simulada L':'Simulated power L',
+        'Potência simulada R':'Simulated power R',
+        'Modulômetro estéreo de saída em dBFS':'Stereo output meter in dBFS',
+        'Selecionar entrada de linha':'Select line input',
+        'Balanço esquerdo / direito':'Left / right balance',
+        'Média entre 60 e 200 Hz':'Average from 60 to 200 Hz',
+        'Média entre 300 e 2500 Hz':'Average from 300 to 2500 Hz',
+        'Média entre 5000 e 12000 Hz':'Average from 5000 to 12000 Hz',
+        'escala de recuo a realce, centro neutro':'scale from recessed to boosted, neutral centre',
+        'Média da curva entre 60 e 200 Hz.':'Curve average from 60 to 200 Hz.',
+        'Média da curva entre 300 e 2500 Hz.':'Curve average from 300 to 2500 Hz.',
+        'Média da curva entre 5000 e 12000 Hz.':'Curve average from 5000 to 12000 Hz.',
+        'recuo leve':'slightly recessed',
+        'recuo forte':'strongly recessed',
+        'realce leve':'slightly boosted',
+        'realce forte':'strongly boosted',
+        'FONE P10':'PHONES 6.35 mm',
+        'FONE P2':'PHONES 3.5 mm',
+        'Volume dos Fones':'Headphone volume',
+        'Volume dos fones':'Headphone volume',
+        'Saída Aux':'Aux output',
+        'MIXER ESTÉREO':'STEREO MIXER',
+        'Entrada Amp':'Amp input',
+        'Bornes +/−':'Binding posts +/−',
+        'esquerdo':'left',
+        'direito':'right',
+        'Recepção FM':'FM reception',
+        'Volume do amplificador':'Amplifier volume',
+        'CAIXAS L/R':'SPEAKERS L/R',
+        'Remover grade da caixa':'Remove speaker grille',
+        'Moderna':'Modern',
+        'Moderno':'Modern',
+        'Ativa moderna':'Modern active',
+        'Compacta':'Compact',
+        'Aberto anelar':'Open ring',
+        'graves e detalhes':'bass and detail',
+        'graves e clareza':'bass and clarity',
+        'graves contidos e clareza':'restrained bass and clarity',
+        'graves presentes':'present bass',
+        'graves definidos':'defined bass',
+        'graves contidos e brilho':'restrained bass and sparkle',
+        'graves e suavidade':'bass and smoothness',
+        'Madeira do arco':'Headband wood',
+        'P10 MONO':'6.35 mm MONO',
+        'Saída do toca-discos':'Turntable output',
+        'Clique para alternar 0, 6 e 12 dB.':'Click to cycle through 0, 6, and 12 dB.',
+        '0 VU = −18 dBFS, referência senoidal':'0 VU = −18 dBFS, sine reference',
+        'VOLUME ·':'VOLUME ·',
+        'PHONES P10':'PHONES 6.35 mm'
+    });
+
+    const allTranslations = {...translations,...viewTranslations,...coverageTranslations};
     const normalized = value => value.trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleLowerCase('pt-BR');
     const english = new Map(Object.entries(allTranslations).map(([pt,en])=>[normalized(pt),en]));
     const reverse = new Map();
     for (const [pt,en] of Object.entries(allTranslations)) if (!reverse.has(normalized(en))) reverse.set(normalized(en),pt);
+    const produced = new Set(); // English output already rendered, so dynamic results are recognised as translated
     const originalText = new WeakMap();
     const originalAttributes = new WeakMap();
     const attributeNames = ['aria-label','aria-description','title','placeholder','alt','data-tooltip'];
@@ -1130,7 +1278,14 @@
         if (typeof value !== 'string' || !value.trim()) return value;
         const leading = value.match(/^\s*/)?.[0] || '';
         const trailing = value.match(/\s*$/)?.[0] || '';
-        const core = value.slice(leading.length, value.length - trailing.length || undefined);
+        const result = resolve(value.slice(leading.length, value.length - trailing.length || undefined));
+        if (result === undefined) return value;
+        if (produced.size < 5000) produced.add(normalized(result));
+        return leading + result + trailing;
+    }
+
+    // Returns the English text for a trimmed value, or undefined when no rule covers it.
+    function resolve(core) {
         let result = language === 'en' ? english.get(normalized(core)) : undefined;
         const branded=language==='en'&&result===undefined?globalThis.EquipmentBrands?.splitName(core):null;
         if(branded)result=branded.product+' · '+translate(branded.role);
@@ -1163,11 +1318,51 @@
                 [/^(.+) · risco de dano$/,(_,name)=>`${translate(name)} · damage risk`],
                 [/^Não foi possível (refazer|desfazer): (.+)$/,(_,action,message)=>`Could not ${action==='refazer'?'redo':'undo'}: ${message}`],
                 [/^Todo o conteúdo do canvas será removido para carregar “(.+)”\. Exporte seu projeto antes se quiser guardá-lo\.$/,(_,name)=>`Everything on the canvas will be removed to load “${name}”. Export your project first if you want to keep it.`],
+                [/^Botão (\w+)$/,(_,name)=>`${name} button`],
+                [/^(Entrada|Saída|Canal|CANAL|Fones|LINHA) (\d+|[A-D]|[LR])$/,(_,label,id)=>`${({Entrada:'Input',Saída:'Output',Canal:'Channel',CANAL:'CHANNEL',Fones:'Headphones',LINHA:'LINE'})[label]} ${id}`],
+                [/^Volume do canal (\d+)$/,(_,id)=>`Channel ${id} volume`],
+                [/^Volume CANAL (\d+)$/,(_,id)=>`CHANNEL ${id} volume`],
+                [/^Selecionar (entrada|saída) (\w+)$/,(_,kind,id)=>`Select ${kind==='entrada'?'input':'output'} ${id}`],
+                [/^Ativar saída (\w+)$/,(_,id)=>`Enable output ${id}`],
+                [/^Ajuste fino de (\d+) rpm$/,(_,speed)=>`Fine adjustment for ${speed} rpm`],
+                [/^NÍVEL (\d+)\/(\d+)$/,(_,value,max)=>`LEVEL ${value}/${max}`],
+                [/^(.+), volume (\d+) de (\d+), estéreo$/,(_,name,value,max)=>`${translate(name)}, volume ${value} of ${max}, stereo`],
+                [/^VU ([LR]), referência de zero em menos 18 dBFS$/,(_,channel)=>`VU ${channel}, zero reference at minus 18 dBFS`],
+                [/^VU ([LR]): menos infinito VU; referência 0 VU = −18 dBFS$/,(_,channel)=>`VU ${channel}: minus infinity VU; reference 0 VU = −18 dBFS`],
+                [/^Potência de saída simulada: (.+), maior nível entre os canais A e B$/,(_,power)=>`Simulated output power: ${power}, highest level of channels A and B`],
                 [/^Falha de autenticação \((\d+)\)\.$/,(_,code)=>`Authentication failed (status ${code}).`]
             ];
             if(result===undefined)for (const [pattern,format] of dynamic) { const match=core.match(pattern);if(match){result=format(...match);break;} }
+            if(result===undefined)result=resolveCompound(core);
         }
-        return result === undefined ? value : leading + result + trailing;
+        return result;
+    }
+
+    // Composite labels ("Entrada · RCA · canal esquerdo (L) · livre", "L: Sem carga. R: Sem carga.")
+    // are translated piece by piece. A split counts when every piece is known or at least one changed.
+    function resolveCompound(core) {
+        const attempt=(parts,join)=>{
+            let changed=false,known=true;
+            const out=parts.map(part=>{
+                let text=resolve(part);
+                if(text===undefined&&/[.:]$/.test(part)){const inner=resolve(part.slice(0,-1));if(inner!==undefined)text=inner+part.slice(-1);}
+                if(text===undefined){known=false;return part;}
+                if(text!==part)changed=true;
+                return text;
+            });
+            return changed||known?out.join(join):undefined;
+        };
+        if(core.includes(' · ')){const result=attempt(core.split(' · '),' · ');if(result!==undefined)return result;}
+        const sentences=core.split(/(?<=[.!?]) (?=\S)/);
+        if(sentences.length>1){const result=attempt(sentences,' ');if(result!==undefined)return result;}
+        const label=core.match(/^([^:]{1,40}): (.+)$/);
+        if(label){const result=attempt([label[1],label[2]],': ');if(result!==undefined)return result;}
+        return undefined;
+    }
+
+    // True when the active language has a rule for this text, including words spelled the same in both languages.
+    function knows(value) {
+        return typeof value === 'string' && language === 'en' && (produced.has(normalized(value)) || resolve(value.trim()) !== undefined);
     }
 
     function updateText(node) {
@@ -1239,5 +1434,5 @@
     });
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attributeNames});
 
-    window.AudioSystemLanguage = Object.freeze({get language(){return language;},set:setLanguage,translate,sourceText,subscribe});
+    window.AudioSystemLanguage = Object.freeze({get language(){return language;},set:setLanguage,translate,knows,sourceText,subscribe});
 })();

@@ -1,9 +1,11 @@
 // Real transport, geometry, and lighting; local assets are served by Playwright.
+const {startAppServer}=require('./helpers/static-server.cjs');
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+    const app=await startAppServer();
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
     try{
         const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
@@ -21,7 +23,7 @@ const root=path.resolve(__dirname,'..');
             return route.fulfill({contentType:({'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream',body});
         });
         require('./helpers/studio-entry.cjs')(page);
-        await page.goto(process.env.TEST_BASE_URL||'http://127.0.0.1:8000/');
+        await page.goto(app.url);
         await page.locator('#headphone-calibration-skip').click();await page.getByRole('button',{name:'Agora não',exact:true}).click();
         await page.evaluate(()=>{__tape.createDevice('tapeDeck',1000,900);__tape.view.zoom=1.3;__tape.centerDeviceSet(Object.values(__tape.appState.project.devices));});
         await page.waitForTimeout(1100);
@@ -72,5 +74,5 @@ const root=path.resolve(__dirname,'..');
         assert(!await page.evaluate(()=>Object.values(__tape.appState.project.devices).find(d=>d.type==='tapeDeck').state.playing));
         assert.deepEqual(errors,[]);
         console.log('Tape Deck: layout, real transport controls, knob, inertia, reduced motion, lighting direction/cache and reload passed.');
-    }finally{await browser.close();}
+    }finally{await browser.close();await app.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
