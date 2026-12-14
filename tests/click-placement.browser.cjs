@@ -184,6 +184,8 @@ const root=path.resolve(__dirname,'..');
         await page.mouse.move(sourceRect.x+94,sourceRect.y+48,{steps:5});
         assert.equal(await page.locator('#gesture-source.equipment-dragging').count(),1);
         await page.mouse.up();await clean();
+        // The drop eases into place over a few frames before its final position is written.
+        await page.waitForFunction(()=>!document.querySelector('#gesture-source.equipment-dragging'));
         const sourceAfter=(await devices()).find(d=>d.id==='gesture-source');
         assert.equal(sourceAfter.x,sourceBefore.x+80);grid(sourceAfter);
         await page.evaluate(()=>__signal.selectDevice(null));

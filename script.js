@@ -12306,7 +12306,7 @@ const Hardware = (() => {
                 const scrim=document.createElement('div');scrim.className='home-environment-scrim';scrim.style.background=`linear-gradient(90deg,${colors.side} 0%,${colors.side}d9 30%,${colors.side}40 55%,transparent 75%)`;
                 layer.style.backgroundColor='transparent';layer.append(scrim);
             }else if(theme==='scene'){
-                const image=new Image();image.alt='';image.src=`./assets/rooms/${RoomScenes.scenes[appState.canvas.backdrop].image}.webp?v=ultrawide-1`;
+                const image=new Image();image.alt='';image.src=`./assets/rooms/${RoomScenes.imageForTime(RoomScenes.scenes[appState.canvas.backdrop],appState.canvas.time)}.webp?v=ultrawide-1`;
                 try{await image.decode();}catch{return;}
                 if(request!==homePreviewGeneration)return;
                 image.style.filter=getComputedStyle(canvas).getPropertyValue('--room-light-filter').trim()||'none';

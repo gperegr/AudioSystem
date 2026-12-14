@@ -7,6 +7,13 @@
         navigator.serviceWorker.register('./service-worker.js').then(()=>navigator.serviceWorker.ready).then(registration=>{
             const urls=[location.href.split('#')[0],...performance.getEntriesByType('resource').map(entry=>entry.name)];
             registration.active?.postMessage({type:'cache-urls',urls});
+            // Files fetched later in the first visit (menu backgrounds, rooms, textures) are handed over as well.
+            if(typeof PerformanceObserver!=='function')return;
+            let pending=[],timer=0;
+            new PerformanceObserver(list=>{
+                pending.push(...list.getEntries().map(entry=>entry.name));clearTimeout(timer);
+                timer=setTimeout(()=>{const batch=pending;pending=[];registration.active?.postMessage({type:'cache-urls',urls:batch});},400);
+            }).observe({type:'resource'});
         }).catch(error=>window.AppErrors?.report('Modo offline',error,{silent:true}));
     },{once:true});
 })();
