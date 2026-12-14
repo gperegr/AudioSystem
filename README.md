@@ -220,3 +220,7 @@ On first launch, the invitation appears after calibration is completed or skippe
 To validate guided access, run `node --test tests/guided-access.test.cjs`. The optional browser check uses Playwright and Chromium: start a local server, then run `node tests/guided-access.browser.cjs` (`TEST_BASE_URL` and `CHROMIUM_PATH` can change the address and executable).
 
 Loose album covers and records snap to the grid when dropped on the canvas, including when restoring a project. A record on a turntable follows the platter's exact position. During startup, the interface appears after catalog preparation and project restoration; the HTML no longer contains the replaced catalog drawings.
+
+## License
+
+Audio Lab is released under the [MIT License](LICENSE).

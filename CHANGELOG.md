@@ -4,6 +4,9 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+- MIT License.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
