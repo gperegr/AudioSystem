@@ -4732,3 +4732,105 @@ body.equipment-drag-active #inspector{visibility:hidden!important;pointer-events
 :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-subwoofer,.device-type-subwooferPro,.device-type-subwooferPassive,.device-type-subwooferPassiveVintage) :is(.sp-panel,.sp-terminal)::before,
 :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-subwoofer,.device-type-subwooferPro,.device-type-subwooferPassive,.device-type-subwooferPassiveVintage) :is(.sp-panel,.sp-terminal)::after {content:none!important;}
 :is(#audio-world,.equipment-preview-world) .device-node:is(.device-type-subwoofer,.device-type-subwooferPro,.device-type-subwooferPassive,.device-type-subwooferPassiveVintage) :is(.sp-panel,.sp-terminal)>.equipment-material {display:none;}
+
+/* Cable jackets tinted by signal type. The core keeps the connector/channel colour (RCA red/white, P10, P2);
+   the jacket says what travels inside: line blue, phono green, headphone violet, speaker power warm bronze. */
+#cables-layer .cable-group {--cable-jacket:#11171d;}
+#cables-layer .cable-group[data-signal-kind="line"] {--cable-jacket:#24415f;}
+#cables-layer .cable-group[data-signal-kind="phono"] {--cable-jacket:#24523a;}
+#cables-layer .cable-group[data-signal-kind="headphone"] {--cable-jacket:#4b3268;}
+#cables-layer .cable-group[data-signal-kind="amplified"] {--cable-jacket:#3a2618;}
+#cables-layer .cable-group[data-signal-kind="mixed"],
+#cables-layer .cable-group[data-signal-kind="invalid"] {--cable-jacket:#5a2a24;}
+#cables-layer .cable-group:not(.selected) .cable-outline {stroke:var(--cable-jacket);transition:stroke .35s ease;}
+#cables-layer .cable-group:not(.selected) .wire-braid-black {stroke:color-mix(in srgb,var(--cable-jacket) 55%,#18181b);transition:stroke .35s ease;}
+#cables-layer .cable-group[data-signal-kind]:not(.selected) .cable-outline {opacity:1;}
+
+/* Connector feedback: a ring spreads when a plug seats, a red ring and short shake when a drop is refused. */
+#audio-world .port > .port-pulse {position:absolute;left:50%;top:50%;width:100%;height:100%;border-radius:999px;pointer-events:none;z-index:3;transform:translate(-50%,-50%) scale(1);box-sizing:border-box;}
+#audio-world .port > .port-pulse--connect {border:2px solid rgba(157,224,181,.95);box-shadow:0 0 10px rgba(157,224,181,.55);animation:port-pulse-ring .55s cubic-bezier(.2,.7,.3,1) forwards;}
+#audio-world .port > .port-pulse--reject {border:2px solid rgba(248,113,113,.95);box-shadow:0 0 10px rgba(248,113,113,.6);animation:port-pulse-ring .5s ease-out forwards;}
+#audio-world .port.port-reject {animation:port-reject-shake .38s cubic-bezier(.36,.07,.19,.97);}
+@keyframes port-pulse-ring {from{opacity:1;transform:translate(-50%,-50%) scale(1)} to{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+@keyframes port-reject-shake {0%,100%{translate:0 0}20%{translate:-2px 0}40%{translate:2px 0}60%{translate:-1.5px 0}80%{translate:1px 0}}
+@media(prefers-reduced-motion:reduce){
+    #audio-world .port > .port-pulse {animation:port-pulse-fade .45s ease-out forwards;}
+    #audio-world .port.port-reject {animation:none;}
+}
+@keyframes port-pulse-fade {from{opacity:1}to{opacity:0}}
+
+/* Display light: backlit windows glow a little onto the panel around them and spill onto the surface
+   below the unit. Stronger as the room gets darker; gone when the unit is off. */
+#canvas {--display-light:.4;}
+#canvas[data-theme="scene"][data-time="dawn"] {--display-light:.3;}
+#canvas[data-theme="scene"][data-time="dusk"] {--display-light:.6;}
+#canvas[data-theme="scene"][data-time="night"] {--display-light:1;}
+:is(#audio-world,.equipment-preview-world) .device-node > :is(.display-halo,.display-spill) {
+    position:absolute;display:block;pointer-events:none;z-index:37;mix-blend-mode:screen;
+    opacity:var(--display-light,.4);transition:opacity .9s ease;
+}
+:is(#audio-world,.equipment-preview-world) .device-node > .display-halo {
+    border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--display-glow) 30%,transparent),transparent);
+}
+:is(#audio-world,.equipment-preview-world) .device-node > .display-spill {
+    top:100%;height:44px;background:radial-gradient(50% 100% at 50% 0%,color-mix(in srgb,var(--display-glow) 34%,transparent),transparent);
+}
+:is(#audio-world,.equipment-preview-world) .device-node:is(.power-off,.device-damaged) > :is(.display-halo,.display-spill) {opacity:0;}
+/* LEDs bloom a little more in a dark room. */
+#canvas[data-theme="scene"][data-time="night"] .device-node.device-has-signal .device-led {box-shadow:0 0 7px rgba(34,197,94,.9),0 0 18px 2px rgba(34,197,94,.45)!important;}
+#canvas[data-theme="scene"][data-time="night"] .device-node.device-connected.device-no-signal:not(.power-off) .device-led {box-shadow:0 0 7px rgba(245,158,11,.8),0 0 18px 2px rgba(245,158,11,.4)!important;}
+#canvas[data-theme="scene"][data-time="night"] :is(#audio-world) .device-node:not(.power-off) .hw-led:not([data-dual-led]) {box-shadow:0 0 4px var(--led-color,var(--hw-led-color)),0 0 12px 1px color-mix(in srgb,var(--led-color,var(--hw-led-color)) 50%,transparent);}
+
+/* Contact shadow: a soft, dense shadow where the unit meets what it stands on. */
+:is(#audio-world,.equipment-preview-world) .device-node > .contact-shadow {
+    position:absolute;display:block;left:3%;right:3%;top:calc(100% - 7px);height:16px;z-index:-1;pointer-events:none;
+    background:radial-gradient(50% 50% at 50% 40%,rgb(0 0 0 / .55),rgb(0 0 0 / .22) 55%,transparent 100%);
+    filter:blur(1.5px);transform-origin:50% 30%;
+}
+:is(#audio-world,.equipment-preview-world) .device-node.dragging > .contact-shadow,
+:is(#audio-world,.equipment-preview-world) .device-node.equipment-dragging > .contact-shadow {opacity:.35;transform:scaleX(.9) translateY(6px);}
+
+/* Placing a unit: it drops in with a little weight while its contact shadow forms. */
+#audio-world .device-node.is-settling {animation:device-settle .6s cubic-bezier(.3,.7,.35,1) both;}
+#audio-world .device-node.is-settling > .contact-shadow {animation:contact-shadow-form .6s ease-out both;}
+@keyframes device-settle {0%{translate:0 -14px}55%{translate:0 1.5px}75%{translate:0 -.6px}100%{translate:0 0}}
+@keyframes contact-shadow-form {0%{opacity:0;transform:scaleX(.7)}55%{opacity:1;transform:scaleX(1.04)}100%{opacity:1;transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){#audio-world .device-node.is-settling,#audio-world .device-node.is-settling > .contact-shadow {animation:none;}}
+
+/* A Spotify record on the platter shows its album art on the label, seen across the top of the disc,
+   and a glint of room light sweeps the surface while it plays. */
+.spotify-canvas-vinyl.is-on-platter:not(.is-linear) span {
+    display:block;inset:1px 33% auto;height:6px;border-radius:50%;box-shadow:0 0 0 1px #0d1010,inset 0 1px #ffffff40;
+    background-size:100% 900%;background-position:center;
+}
+.spotify-canvas-vinyl.is-on-platter.is-playing::after {
+    display:block;content:"";inset:0;left:0;top:0;width:auto;height:auto;border-radius:50%;background:linear-gradient(100deg,transparent 42%,#ffffff70 50%,transparent 58%) 0 0/220% 100% no-repeat;
+    mix-blend-mode:screen;animation:spotify-vinyl-glint 2.4s linear infinite;
+}
+@keyframes spotify-vinyl-glint {from{background-position:130% 0}to{background-position:-30% 0}}
+@media(prefers-reduced-motion:reduce){.spotify-canvas-vinyl.is-on-platter.is-playing::after{animation:none;background-position:50% 0;}}
+
+/* Changing the hour: a slow cross-fade of light instead of a palette swap. */
+#canvas.is-time-shifting #room-backdrop.is-changing .room-scene-image {transition:opacity 2.4s ease-in-out;}
+#canvas.is-time-shifting :is(.lighting-incident-overlay,.lighting-stack-shadow,.lighting-control-shadow,.lighting-furniture-shadow,.lighting-floor-shadow) {animation:time-shift-light 2.4s ease-in-out both;}
+#canvas.is-time-shifting .device-node :is(.device-led,.hw-led,.display-halo,.display-spill) {transition:box-shadow 2.4s ease,opacity 2.4s ease;}
+#canvas.is-time-shifting #audio-world {transition:filter 2.4s ease;}
+@keyframes time-shift-light {from{opacity:0}to{}}
+
+/* Low visual quality: no dynamic light or shadow layers, glows or reflections. Textures are stripped
+   by generated overrides (16-visual-quality.js). Static contact shadows stay so units still sit. */
+:root[data-visual-quality="low"] :is(.lighting-incident-overlay,.lighting-stack-shadow,.lighting-control-shadow,.lighting-furniture-shadow,.room-floor-shadows,.room-mote-canvas,.display-halo,.display-spill) {display:none!important;}
+:root[data-visual-quality="low"] .device-node.device-type-turntable .at-front-mechanism .at-record::after,
+:root[data-visual-quality="low"] .spotify-canvas-vinyl.is-on-platter.is-playing::after {display:none;}
+:root[data-visual-quality="low"] #canvas[data-time="night"] .device-node :is(.device-led,.hw-led) {box-shadow:none!important;}
+:root[data-visual-quality="low"] .device-node :is(.valve-svg-glow,.valve-svg-ember) {animation:none!important;transition:none!important;}
+:root[data-visual-quality="low"] .device-node .valve-svg-ember {opacity:0!important;}
+:root[data-visual-quality="low"] .room-scene-image {filter:var(--room-light-filter,none)!important;}
+:root[data-visual-quality="low"] #canvas.is-time-shifting * {animation-duration:0s!important;}
+.visual-quality-setting {display:grid;grid-template-columns:1fr 1fr;gap:var(--ui-space-sm,8px);}
+.app-settings-content .visual-quality-setting button {display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:var(--ui-control-height,40px);padding:10px 12px;border-radius:8px;background:var(--ui-control);color:var(--ui-text);text-align:left;}
+.app-settings-content .visual-quality-setting button:hover {background:var(--ui-hover);}
+.app-settings-content .visual-quality-setting button[aria-pressed="true"] {background:var(--ui-active);box-shadow:inset 0 0 0 1px var(--ui-accent);}
+.app-settings-content .visual-quality-setting button:focus-visible {outline:2px solid var(--ui-accent);outline-offset:2px;}
+.visual-quality-setting strong {font:600 12px/1.3 var(--font-ui,"Inter",sans-serif);}
+.visual-quality-setting small {color:var(--ui-secondary);font:500 11px/1.35 var(--font-ui,"Inter",sans-serif);}

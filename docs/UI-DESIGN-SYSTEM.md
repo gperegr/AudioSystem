@@ -51,7 +51,8 @@ Use `var(--font-ui, "Inter", sans-serif)`. Existing styles use section headings 
 | Component | Existing reference | Guidance |
 | --- | --- | --- |
 | Button | `.tt-insp-btn`, `.app-settings-content button` | Use `--ui-control` for the surface and `--ui-text` for text. App buttons have no decorative outline; use `--ui-hover` on hover and `--ui-active` when selected. Use a semantic `button` and `aria-pressed` for toggles. |
-| Icon button | `.canvas-tools button` | Use `currentColor` for the icon, provide an accessible name through `aria-label`, and keep keyboard focus visible. |
+| Icon button | `.canvas-tools button` | Use `currentColor` for the icon, provide an accessible name through `aria-label`, and keep keyboard focus visible. The canvas tools float as a pill centred just below the top bar: `--ui-top` at 84% over a blur, a `--ui-border` edge, a full radius and `--ui-shadow`. |
+| Option pair | `.visual-quality-setting` | Two buttons with a title and a one-line description; the chosen one uses `--ui-active` with an `--ui-accent` edge and `aria-pressed="true"`. |
 | Slider | `input[type=range]`, `--menu-slider-track`, `--menu-slider-thumb` | Use a native range with a label, value, and unit; support keyboard input. Use existing track and thumb tokens, and preserve the meaning of meter colors. |
 | Dropdown | `.app-select-trigger`, `.app-select-popup`, `.app-select-option` | Reuse the shared selector and its backing `select`; retain selected state, keyboard navigation, and focus. Do not create a second local implementation. |
 | Checkbox | `input[type=checkbox]` with `label` | Associate a native control with its label and use `color-scheme: var(--ui-scheme)`. Make checked, disabled, and focus states perceptible. There is no consolidated global class. |

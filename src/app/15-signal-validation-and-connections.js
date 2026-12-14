@@ -424,9 +424,10 @@
                 }
 
                 let tPort = canvasTargetAt(e.clientX,e.clientY)?.closest('.port');
+                const dropped=tPort&&tPort!==startPort?tPort:null;
                 const attempted=tPort&&!isPortOccupied(tPort)?getPortCompatibility(startPort,tPort):null;
                 const hazardous=!!attempted?.damageRisk;
-                if(appState.preferences.connectionGuidanceEnabled&&hazardous){cancelCableDrag();offerDamageSimulation(attempted);return;}
+                if(appState.preferences.connectionGuidanceEnabled&&hazardous){flashPort(dropped,'reject');cancelCableDrag();offerDamageSimulation(attempted);return;}
                 if (!tPort || isPortOccupied(tPort) || !arePortsCompatible(startPort, tPort)) {
                     tPort = findTargetPortNear(e.clientX, e.clientY, e.pointerType==='touch'?54:36);
                 }
@@ -462,6 +463,7 @@
                     updateCables(); updateCableFlows();
                 } else {
                     tempCableEl.remove();
+                    flashPort(dropped,'reject');
                 }
                 stopCableHum();
                 isPatching = false; patchPointerId=null; startPort = null; tempCableEl = null; hoveredTargetPort = null;
@@ -471,8 +473,19 @@
             }
         });
 
+        // A ring spreads from a connector when a plug seats; a rejected drop shakes the connector in red.
+        function flashPort(port,kind){
+            if(!port?.isConnected||appState.project.restoringProject)return;
+            port.querySelectorAll(':scope > .port-pulse').forEach(ring=>ring.remove());
+            const ring=document.createElement('span');ring.className=`port-pulse port-pulse--${kind}`;ring.setAttribute('aria-hidden','true');
+            port.appendChild(ring);
+            const done=()=>ring.remove();ring.addEventListener('animationend',done,{once:true});setTimeout(done,1000);
+            if(kind==='reject'){port.classList.remove('port-reject');void port.offsetWidth;port.classList.add('port-reject');setTimeout(()=>port.classList.remove('port-reject'),500);}
+        }
         function animateCableSeat(connection,port){
-            if(appState.project.restoringProject||powerMotionPreference.matches)return;
+            if(appState.project.restoringProject)return;
+            [document.getElementById(connection.outId),document.getElementById(connection.inId)].forEach(item=>flashPort(item,'connect'));
+            if(powerMotionPreference.matches)return;
             connection.seatStarted=performance.now();connection.seatEnd=port.id===connection.inId?'end':'start';
             connection.seatAnimations=[port.animate([
                 {outline:'2px solid rgba(157,224,181,.8)',outlineOffset:'2px'},

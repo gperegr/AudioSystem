@@ -370,7 +370,7 @@
                 if(event.button!==0||event.pointerType==='touch'||!inside(event))return;
                 consumePlacementClick(event);move(event);
                 if(!target||preview.el.classList.contains('is-invalid'))return;
-                const {x,y}=target;cleanup();createDevice(type,x,y);playUiSound('drop');
+                const {x,y}=target;cleanup();createDevice(type,x,y);settleSelectedDevice();playUiSound('drop');
             };
             const release=event=>{
                 const dragged=press&&event.pointerId===press.id&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8;
@@ -408,7 +408,7 @@
                         const cleanupPreview=()=>{preview.el.remove();actions.remove();document.removeEventListener('keydown',escapePreview);if(activeCatalogPreviewCleanup===cleanupPreview)activeCatalogPreviewCleanup=null;};activeCatalogPreviewCleanup=cleanupPreview;
                         const escapePreview=event=>{if(event.key==='Escape'){event.preventDefault();cleanupPreview();}};document.addEventListener('keydown',escapePreview);
                         actions.querySelector('[data-preview-cancel]').onclick=cleanupPreview;
-                        actions.querySelector('[data-preview-confirm]').onclick=()=>{cleanupPreview();createDevice(type,target.x,target.y);playUiSound('drop');
+                        actions.querySelector('[data-preview-confirm]').onclick=()=>{cleanupPreview();createDevice(type,target.x,target.y);settleSelectedDevice();playUiSound('drop');
                             const added=appState.project.devices[appState.interface.selectedDeviceId];
                             if(compactLayout.matches&&added){
                                 const width=added.el.offsetWidth,height=added.el.offsetHeight,tools=document.querySelector('.canvas-tools'),usableHeight=Math.max(120,rect.height-tools.offsetHeight-40);
@@ -460,7 +460,7 @@
                     
                     if (ev.type!=='pointercancel' && !ev.cancelled && ev.clientX > cRect.left && ev.clientX < cRect.right && ev.clientY > cRect.top && ev.clientY < cRect.bottom) {
                         const pos = screenToWorld(ev.clientX - offsetX + rect.width / 2, ev.clientY - offsetY + rect.height / 2);
-                        createDevice(type, pos.x - rect.width / 2, pos.y - rect.height / 2);
+                        createDevice(type, pos.x - rect.width / 2, pos.y - rect.height / 2);settleSelectedDevice();
 
                         playUiSound('drop');
                     }

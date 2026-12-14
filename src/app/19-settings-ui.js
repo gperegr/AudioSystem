@@ -55,6 +55,13 @@
         rainEnabled.addEventListener('click',()=>{appStateStore.actions.setPreference('rainEnabled',!appState.preferences.rainEnabled);syncRainControls();updateRoomRain();scheduleAppPreferencesSave();});
         rainIntensity.addEventListener('input',()=>{appStateStore.actions.setPreference('rainIntensity',rainIntensityLevels[Number(rainIntensity.value)]);syncRainControls();updateRoomRain();scheduleAppPreferencesSave();});
         themeSection.appendChild(rainSetting);
+        const qualityHeading=document.createElement('div');qualityHeading.className='settings-icon-control visual-quality-heading';qualityHeading.textContent='Qualidade visual';themeSection.appendChild(qualityHeading);
+        const qualitySetting=document.createElement('div');qualitySetting.className='visual-quality-setting';qualitySetting.setAttribute('role','group');qualitySetting.setAttribute('aria-label','Qualidade visual');
+        qualitySetting.innerHTML='<button type="button" data-visual-quality="high"><strong>Alta</strong><small>Texturas, luz e sombras dinâmicas</small></button><button type="button" data-visual-quality="low"><strong>Baixa</strong><small>Sem texturas nem efeitos de luz e sombra</small></button>';
+        themeSection.appendChild(qualitySetting);
+        function syncVisualQualityControls(){qualitySetting.querySelectorAll('[data-visual-quality]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.visualQuality===appState.preferences.visualQuality)));}
+        qualitySetting.addEventListener('click',event=>{const button=event.target.closest('[data-visual-quality]');if(!button)return;setVisualQuality(button.dataset.visualQuality);scheduleAppPreferencesSave();});
+        syncVisualQualityControls();
 
         clearCatalogFooter.insertBefore(themeSection,soundControls);
         setCanvasTheme(appState.canvas.theme);

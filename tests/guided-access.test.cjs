@@ -13,7 +13,7 @@ test('guide preserves position, completion and playback evidence across authenti
     assert.deepEqual(readProgress(storage(JSON.stringify(p))),p);
 });
 test('all examples have distinct identities, explicit prerequisites and valid connection indexes',()=>{
-    assert.equal(examples.length,5);assert.equal(new Set(examples.map(e=>e.id)).size,5);
+    assert.equal(examples.length,6);assert.equal(new Set(examples.map(e=>e.id)).size,6);
     for(const spec of examples){assert(spec.requirement&&spec.hint&&spec.furniture);for(const [a,out,b,input] of spec.links){assert(spec.types[a]&&spec.types[b]);assert.notEqual(a,b);assert(out&&input);}}
 });
 function transaction(failAt){

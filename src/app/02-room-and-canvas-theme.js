@@ -198,7 +198,7 @@
             if(reducedMotionQuery.matches)return;
             roomBackdrop.classList.add('is-changing');
             clearTimeout(roomBackdropTransitionTimer);
-            roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;roomBackdrop.classList.remove('is-changing');},900);
+            roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;if(!canvas.classList.contains('is-time-shifting'))roomBackdrop.classList.remove('is-changing');},900);
         }
         // The room parallax properties are registered as non-inherited (app.css), so they are
         // copied onto the backdrop layers that use them instead of invalidating every device
@@ -275,7 +275,7 @@
                     if(request!==roomImageRequest){next.remove();return;}
                     previous.forEach(image=>image.classList.remove('is-visible'));
                     next.classList.add('is-visible');
-                    setTimeout(()=>previous.forEach(image=>image.remove()),1050);
+                    setTimeout(()=>previous.forEach(image=>image.remove()),canvas.classList.contains('is-time-shifting')?2600:1050);
                 });
             }).catch(()=>{});
         }
@@ -376,8 +376,22 @@
             updateRoomMotes(mode,appState.canvas.time);
             Hardware.updateLightingDemo();
         }
+        // Changing the hour cross-fades the light: the room image on screen keeps the old hour's grading
+        // while the new one fades in over it, and the equipment lighting eases in instead of switching.
+        let canvasTimeShiftTimer=0;
+        function beginCanvasTimeShift(){
+            if(reducedMotionQuery.matches||appState.project.restoringProject||canvas.dataset.theme!=='scene')return 0;
+            roomBackdrop.querySelectorAll('.room-time-fade').forEach(image=>image.remove());
+            roomBackdrop.querySelectorAll('.room-scene-image.is-visible').forEach(image=>{
+                const fade=image.cloneNode(false);fade.classList.add('room-time-fade');fade.style.filter=getComputedStyle(image).filter;image.after(fade);
+                fade.animate([{opacity:getComputedStyle(image).opacity},{opacity:0}],{duration:2400,easing:'ease-in-out',fill:'forwards'}).finished.then(()=>fade.remove(),()=>fade.remove());
+            });
+            canvas.classList.add('is-time-shifting');clearTimeout(canvasTimeShiftTimer);
+            canvasTimeShiftTimer=setTimeout(()=>{canvasTimeShiftTimer=0;canvas.classList.remove('is-time-shifting');roomBackdrop.classList.remove('is-changing');},2700);
+            return 1;
+        }
         function setCanvasTime(time){
-            time=Object.hasOwn(canvasTimeModes,time)?time:'dusk';appStateStore.actions.setCanvasTime(time);canvas.dataset.time=time;canvasTimeControl.querySelector('select').value=time;
+            time=Object.hasOwn(canvasTimeModes,time)?time:'dusk';if(time!==canvas.dataset.time)beginCanvasTimeShift();appStateStore.actions.setCanvasTime(time);canvas.dataset.time=time;canvasTimeControl.querySelector('select').value=time;
             setCanvasBackdrop(appState.canvas.backdrop||'studio');
         }
         canvasBackdropControl.querySelector('select').addEventListener('change',event=>{setCanvasBackdrop(event.target.value);updateCables();scheduleProjectSave();scheduleAppPreferencesSave();});

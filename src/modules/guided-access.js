@@ -38,7 +38,8 @@
         {id:'capture',name:'Entrada externa · caixas passivas',icon:'usb',diagram:'USB → potência → caixas L/R',requirement:'Entrada de áudio e permissão do navegador',hint:'Selecione a Interface USB, autorize a entrada, escolha o dispositivo e inicie a captura.',furniture:'furnitureTable',types:['audioInterface1','powerStereo','spkPassiveWood','spkPassiveWood'],floor:[2,3],links:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'in'],[1,'outR',3,'in']]},
         {id:'lab',name:'Laboratório · equalização',icon:'equipment',diagram:'Gerador → EQ → amp → fones',requirement:'Sem arquivo ou conta externa',hint:'Selecione o gerador e use Play. Ajuste uma faixa do equalizador e compare o som.',furniture:'furnitureRackTall',types:['signalGenerator','eqStudio','headphoneAmp','headphone'],shelves:[1,2,3,0],links:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'inL'],[1,'outR',2,'inR'],[2,'outPhone',3,'in']]},
         {id:'tape',name:'Fita · escuta compartilhada',icon:'phones',diagram:'Tape → amp de 4 saídas → 2 fones',requirement:'Arquivo local ou demonstração',hint:'Use Play no Tape Deck. Cada saída do amplificador tem seu próprio volume.',furniture:'furnitureTable',types:['tapeDeck','headphoneAmp4','headphone','headphone'],links:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outPhone1',2,'in'],[1,'outPhone2',3,'in']]},
-        {id:'spotify',name:'Spotify · coleção de vinil',icon:'record',diagram:'Coleção + toca-discos → amp → fones',requirement:'Conta Spotify Premium e internet',hint:'Conecte o Spotify na coleção, abra uma capa, coloque o vinil no prato e use Play do toca-discos.',furniture:'furnitureCoverflow',types:['turntable','headphoneAmp','headphone'],links:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outPhone',2,'in']]}
+        {id:'spotify',name:'Spotify · coleção de vinil',icon:'record',diagram:'Coleção + toca-discos → amp → fones',requirement:'Conta Spotify Premium e internet',hint:'Conecte o Spotify na coleção, abra uma capa, coloque o vinil no prato e use Play do toca-discos.',furniture:'furnitureCoverflow',types:['turntable','headphoneAmp','headphone'],links:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outPhone',2,'in']]},
+        {id:'showcase',name:'Vitrine · valvulado à noite',icon:'record',diagram:'CD → valvulado → caixas de chão',requirement:'Sem arquivo ou conta externa',hint:'A vitrine já começa tocando. Ajuste o volume, troque o horário ou explore cada aparelho.',furniture:'furnitureRackTall',types:['turntable','powerValve','cdPlayer','floorCoax','floorCoax'],shelves:[1,0,2],floor:[3,4],time:'night',autoplay:2,links:[[2,'outL',1,'inL'],[2,'outR',1,'inR'],[1,'outL',3,'in'],[1,'outR',4,'in']]}
     ];
     function readProgress(storage){
         let value={};try{value=JSON.parse(storage.getItem(KEY)||'{}')||{};}catch{}
@@ -49,7 +50,7 @@
     // across both the destructive build and the full restoration on failure.
     async function replaceExample(adapter,spec){
         const checkpoint=await adapter.checkpoint();
-        try{await adapter.begin();await adapter.build(spec);await adapter.validate(spec);await adapter.commit();}
+        try{await adapter.begin();await adapter.build(spec);await adapter.validate(spec);await adapter.commit(spec);}
         catch(error){try{await adapter.restore(checkpoint);}catch(restoreError){adapter.recoveryFailed?.(checkpoint);throw new Error('A restauração falhou. Recarregue para recuperar o projeto anterior. '+restoreError.message,{cause:restoreError});}throw error;}
         finally{await adapter.end();}
     }
@@ -114,7 +115,8 @@
             catch(error){dialog.replaceChildren(el('h2','','Não foi possível carregar'),el('p','',error.message),button('Voltar','Voltar aos exemplos',openExamples));}}
         for(const event of ['click','input','change','pointerup','keydown'])document.addEventListener(event,notify,{passive:true});document.addEventListener('visibilitychange',notify);window.addEventListener('resize',notify);document.addEventListener('scroll',notify,{capture:true,passive:true});
         document.addEventListener('keydown',event=>{if(event.key==='Escape'&&active&&!dialog.open){stop();}});
-        activeController={open,offer,openExamples,notify,save,restore(){let raw;try{raw=JSON.parse(storage.getItem(KEY)||'{}');}catch{}if(raw?.active)start();}};return activeController;
+        function showcase(){adapter.closeSettings();const spec=examples.find(item=>item.id==='showcase');confirmExample(spec);if(!dialog.open)showDialog();}
+        activeController={open,offer,openExamples,showcase,notify,save,restore(){let raw;try{raw=JSON.parse(storage.getItem(KEY)||'{}');}catch{}if(raw?.active)start();}};return activeController;
     }
     const api={topics,examples,readProgress,replaceExample,mount,notify(){activeController?.notify();}};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.GuidedAccess=api;

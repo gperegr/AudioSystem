@@ -79,3 +79,14 @@
 .home-environment-layer>img{object-fit:cover;object-position:65% center;}
 .home-menu,.home-menu button,.home-menu .app-settings-content,.home-menu .settings-group{transition:background-color .5s ease,color .5s ease,border-color .5s ease,box-shadow .5s ease;}
 @media(prefers-reduced-motion:reduce){.home-menu,.home-menu *{transition:none!important;}}
+
+/* Animated background: an empty room drifts slowly; a saved setup is shown live behind the menu. */
+.home-environment-layer>img{animation:home-room-drift 48s ease-in-out infinite alternate;transform-origin:65% 60%;}
+@keyframes home-room-drift{from{transform:scale(1.04) translate3d(0,0,0)}to{transform:scale(1.12) translate3d(-2.5%,-1%,0)}}
+.home-menu.home-live-preview,.home-menu.home-live-preview::backdrop{background:transparent;}
+body.home-live-studio{background:var(--ui-side)!important;}
+body.home-live-studio :is(#app-topbar,#workspace-shell #equipment-catalog,#inspector-layer,.mobile-panel-controls,.mobile-context-actions){visibility:hidden!important;}
+.home-showcase{color:var(--ui-accent)!important;}
+.home-showcase::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 color-mix(in srgb,currentColor 60%,transparent);animation:home-showcase-pulse 2.2s ease-out infinite;vertical-align:1px;}
+@keyframes home-showcase-pulse{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.home-environment-layer>img,.home-showcase::before{animation:none;}}

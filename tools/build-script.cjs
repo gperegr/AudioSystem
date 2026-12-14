@@ -28,6 +28,7 @@ const sections = [
     '14-cable-rendering-and-drag.js',
     '15-signal-validation-and-connections.js',
     '16-cable-routing-and-live-visuals.js',
+    '16-equipment-ambience.js','16-visual-quality.js',
     '17-spotify-objects.js',
     '18-project-storage.js',
     '19-settings-ui.js',

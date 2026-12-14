@@ -8,7 +8,7 @@
             <main class="home-main"><section class="home-intro"><h1 id="home-title">Audio Lab</h1>
                 <nav class="home-actions" aria-label="Menu inicial"><button type="button" class="home-continue" data-home="continue" autofocus><span>Entrar no estúdio</span>${homeArrow}</button>
                 <div class="home-project-actions"><button type="button" data-home="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova montagem</span></button><button type="button" data-home="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 3h10l-2 10H3ZM3 7V4h7l2 3h7v3"/></svg><span>Abrir projeto</span></button></div>
-                <div class="home-secondary"><button type="button" data-home="settings">Configurações</button><button type="button" data-home="guide">Como funciona</button></div></nav>
+                <div class="home-secondary"><button type="button" class="home-showcase" data-home="showcase" aria-label="Ver vitrine: uma montagem pronta, iluminada e tocando"><span>Ver vitrine</span></button><button type="button" data-home="settings">Configurações</button><button type="button" data-home="guide">Como funciona</button></div></nav>
                 <p class="home-status" role="status" aria-live="polite"></p></section>
                 <fieldset class="home-environments"><legend>Escolha seu ambiente</legend><div>${Object.entries(canvasBackdropModes).map(([scene,label])=>`<button type="button" data-home-scene="${scene}" aria-pressed="false"><img src="./assets/rooms/${RoomScenes.scenes[scene].image}.webp?v=ultrawide-1" alt="" loading="lazy"><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div><div class="home-solid-environments">${Object.entries(canvasThemes).filter(([theme])=>theme!=='scene').map(([theme,label])=>`<button type="button" data-home-theme="${theme}" aria-pressed="false"><span class="home-color-preview" data-color="${theme}" aria-hidden="true"></span><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div></fieldset>
             </main><section class="home-settings" aria-labelledby="home-settings-title" hidden><div class="home-settings-heading"><button type="button" data-home="back">Voltar</button><h1 id="home-settings-title">Configurações</h1></div><div class="home-settings-body"></div></section><footer class="home-footer"><div class="home-footer-controls"><div class="home-music-controls"><button type="button" data-home="music" aria-label="Ativar música do menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8"/><path class="home-music-muted" d="m3 3 18 18"/></svg><span>Música</span></button><input type="range" min="0" max="100" step="1" aria-label="Volume da música do menu"></div><div class="home-languages" role="group" aria-label="Idioma"><button type="button" data-home-language="pt" aria-label="PT · Português">PT</button><button type="button" data-home-language="en" aria-label="EN · English">EN</button></div></div></footer></div>`;
@@ -52,7 +52,7 @@
             if(!volume)menuMusic.stop();else{menuMusic.updateVolume();playHomeMusic(event.isTrusted);}
             scheduleAppPreferencesSave();
         });
-        homeMenu.addEventListener('close',()=>{if(!homeMenu.open)menuMusic.stop();});
+        homeMenu.addEventListener('close',()=>{if(!homeMenu.open){menuMusic.stop();document.body.classList.remove('home-live-studio');}});
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')menuMusic.stop({fade:.06});else playHomeMusic();});
         window.addEventListener('pagehide',()=>menuMusic.stop({fade:0}));
         AudioSystemLanguage.subscribe(syncHomeMusicButton);syncHomeMusicButton();
@@ -71,7 +71,14 @@
             const palette=getComputedStyle(document.documentElement);
             const colors=Object.fromEntries(homePaletteTokens.map(key=>[key,palette.getPropertyValue('--ui-'+key).trim()]));
             const layer=document.createElement('div');layer.className='home-environment-layer';layer.setAttribute('aria-hidden','true');layer.style.backgroundColor=colors.side;
-            if(theme==='scene'){
+            // With a setup on the canvas, the menu opens over the live studio: the equipment keeps
+            // animating behind a scrim. An empty room drifts slowly instead.
+            const live=theme==='scene'&&homeHasProject();
+            homeMenu.classList.toggle('home-live-preview',live);document.body.classList.toggle('home-live-studio',live&&homeMenu.open);
+            if(live){
+                const scrim=document.createElement('div');scrim.className='home-environment-scrim';scrim.style.background=`linear-gradient(90deg,${colors.side} 0%,${colors.side}d9 30%,${colors.side}40 55%,transparent 75%)`;
+                layer.style.backgroundColor='transparent';layer.append(scrim);
+            }else if(theme==='scene'){
                 const image=new Image();image.alt='';image.src=`./assets/rooms/${RoomScenes.scenes[appState.canvas.backdrop].image}.webp?v=ultrawide-1`;
                 try{await image.decode();}catch{return;}
                 if(request!==homePreviewGeneration)return;
@@ -97,6 +104,16 @@
             homeMenu.querySelector(show?'[data-home="back"]':'[data-home="continue"]').focus({preventScroll:true});
         }
         homeMenu.querySelector('[data-home="back"]').addEventListener('click',()=>showHomeSettings(false));
+        // Frame the setup in the open right-hand part of the menu, where the scrim is clear.
+        function frameHomeStudio(){
+            const nodes=Object.values(appState.project.devices).map(dev=>dev.el);if(!nodes.length)return;
+            let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+            nodes.forEach(el=>{const x=parseFloat(el.style.left)||0,y=parseFloat(el.style.top)||0;left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+el.offsetWidth);bottom=Math.max(bottom,y+el.offsetHeight);});
+            const width=canvas.clientWidth,height=canvas.clientHeight,wide=width>900;
+            const area={x:wide?width*.3:width*.04,y:height*.06,w:wide?width*.66:width*.92,h:height*(wide?.82:.5)};
+            stopViewMotion();view.zoom=clampZoom(Math.min(1,area.w/(right-left),area.h/(bottom-top)));
+            view.x=area.x+area.w/2-(left+right)/2*view.zoom;view.y=area.y+area.h/2-(top+bottom)/2*view.zoom;applyView();
+        }
         function openHomeMenu(event){
             if(homeImporting)return;
             activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
@@ -105,10 +122,12 @@
             if(!homeMenu.open)homeMenu.showModal();
             disposeRoomRainAudio();stopCableHum();stopRoomMotes();roomBackdrop.classList.add('room-effects-paused');
             homeMenu.querySelector('[data-home="continue"]').focus({preventScroll:true});
+            if(homeHasProject()&&appState.canvas.theme==='scene')frameHomeStudio();
+            previewHomeEnvironment();
             playHomeMusic(!!event?.isTrusted);
         }
         function enterHomeStudio(onboard=true){
-            menuMusic.stop();showHomeSettings(false);
+            menuMusic.stop();showHomeSettings(false);document.body.classList.remove('home-live-studio');
             if(homeMenu.open)homeMenu.close();
             stopViewMotion();setOpeningView();applyView();
             roomBackdrop.classList.toggle('room-effects-paused',document.visibilityState!=='visible');startRoomMotes();syncRoomRainAudio();
@@ -131,6 +150,7 @@
         },true);
         window.addEventListener('audio-project-import',event=>{homeImporting=false;homeMenu.querySelectorAll('button').forEach(button=>button.disabled=false);if(!homeMenu.open)return;if(event.detail.ok)enterHomeStudio();else homeMenu.querySelector('.home-status').textContent='Não foi possível abrir o projeto.';});
         homeMenu.querySelector('[data-home="settings"]').addEventListener('click',event=>{showHomeSettings(true);playHomeMusic(event.isTrusted);});
+        homeMenu.querySelector('[data-home="showcase"]').addEventListener('click',()=>{enterHomeStudio(false);guidedAccess.showcase();});
         homeMenu.querySelector('[data-home="guide"]').addEventListener('click',()=>{enterHomeStudio(false);guidedAccess.open();});
         homeMenu.querySelectorAll('[data-home-theme]').forEach(button=>button.addEventListener('click',()=>{setCanvasTheme(button.dataset.homeTheme);scheduleAppPreferencesSave();syncHomeMenu();previewHomeEnvironment();}));
         homeMenu.querySelectorAll('[data-home-scene]').forEach(button=>button.addEventListener('click',()=>{setCanvasTheme('scene');setCanvasBackdrop(button.dataset.homeScene);scheduleAppPreferencesSave();syncHomeMenu();previewHomeEnvironment();stopRoomMotes();roomBackdrop.classList.add('room-effects-paused');}));

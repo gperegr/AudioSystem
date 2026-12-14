@@ -164,13 +164,22 @@
     box-shadow:inset 0 1px 5px #0009!important;
 }
 /* Tube warmth is a state transition, not a permanent animation loop. */
-:is(#audio-world,.equipment-preview-world) .device-type-powerValve .valve-svg-glow {
+/* Switching on, the heaters first glow a dull red, then the plates warm to full orange over about five
+   seconds; switching off, the glow fades in under two seconds. */
+:is(#audio-world,.equipment-preview-world) .device-type-powerValve :is(.valve-svg-glow,.valve-svg-ember) {
     opacity:0;
-    transition:opacity 2.4s ease-in-out;
+    transition:opacity 1.6s ease-out;
 }
 :is(#audio-world,.equipment-preview-world) .device-type-powerValve:not(.power-off):not(.device-damaged) .valve-svg-glow {
     opacity:.88;
+    animation:valve-warm-glow 5.2s cubic-bezier(.55,0,.35,1) both;
 }
+:is(#audio-world,.equipment-preview-world) .device-type-powerValve:not(.power-off):not(.device-damaged) .valve-svg-ember {
+    opacity:.12;
+    animation:valve-warm-ember 5.2s ease-out both;
+}
+@keyframes valve-warm-glow {0%,18%{opacity:0}55%{opacity:.34}100%{opacity:.88}}
+@keyframes valve-warm-ember {0%{opacity:0}22%{opacity:.95}60%{opacity:.55}100%{opacity:.12}}
 /* The streamer heat sinks pick up a faint warm edge while carrying audio. */
 :is(#audio-world,.equipment-preview-world) .device-type-streamIntegrated .stream-heat-sink {
     transition:filter 850ms ease,border-color 850ms ease;
@@ -192,6 +201,7 @@
     :is(#audio-world,.equipment-preview-world) .device-node :is(.hw-knob,.hw-button,.port,.spotify-flow-vinyl,.spotify-canvas-vinyl,.at-platter,.at-record,.tt-platter,.tt-record) {transition:none;}
     :is(#audio-world,.equipment-preview-world) .device-node :is(.device-display,.cd-lcd,.poweramp-screen,.receiver-radio,.custom-pre-screen,.signal-screen,.bench-lcd,.bench-screen,.integrated-gauge,.integrated-gauges,.integrated-green-window,.bias-meter,.extra-vu,.poweramp-meter,.stream-screen),
     :is(#audio-world,.equipment-preview-world) .device-node :is(.device-display,.cd-lcd,.poweramp-screen,.receiver-radio,.custom-pre-screen,.signal-screen,.bench-lcd,.bench-screen,.stream-screen) > * {transition:none!important;}
+    :is(#audio-world,.equipment-preview-world) .device-type-powerValve :is(.valve-svg-glow,.valve-svg-ember) {animation:none!important;}
     :is(#audio-world,.equipment-preview-world) .device-type-powerValve .valve-svg-glow,
     :is(#audio-world,.equipment-preview-world) .device-type-streamIntegrated .stream-heat-sink {transition:none!important;}
 }

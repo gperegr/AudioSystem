@@ -598,3 +598,16 @@ body.equipment-cursor-placement,body.equipment-cursor-placement #canvas,body.equ
 .app-error-close{flex:none;width:28px;height:28px;border:0;border-radius:7px;background:var(--ui-control,transparent);color:var(--ui-text,inherit);font-size:18px;line-height:1;cursor:pointer;}
 .app-error-close:hover{background:var(--ui-hover,rgba(127,127,127,.2));}
 .app-error-close:focus-visible{outline:2px solid var(--ui-accent,#6aa9ff);outline-offset:2px;}
+
+/* Canvas tools float as a pill just below the top bar, over the canvas, as in design tools.
+   The top bar keeps only the brand and project actions. */
+#app-topbar .canvas-tools{
+  top:calc(100% + var(--ui-space-md));transform:translateX(-50%);height:auto;padding:var(--ui-space-xs) var(--ui-space-sm);
+  border:1px solid color-mix(in srgb,var(--ui-border) 60%,transparent);border-radius:999px;
+  background:color-mix(in srgb,var(--ui-top) 84%,transparent);box-shadow:0 8px 24px var(--ui-shadow),0 1px 0 color-mix(in srgb,var(--ui-text) 8%,transparent) inset;
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+}
+#app-topbar .canvas-tools button{border-radius:999px;}
+.app-settings-content .visual-quality-setting button{background:var(--ui-control)!important;}
+.app-settings-content .visual-quality-setting button:hover{background:var(--ui-hover)!important;}
+.app-settings-content .visual-quality-setting button[aria-pressed="true"]{background:var(--ui-active)!important;outline:1px solid var(--ui-accent);outline-offset:-1px;}

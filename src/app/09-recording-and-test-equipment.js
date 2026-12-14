@@ -182,7 +182,8 @@
         function dampedNeedle(needle,target,now,rest){
             const previous=needleMotion.get(needle)||{angle:rest,time:now-16};
             const elapsed=Math.max(0,Math.min(.25,(now-previous.time)/1000));
-            const response=target>previous.angle?.105:.31;
+            // Fast attack, slow release, as on an analogue VU movement.
+            const response=target>previous.angle?.09:.6;
             const next=target+(previous.angle-target)*Math.exp(-elapsed/response);
             const angle=needleMotionPreference.matches||Math.abs(target-next)<.025?target:next;
             needleMotion.set(needle,{angle,time:now});return angle;

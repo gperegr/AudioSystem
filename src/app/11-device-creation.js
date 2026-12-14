@@ -763,6 +763,10 @@
             animateDevicePower(dev);
             selectDevice(id);
             updateCableFlows();
+            if(!FURNITURE_TYPES[type]&&!WALL_LAMP_TYPES[type]&&type!=='pendantLamp'){
+                const shadow=document.createElement('i');shadow.className='contact-shadow';shadow.setAttribute('aria-hidden','true');el.appendChild(shadow);
+            }
+            mountDisplayLight(dev);
             wakeVisuals();
         }
 

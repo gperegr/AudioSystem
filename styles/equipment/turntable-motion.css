@@ -151,3 +151,19 @@
         transition: none;
     }
 }
+
+/* A sharper specular glint from the room light, travelling at a different rate from the groove
+   texture so the record reads as a turning, reflective surface. */
+.device-node.device-type-turntable .at-front-mechanism .at-record::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: linear-gradient(100deg, transparent 44%, #f4fbf855 49%, #ffffffa0 50%, #f4fbf855 51%, transparent 56%) calc(var(--tt-record-travel, 0px) * -2.5) 0 / 300px 100% repeat-x;
+}
+#canvas[data-time="night"] .device-node.device-type-turntable .at-front-mechanism .at-record::after {opacity: .55;}
+@media (prefers-reduced-motion: reduce) {
+    .device-node.device-type-turntable .at-front-mechanism .at-record::after {background-position: 0 0;}
+}

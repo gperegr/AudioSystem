@@ -1100,7 +1100,7 @@ const Hardware = (() => {
         lightingDemoDirty=true;
         window.dispatchEvent(new Event('audio-lighting-dirty'));
     }
-    function renderLightingDemo(){if(!lightingDemoDirty)return;lightingDemoDirty=false;paintLightingDemo();}
+    function renderLightingDemo(){if(!lightingDemoDirty||document.documentElement.dataset.visualQuality==='low')return;lightingDemoDirty=false;paintLightingDemo();}
     function paintFloorShadows(world,roomLights,equipment){
         const layer=world.querySelector(':scope > .room-floor-shadows'),canvas=document.getElementById('canvas');
         if(!layer)return;

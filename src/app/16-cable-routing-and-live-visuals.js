@@ -209,6 +209,9 @@
                 const isCarryingSignal = !!(!c.miswired && devOut && devOut.powered && hasOutputSignal(devOut,outPortEl) && portCarriesSignal(devOut, outPortEl));
                 c.el.classList.toggle('signal-idle', !isCarryingSignal);
                 c.el.dataset.signal = isCarryingSignal ? 'ativo' : 'sem sinal';
+                // The jacket is tinted by what the cable carries (line, phono, speaker power, headphone); the core keeps the channel colour.
+                const kind=c.miswired||!outPortEl?'invalid':getPortSignal(outPortEl);
+                if(c.el.dataset.signalKind!==kind)c.el.dataset.signalKind=kind;
                 c.el.setAttribute('aria-label', `${c.el.querySelector('title')?.textContent || 'Cabo de áudio'} · ${c.miswired ? 'Ligação incompatível' : isCarryingSignal ? 'sinal ativo' : 'sem sinal'}`);
                 
                 c.el.querySelectorAll('path').forEach(p => {

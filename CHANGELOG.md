@@ -6,6 +6,20 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 
 ### Added
 - MIT License.
+- Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
+- Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.
+- Cables are tinted by signal: line (blue), phono (green), headphone (violet), speaker (brown), mismatched (red).
+- A connector shows a short ring when a plug seats, and shakes in red when a connection is refused.
+- Valve amplifiers warm up over about five seconds: the filaments glow first, then the tubes' orange light builds.
+- Lit displays glow softly onto the panel and spill onto the surface below, most visibly at night; LEDs bloom more in a dark room.
+- A Spotify record on the platter shows its album art on the label, and a light glint sweeps records while they turn.
+- Equipment rests on a soft contact shadow and settles with a little weight when placed from the catalog.
+- The home menu shows the room behind it, drifting slowly, or the saved setup live when there is one.
+
+### Changed
+- Changing the time of day cross-fades the light over about two seconds instead of switching at once.
+- Zoom, fit, undo and the other canvas tools float in a pill over the canvas, leaving the top bar to the brand and project actions.
+- Analogue meter needles fall back more slowly (fast attack, slow release).
 
 ## [1.1.0] - 2026-12-14
 

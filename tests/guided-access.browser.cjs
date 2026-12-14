@@ -20,12 +20,13 @@ function wav(){const b=Buffer.alloc(44+16000);b.write('RIFF');b.writeUInt32LE(b.
         await page.evaluate(()=>{Object.values(__test.state.devices).forEach(dev=>__test.deleteDevice(dev));});await page.waitForTimeout(150);assert(await page.locator('[data-tutorial-next]').isDisabled());
         await page.getByRole('button',{name:'Sair do tutorial'}).click();
         // Every example is built by the production adapter, with real dimensions and ports.
-        for(let index=0;index<5;index++){
+        for(let index=0;index<6;index++){
             await page.evaluate(async index=>{await GuidedAccess.replaceExample(__adapter.examples,GuidedAccess.examples[index]);},index);
             await page.waitForTimeout(160);
             const result=await page.evaluate(()=>({floor:__test.maxEquipmentBottom(),links:__test.state.connections.length,items:Object.values(__test.state.devices).map(d=>({type:d.type,x:d.el.offsetLeft,y:d.el.offsetTop,w:d.el.offsetWidth,h:d.el.offsetHeight,z:Number(getComputedStyle(d.el).zIndex),playing:!!d.state.playing,capture:!!d.micStream}))}));
             const spec=require('../src/modules/guided-access.js').examples[index];assert.equal(result.links,spec.links.length);
-            for(const d of result.items){assert(!d.playing&&!d.capture);assert(d.y>=0&&d.y+d.h<=result.floor+1);if(d.type.startsWith('furniture')){assert.equal(d.y+d.h,result.floor);assert.equal(d.z,2);}}
+            // Only the showcase starts playing, and only its named source.
+            for(const d of result.items){assert(!d.capture);assert(!d.playing||spec.autoplay!=null&&d.type===spec.types[spec.autoplay]);assert(d.y>=0&&d.y+d.h<=result.floor+1);if(d.type.startsWith('furniture')){assert.equal(d.y+d.h,result.floor);assert.equal(d.z,2);}}
             if(index===1)for(const d of result.items.filter(d=>d.type==='spkPassiveWood'))assert.equal(d.y+d.h,result.floor);
         }
         const typesBefore=await page.evaluate(()=>Object.values(__test.state.devices).map(d=>d.type));await page.reload();await page.waitForFunction(()=>window.__test&&document.querySelector('.project-restore-shield')===null);

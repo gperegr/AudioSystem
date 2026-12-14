@@ -1100,7 +1100,7 @@ const Hardware = (() => {
         lightingDemoDirty=true;
         window.dispatchEvent(new Event('audio-lighting-dirty'));
     }
-    function renderLightingDemo(){if(!lightingDemoDirty)return;lightingDemoDirty=false;paintLightingDemo();}
+    function renderLightingDemo(){if(!lightingDemoDirty||document.documentElement.dataset.visualQuality==='low')return;lightingDemoDirty=false;paintLightingDemo();}
     function paintFloorShadows(world,roomLights,equipment){
         const layer=world.querySelector(':scope > .room-floor-shadows'),canvas=document.getElementById('canvas');
         if(!layer)return;
@@ -1581,6 +1581,8 @@ const Hardware = (() => {
         appStateStore.actions.setPreference('rainEnabled',savedAppPreferences.rainEnabled===true);
         const rainIntensityLevels=[20,50,100];
         appStateStore.actions.setPreference('rainIntensity',rainIntensityLevels.reduce((best,level)=>Math.abs(level-(savedAppPreferences.rainIntensity??50))<Math.abs(best-(savedAppPreferences.rainIntensity??50))?level:best,50));
+        appStateStore.actions.setPreference('visualQuality',savedAppPreferences.visualQuality==='low'?'low':'high');
+        document.documentElement.dataset.visualQuality=appState.preferences.visualQuality;
         appStateStore.actions.setPreference('roomParticleAmount',Number.isFinite(savedAppPreferences.roomParticleAmount)?Math.max(0,Math.min(100,savedAppPreferences.roomParticleAmount/(savedAppPreferences.particleScaleVersion===2?1:2))):0);
         if(Number.isFinite(savedAppPreferences.roomParticleAmount)&&savedAppPreferences.particleScaleVersion!==2){
             try{localStorage.setItem(APP_PREFERENCES_KEY,JSON.stringify({...savedAppPreferences,roomParticleAmount:appState.preferences.roomParticleAmount,particleLastLevel:appState.preferences.particleLastLevel,particleScaleVersion:2}));}catch{}
@@ -1597,7 +1599,7 @@ const Hardware = (() => {
             appPreferencesSaveTimer=setTimeout(()=>{
                 if(!canvas.clientWidth||!canvas.clientHeight)return;
                 const focusX=(canvas.clientWidth/2-view.x)/view.zoom,focusY=(canvas.clientHeight/2-view.y)/view.zoom;
-                try{localStorage.setItem(APP_PREFERENCES_KEY,JSON.stringify({theme:appState.canvas.theme,grid:appState.canvas.grid,backdrop:appState.canvas.backdrop,time:appState.canvas.time,connectionGuidanceEnabled:appState.preferences.connectionGuidanceEnabled,equipmentHintsEnabled:appState.preferences.equipmentHintsEnabled,orthogonalCables:appState.preferences.orthogonalCables,rainEnabled:appState.preferences.rainEnabled,rainIntensity:appState.preferences.rainIntensity,roomParticleAmount:appState.preferences.roomParticleAmount,particleLastLevel:appState.preferences.particleLastLevel,particleScaleVersion:2,menuMusicEnabled:appState.preferences.menuMusicEnabled,menuMusicVolume:appState.preferences.menuMusicVolume,headphonePromptSeen:appState.preferences.headphonePromptSeen,inspectorPinned:sidebarPinned.properties,signalHistoryExpanded,listeningOutputLevel:appState.preferences.listening.outputLevel,listeningBass:appState.preferences.listening.bass,listeningTreble:appState.preferences.listening.treble,zoom:view.zoom,focusX,focusY}));}catch{}
+                try{localStorage.setItem(APP_PREFERENCES_KEY,JSON.stringify({theme:appState.canvas.theme,grid:appState.canvas.grid,backdrop:appState.canvas.backdrop,time:appState.canvas.time,connectionGuidanceEnabled:appState.preferences.connectionGuidanceEnabled,visualQuality:appState.preferences.visualQuality,equipmentHintsEnabled:appState.preferences.equipmentHintsEnabled,orthogonalCables:appState.preferences.orthogonalCables,rainEnabled:appState.preferences.rainEnabled,rainIntensity:appState.preferences.rainIntensity,roomParticleAmount:appState.preferences.roomParticleAmount,particleLastLevel:appState.preferences.particleLastLevel,particleScaleVersion:2,menuMusicEnabled:appState.preferences.menuMusicEnabled,menuMusicVolume:appState.preferences.menuMusicVolume,headphonePromptSeen:appState.preferences.headphonePromptSeen,inspectorPinned:sidebarPinned.properties,signalHistoryExpanded,listeningOutputLevel:appState.preferences.listening.outputLevel,listeningBass:appState.preferences.listening.bass,listeningTreble:appState.preferences.listening.treble,zoom:view.zoom,focusX,focusY}));}catch{}
             },450);
         }
         const appDialog=document.getElementById('app-confirm-dialog');
@@ -1996,7 +1998,7 @@ const Hardware = (() => {
             if(reducedMotionQuery.matches)return;
             roomBackdrop.classList.add('is-changing');
             clearTimeout(roomBackdropTransitionTimer);
-            roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;roomBackdrop.classList.remove('is-changing');},900);
+            roomBackdropTransitionTimer=setTimeout(()=>{roomBackdropTransitionTimer=0;if(!canvas.classList.contains('is-time-shifting'))roomBackdrop.classList.remove('is-changing');},900);
         }
         // The room parallax properties are registered as non-inherited (app.css), so they are
         // copied onto the backdrop layers that use them instead of invalidating every device
@@ -2073,7 +2075,7 @@ const Hardware = (() => {
                     if(request!==roomImageRequest){next.remove();return;}
                     previous.forEach(image=>image.classList.remove('is-visible'));
                     next.classList.add('is-visible');
-                    setTimeout(()=>previous.forEach(image=>image.remove()),1050);
+                    setTimeout(()=>previous.forEach(image=>image.remove()),canvas.classList.contains('is-time-shifting')?2600:1050);
                 });
             }).catch(()=>{});
         }
@@ -2174,8 +2176,22 @@ const Hardware = (() => {
             updateRoomMotes(mode,appState.canvas.time);
             Hardware.updateLightingDemo();
         }
+        // Changing the hour cross-fades the light: the room image on screen keeps the old hour's grading
+        // while the new one fades in over it, and the equipment lighting eases in instead of switching.
+        let canvasTimeShiftTimer=0;
+        function beginCanvasTimeShift(){
+            if(reducedMotionQuery.matches||appState.project.restoringProject||canvas.dataset.theme!=='scene')return 0;
+            roomBackdrop.querySelectorAll('.room-time-fade').forEach(image=>image.remove());
+            roomBackdrop.querySelectorAll('.room-scene-image.is-visible').forEach(image=>{
+                const fade=image.cloneNode(false);fade.classList.add('room-time-fade');fade.style.filter=getComputedStyle(image).filter;image.after(fade);
+                fade.animate([{opacity:getComputedStyle(image).opacity},{opacity:0}],{duration:2400,easing:'ease-in-out',fill:'forwards'}).finished.then(()=>fade.remove(),()=>fade.remove());
+            });
+            canvas.classList.add('is-time-shifting');clearTimeout(canvasTimeShiftTimer);
+            canvasTimeShiftTimer=setTimeout(()=>{canvasTimeShiftTimer=0;canvas.classList.remove('is-time-shifting');roomBackdrop.classList.remove('is-changing');},2700);
+            return 1;
+        }
         function setCanvasTime(time){
-            time=Object.hasOwn(canvasTimeModes,time)?time:'dusk';appStateStore.actions.setCanvasTime(time);canvas.dataset.time=time;canvasTimeControl.querySelector('select').value=time;
+            time=Object.hasOwn(canvasTimeModes,time)?time:'dusk';if(time!==canvas.dataset.time)beginCanvasTimeShift();appStateStore.actions.setCanvasTime(time);canvas.dataset.time=time;canvasTimeControl.querySelector('select').value=time;
             setCanvasBackdrop(appState.canvas.backdrop||'studio');
         }
         canvasBackdropControl.querySelector('select').addEventListener('change',event=>{setCanvasBackdrop(event.target.value);updateCables();scheduleProjectSave();scheduleAppPreferencesSave();});
@@ -5470,7 +5486,7 @@ const Hardware = (() => {
                 if(event.button!==0||event.pointerType==='touch'||!inside(event))return;
                 consumePlacementClick(event);move(event);
                 if(!target||preview.el.classList.contains('is-invalid'))return;
-                const {x,y}=target;cleanup();createDevice(type,x,y);playUiSound('drop');
+                const {x,y}=target;cleanup();createDevice(type,x,y);settleSelectedDevice();playUiSound('drop');
             };
             const release=event=>{
                 const dragged=press&&event.pointerId===press.id&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8;
@@ -5508,7 +5524,7 @@ const Hardware = (() => {
                         const cleanupPreview=()=>{preview.el.remove();actions.remove();document.removeEventListener('keydown',escapePreview);if(activeCatalogPreviewCleanup===cleanupPreview)activeCatalogPreviewCleanup=null;};activeCatalogPreviewCleanup=cleanupPreview;
                         const escapePreview=event=>{if(event.key==='Escape'){event.preventDefault();cleanupPreview();}};document.addEventListener('keydown',escapePreview);
                         actions.querySelector('[data-preview-cancel]').onclick=cleanupPreview;
-                        actions.querySelector('[data-preview-confirm]').onclick=()=>{cleanupPreview();createDevice(type,target.x,target.y);playUiSound('drop');
+                        actions.querySelector('[data-preview-confirm]').onclick=()=>{cleanupPreview();createDevice(type,target.x,target.y);settleSelectedDevice();playUiSound('drop');
                             const added=appState.project.devices[appState.interface.selectedDeviceId];
                             if(compactLayout.matches&&added){
                                 const width=added.el.offsetWidth,height=added.el.offsetHeight,tools=document.querySelector('.canvas-tools'),usableHeight=Math.max(120,rect.height-tools.offsetHeight-40);
@@ -5560,7 +5576,7 @@ const Hardware = (() => {
                     
                     if (ev.type!=='pointercancel' && !ev.cancelled && ev.clientX > cRect.left && ev.clientX < cRect.right && ev.clientY > cRect.top && ev.clientY < cRect.bottom) {
                         const pos = screenToWorld(ev.clientX - offsetX + rect.width / 2, ev.clientY - offsetY + rect.height / 2);
-                        createDevice(type, pos.x - rect.width / 2, pos.y - rect.height / 2);
+                        createDevice(type, pos.x - rect.width / 2, pos.y - rect.height / 2);settleSelectedDevice();
 
                         playUiSound('drop');
                     }
@@ -5890,7 +5906,8 @@ const Hardware = (() => {
         function dampedNeedle(needle,target,now,rest){
             const previous=needleMotion.get(needle)||{angle:rest,time:now-16};
             const elapsed=Math.max(0,Math.min(.25,(now-previous.time)/1000));
-            const response=target>previous.angle?.105:.31;
+            // Fast attack, slow release, as on an analogue VU movement.
+            const response=target>previous.angle?.09:.6;
             const next=target+(previous.angle-target)*Math.exp(-elapsed/response);
             const angle=needleMotionPreference.matches||Math.abs(target-next)<.025?target:next;
             needleMotion.set(needle,{angle,time:now});return angle;
@@ -6695,7 +6712,7 @@ const Hardware = (() => {
             const transformer=(x,y,w,h)=>`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${fill('black')}" stroke="#58645f" stroke-width="1.3"/><path d="M${x+9} ${y+4}H${x+w-9}" stroke="#89948b" stroke-opacity=".35" stroke-width="2"/><rect x="${x+8}" y="${y+h-14}" width="${w-16}" height="14" rx="2" fill="#1c2623" stroke="#56625a" stroke-width=".6"/>${[0,1,2].map(n=>`<path d="M${x+13} ${y+h-10+n*3}h${w-26}" stroke="#526055" stroke-opacity=".45" stroke-width=".7"/>`).join('')}<circle cx="${x+13}" cy="${y+h-7}" r="1.6" fill="#869488"/><circle cx="${x+w-13}" cy="${y+h-7}" r="1.6" fill="#869488"/></g>`;
             const tube=(cx,y,w,h,small=false)=>{
                 const x=cx-w/2,base=y+h-11,plateX=x+w*.25,plateY=y+h*.24,plateW=w*.5,plateH=h*.51;
-                return `<g><ellipse cx="${cx}" cy="${base+9}" rx="${w*.6}" ry="3" fill="#142321" opacity=".45"/><rect x="${x-3}" y="${base}" width="${w+6}" height="11" rx="3" fill="${fill('socket')}" stroke="#52675a" stroke-width=".8"/><path d="M${x+1} ${base+2}h${w-2}" stroke="#9aafa0" stroke-opacity=".5"/><rect x="${x}" y="${y}" width="${w}" height="${h-7}" rx="${w*.43}" fill="${fill('glass')}" stroke="#b7ced0" stroke-opacity=".8" stroke-width="1.2"/><ellipse cx="${cx}" cy="${y+w*.24}" rx="${w*.29}" ry="${w*.12}" fill="#bdc9bc" opacity=".36"/><rect x="${plateX}" y="${plateY}" width="${plateW}" height="${plateH}" rx="2" fill="${fill('plate')}" stroke="#8e9a8a" stroke-width=".7"/>${Array.from({length:small?5:8},(_,n)=>`<path d="M${plateX+3} ${plateY+5+n*(plateH-10)/(small?4:7)}h${plateW-6}" stroke="#a3ad96" stroke-opacity=".38" stroke-width=".65"/>`).join('')}<path d="M${cx-w*.14} ${y+h*.19}V${base-2}M${cx+w*.14} ${y+h*.19}V${base-2}" stroke="#b0b59a" stroke-opacity=".6" stroke-width=".8"/><path d="M${x+w*.15} ${y+w*.34}v${h-w*.5-17}" stroke="#e7faff" stroke-opacity=".52" stroke-width="${small?1.2:2}" stroke-linecap="round"/><path d="M${x+w*.86} ${y+w*.42}v${h-w*.6-22}" stroke="#c6e5eb" stroke-opacity=".2" stroke-width="1"/><g class="valve-svg-glow"><ellipse cx="${cx}" cy="${base-6}" rx="${w*.22}" ry="${small?8:12}" fill="#ffa13a" opacity=".26" filter="${fill('glow')}"/><path d="M${cx-1.5} ${base-12}v10m3-10v10" stroke="#ffd89a" stroke-width="${small?1:1.5}" stroke-linecap="round"/><ellipse cx="${cx}" cy="${base+2}" rx="${w*.4}" ry="2" fill="#80dc9a" opacity=".6"/></g></g>`;
+                return `<g><ellipse cx="${cx}" cy="${base+9}" rx="${w*.6}" ry="3" fill="#142321" opacity=".45"/><rect x="${x-3}" y="${base}" width="${w+6}" height="11" rx="3" fill="${fill('socket')}" stroke="#52675a" stroke-width=".8"/><path d="M${x+1} ${base+2}h${w-2}" stroke="#9aafa0" stroke-opacity=".5"/><rect x="${x}" y="${y}" width="${w}" height="${h-7}" rx="${w*.43}" fill="${fill('glass')}" stroke="#b7ced0" stroke-opacity=".8" stroke-width="1.2"/><ellipse cx="${cx}" cy="${y+w*.24}" rx="${w*.29}" ry="${w*.12}" fill="#bdc9bc" opacity=".36"/><rect x="${plateX}" y="${plateY}" width="${plateW}" height="${plateH}" rx="2" fill="${fill('plate')}" stroke="#8e9a8a" stroke-width=".7"/>${Array.from({length:small?5:8},(_,n)=>`<path d="M${plateX+3} ${plateY+5+n*(plateH-10)/(small?4:7)}h${plateW-6}" stroke="#a3ad96" stroke-opacity=".38" stroke-width=".65"/>`).join('')}<path d="M${cx-w*.14} ${y+h*.19}V${base-2}M${cx+w*.14} ${y+h*.19}V${base-2}" stroke="#b0b59a" stroke-opacity=".6" stroke-width=".8"/><path d="M${x+w*.15} ${y+w*.34}v${h-w*.5-17}" stroke="#e7faff" stroke-opacity=".52" stroke-width="${small?1.2:2}" stroke-linecap="round"/><path d="M${x+w*.86} ${y+w*.42}v${h-w*.6-22}" stroke="#c6e5eb" stroke-opacity=".2" stroke-width="1"/><g class="valve-svg-ember"><path d="M${cx-1.5} ${base-12}v10m3-10v10" stroke="#ff4a1c" stroke-width="${small?1.2:1.8}" stroke-linecap="round"/><ellipse cx="${cx}" cy="${base-7}" rx="${w*.12}" ry="${small?4:6}" fill="#ff3a12" opacity=".35" filter="${fill('glow')}"/></g><g class="valve-svg-glow"><ellipse cx="${cx}" cy="${base-6}" rx="${w*.22}" ry="${small?8:12}" fill="#ffa13a" opacity=".26" filter="${fill('glow')}"/><path d="M${cx-1.5} ${base-12}v10m3-10v10" stroke="#ffd89a" stroke-width="${small?1:1.5}" stroke-linecap="round"/><ellipse cx="${cx}" cy="${base+2}" rx="${w*.4}" ry="2" fill="#80dc9a" opacity=".6"/></g></g>`;
             };
             return `<svg class="valve-assembly" viewBox="0 0 760 184" aria-hidden="true"><defs><linearGradient id="${id}_black"><stop stop-color="#4b5650"/><stop offset=".13" stop-color="#1c2521"/><stop offset=".75" stop-color="#0b1511"/><stop offset="1" stop-color="#3c4940"/></linearGradient><linearGradient id="${id}_deck" x2="0" y2="1"><stop stop-color="#eef7f3"/><stop offset=".24" stop-color="#bccdc7"/><stop offset=".7" stop-color="#6e8984"/><stop offset="1" stop-color="#ceddd8"/></linearGradient><linearGradient id="${id}_glass"><stop stop-color="#cce7e52b"/><stop offset=".22" stop-color="#5a706a99"/><stop offset=".6" stop-color="#172d25cc"/><stop offset=".84" stop-color="#91b5a426"/><stop offset="1" stop-color="#d6ece447"/></linearGradient><linearGradient id="${id}_plate"><stop stop-color="#7e8980"/><stop offset=".27" stop-color="#38483b"/><stop offset=".75" stop-color="#26382c"/><stop offset="1" stop-color="#7f8d7c"/></linearGradient><linearGradient id="${id}_socket" x2="0" y2="1"><stop stop-color="#7d9381"/><stop offset=".3" stop-color="#324936"/><stop offset="1" stop-color="#182e1d"/></linearGradient><filter id="${id}_glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2"/></filter></defs><path d="M7 161H753L760 181H0Z" fill="${fill('deck')}" stroke="#9aafa8"/><path d="M9 164H751" stroke="#f3fff9" stroke-width="2"/>${transformer(25,27,190,137)}${transformer(285,13,190,151)}${transformer(545,27,190,137)}${[160,306,454,600].map(x=>tube(x,30,60,145)).join('')}${[60,166,272,380,488,594,700].map(x=>tube(x,106,31,76,true)).join('')}<path d="M1 183H759" stroke="#d2e7dd" stroke-width="2"/></svg>`;
         }
@@ -8133,6 +8150,10 @@ const Hardware = (() => {
             animateDevicePower(dev);
             selectDevice(id);
             updateCableFlows();
+            if(!FURNITURE_TYPES[type]&&!WALL_LAMP_TYPES[type]&&type!=='pendantLamp'){
+                const shadow=document.createElement('i');shadow.className='contact-shadow';shadow.setAttribute('aria-hidden','true');el.appendChild(shadow);
+            }
+            mountDisplayLight(dev);
             wakeVisuals();
         }
 
@@ -10987,9 +11008,10 @@ const Hardware = (() => {
                 }
 
                 let tPort = canvasTargetAt(e.clientX,e.clientY)?.closest('.port');
+                const dropped=tPort&&tPort!==startPort?tPort:null;
                 const attempted=tPort&&!isPortOccupied(tPort)?getPortCompatibility(startPort,tPort):null;
                 const hazardous=!!attempted?.damageRisk;
-                if(appState.preferences.connectionGuidanceEnabled&&hazardous){cancelCableDrag();offerDamageSimulation(attempted);return;}
+                if(appState.preferences.connectionGuidanceEnabled&&hazardous){flashPort(dropped,'reject');cancelCableDrag();offerDamageSimulation(attempted);return;}
                 if (!tPort || isPortOccupied(tPort) || !arePortsCompatible(startPort, tPort)) {
                     tPort = findTargetPortNear(e.clientX, e.clientY, e.pointerType==='touch'?54:36);
                 }
@@ -11025,6 +11047,7 @@ const Hardware = (() => {
                     updateCables(); updateCableFlows();
                 } else {
                     tempCableEl.remove();
+                    flashPort(dropped,'reject');
                 }
                 stopCableHum();
                 isPatching = false; patchPointerId=null; startPort = null; tempCableEl = null; hoveredTargetPort = null;
@@ -11034,8 +11057,19 @@ const Hardware = (() => {
             }
         });
 
+        // A ring spreads from a connector when a plug seats; a rejected drop shakes the connector in red.
+        function flashPort(port,kind){
+            if(!port?.isConnected||appState.project.restoringProject)return;
+            port.querySelectorAll(':scope > .port-pulse').forEach(ring=>ring.remove());
+            const ring=document.createElement('span');ring.className=`port-pulse port-pulse--${kind}`;ring.setAttribute('aria-hidden','true');
+            port.appendChild(ring);
+            const done=()=>ring.remove();ring.addEventListener('animationend',done,{once:true});setTimeout(done,1000);
+            if(kind==='reject'){port.classList.remove('port-reject');void port.offsetWidth;port.classList.add('port-reject');setTimeout(()=>port.classList.remove('port-reject'),500);}
+        }
         function animateCableSeat(connection,port){
-            if(appState.project.restoringProject||powerMotionPreference.matches)return;
+            if(appState.project.restoringProject)return;
+            [document.getElementById(connection.outId),document.getElementById(connection.inId)].forEach(item=>flashPort(item,'connect'));
+            if(powerMotionPreference.matches)return;
             connection.seatStarted=performance.now();connection.seatEnd=port.id===connection.inId?'end':'start';
             connection.seatAnimations=[port.animate([
                 {outline:'2px solid rgba(157,224,181,.8)',outlineOffset:'2px'},
@@ -11290,6 +11324,9 @@ const Hardware = (() => {
                 const isCarryingSignal = !!(!c.miswired && devOut && devOut.powered && hasOutputSignal(devOut,outPortEl) && portCarriesSignal(devOut, outPortEl));
                 c.el.classList.toggle('signal-idle', !isCarryingSignal);
                 c.el.dataset.signal = isCarryingSignal ? 'ativo' : 'sem sinal';
+                // The jacket is tinted by what the cable carries (line, phono, speaker power, headphone); the core keeps the channel colour.
+                const kind=c.miswired||!outPortEl?'invalid':getPortSignal(outPortEl);
+                if(c.el.dataset.signalKind!==kind)c.el.dataset.signalKind=kind;
                 c.el.setAttribute('aria-label', `${c.el.querySelector('title')?.textContent || 'Cabo de áudio'} · ${c.miswired ? 'Ligação incompatível' : isCarryingSignal ? 'sinal ativo' : 'sem sinal'}`);
                 
                 c.el.querySelectorAll('path').forEach(p => {
@@ -11484,6 +11521,75 @@ const Hardware = (() => {
         window.addEventListener('audio-lighting-dirty',()=>{if(!visualRendering)scheduleVisuals();});
         for(const type of ['input','change','click','pointerdown','pointerup','keydown','keyup','wheel','scroll'])document.addEventListener(type,()=>scheduleVisuals(),{capture:true,passive:true});
         window.addEventListener('resize',()=>scheduleVisuals(),{passive:true});
+        // Backlit windows and the colour of their light. Up to four per unit get a halo; the first also
+        // spills onto whatever the unit stands on (a shelf, the unit below, the floor).
+        const DISPLAY_LIGHT_SOURCES=[
+            ['.cd-lcd','#8fe9ff'],['.signal-screen','#7fe3cf'],['.bench-lcd,.bench-screen','#8fe8d6'],
+            ['.custom-pre-screen','#a6e0fa'],['.receiver-radio','#f0b44a'],['.poweramp-screen','#68d3fa'],
+            ['.stream-screen','#b9d8e6'],['.bt-display','#6fd0ff'],['.integrated-green-window','#7dffa0'],
+            ['.integrated-gauge,.extra-vu,.poweramp-meter,.bias-meter','#ffc46b']
+        ];
+        function mountDisplayLight(dev){
+            const el=dev?.el;if(!el?.isConnected)return;
+            el.querySelectorAll(':scope > :is(.display-halo,.display-spill)').forEach(node=>node.remove());
+            const found=[];
+            for(const [selector,color] of DISPLAY_LIGHT_SOURCES)el.querySelectorAll(selector).forEach(node=>{if(!found.some(([other])=>other.contains(node)||node.contains(other)))found.push([node,color]);});
+            if(!found.length)return;
+            const box=el.getBoundingClientRect(),scale=box.width/(el.offsetWidth||1)||1;
+            const parts=found.map(([node,color])=>{const rect=node.getBoundingClientRect();return {color,x:(rect.left-box.left)/scale,y:(rect.top-box.top)/scale,width:rect.width/scale,height:rect.height/scale};}).filter(part=>part.width>4&&part.height>4).slice(0,4);
+            if(!parts.length)return;
+            const make=(className,style)=>{const node=document.createElement('i');node.className=className;node.setAttribute('aria-hidden','true');node.style.cssText=style;el.appendChild(node);};
+            parts.forEach(({color,x,y,width,height})=>make('display-halo',`left:${(x-width*.3).toFixed(1)}px;top:${(y-height*.7).toFixed(1)}px;width:${(width*1.6).toFixed(1)}px;height:${(height*2.4).toFixed(1)}px;--display-glow:${color}`));
+            const lead=parts[0],spillWidth=Math.max(160,lead.width*2.2);
+            make('display-spill',`left:${(lead.x+lead.width/2-spillWidth/2).toFixed(1)}px;width:${spillWidth.toFixed(1)}px;--display-glow:${lead.color}`);
+        }
+
+        // A unit dropped on the canvas lands with a little weight while its contact shadow forms.
+        function settleDevice(dev){
+            const el=dev?.el;
+            if(!el?.isConnected||appState.project.restoringProject||powerMotionPreference.matches||el.classList.contains('catalog-placement-preview'))return;
+            el.classList.remove('is-settling');void el.offsetWidth;el.classList.add('is-settling');
+            setTimeout(()=>el.classList.remove('is-settling'),620);
+        }
+        // createDevice selects what it adds, so the catalog settles the selected unit right after placing it.
+        function settleSelectedDevice(){settleDevice(appState.project.devices[appState.interface.selectedDeviceId]);}
+        // Texture images sit inside layered backgrounds next to the gradients that give each part its
+        // shape. In low quality only the image layers are replaced by `none`, so the parts keep their
+        // shading and colour. The overrides are generated once, from the loaded stylesheets.
+        let visualQualityTextureSheet=null;
+        function splitSelectorList(text){
+            const parts=[];let depth=0,start=0;
+            for(let i=0;i<text.length;i++){const c=text[i];if(c==='('||c==='[')depth++;else if(c===')'||c===']')depth--;else if(c===','&&!depth){parts.push(text.slice(start,i));start=i+1;}}
+            parts.push(text.slice(start));return parts.map(part=>part.trim()).filter(Boolean);
+        }
+        function textureOverrideRules(rules){
+            let css='';
+            for(const rule of rules){
+                if(rule.cssRules&&rule.conditionText!==undefined){const inner=textureOverrideRules(rule.cssRules);if(inner)css+=`@media ${rule.conditionText}{${inner}}`;continue;}
+                const image=rule.style?.backgroundImage;
+                if(!rule.selectorText||!image||!/url\([^)]*textures\//.test(image))continue;
+                const stripped=image.replace(/url\((?:"[^"]*textures\/[^"]*"|'[^']*textures\/[^']*'|[^)"']*textures\/[^)]*)\)/g,'none');
+                const low=':root[data-visual-quality="low"]';
+                const selectors=splitSelectorList(rule.selectorText).map(selector=>selector.startsWith(':root')?low+selector.slice(5):`${low} ${selector}`).join(',');
+                css+=`${selectors}{background-image:${stripped}!important;}`;
+            }
+            return css;
+        }
+        function ensureTextureOverrides(){
+            if(visualQualityTextureSheet)return;
+            let css='';
+            for(const sheet of document.styleSheets){let rules;try{rules=sheet.cssRules;}catch{continue;}if(sheet.ownerNode?.id==='visual-quality-overrides')continue;css+=textureOverrideRules(rules);}
+            visualQualityTextureSheet=document.createElement('style');visualQualityTextureSheet.id='visual-quality-overrides';visualQualityTextureSheet.textContent=css;document.head.appendChild(visualQualityTextureSheet);
+        }
+        function setVisualQuality(quality){
+            quality=quality==='low'?'low':'high';
+            appStateStore.actions.setPreference('visualQuality',quality);
+            document.documentElement.dataset.visualQuality=quality;
+            if(quality==='low')ensureTextureOverrides();
+            Hardware.updateLightingDemo();
+            syncVisualQualityControls();
+        }
+        if(appState.preferences.visualQuality==='low')ensureTextureOverrides();
         const spotifyNotice=document.createElement('div');spotifyNotice.className='spotify-vinyl-notice';spotifyNotice.setAttribute('role','status');document.body.append(spotifyNotice);
         function spotifyVinylNotice(message){spotifyNotice.textContent=message;spotifyNotice.classList.add('is-visible');clearTimeout(spotifyNoticeTimer);spotifyNoticeTimer=setTimeout(()=>spotifyNotice.classList.remove('is-visible'),5200);}
         function refreshSpotifyVinyls(){SpotifyCoverflow.markExtracted(new Set([...spotifyVinyls.values()].map(item=>item.uri)));spotifyAlbums.forEach(syncSpotifyAlbum);}
@@ -11920,6 +12026,13 @@ const Hardware = (() => {
         rainEnabled.addEventListener('click',()=>{appStateStore.actions.setPreference('rainEnabled',!appState.preferences.rainEnabled);syncRainControls();updateRoomRain();scheduleAppPreferencesSave();});
         rainIntensity.addEventListener('input',()=>{appStateStore.actions.setPreference('rainIntensity',rainIntensityLevels[Number(rainIntensity.value)]);syncRainControls();updateRoomRain();scheduleAppPreferencesSave();});
         themeSection.appendChild(rainSetting);
+        const qualityHeading=document.createElement('div');qualityHeading.className='settings-icon-control visual-quality-heading';qualityHeading.textContent='Qualidade visual';themeSection.appendChild(qualityHeading);
+        const qualitySetting=document.createElement('div');qualitySetting.className='visual-quality-setting';qualitySetting.setAttribute('role','group');qualitySetting.setAttribute('aria-label','Qualidade visual');
+        qualitySetting.innerHTML='<button type="button" data-visual-quality="high"><strong>Alta</strong><small>Texturas, luz e sombras dinâmicas</small></button><button type="button" data-visual-quality="low"><strong>Baixa</strong><small>Sem texturas nem efeitos de luz e sombra</small></button>';
+        themeSection.appendChild(qualitySetting);
+        function syncVisualQualityControls(){qualitySetting.querySelectorAll('[data-visual-quality]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.visualQuality===appState.preferences.visualQuality)));}
+        qualitySetting.addEventListener('click',event=>{const button=event.target.closest('[data-visual-quality]');if(!button)return;setVisualQuality(button.dataset.visualQuality);scheduleAppPreferencesSave();});
+        syncVisualQualityControls();
 
         clearCatalogFooter.insertBefore(themeSection,soundControls);
         setCanvasTheme(appState.canvas.theme);
@@ -12122,7 +12235,7 @@ const Hardware = (() => {
             <main class="home-main"><section class="home-intro"><h1 id="home-title">Audio Lab</h1>
                 <nav class="home-actions" aria-label="Menu inicial"><button type="button" class="home-continue" data-home="continue" autofocus><span>Entrar no estúdio</span>${homeArrow}</button>
                 <div class="home-project-actions"><button type="button" data-home="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova montagem</span></button><button type="button" data-home="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 3h10l-2 10H3ZM3 7V4h7l2 3h7v3"/></svg><span>Abrir projeto</span></button></div>
-                <div class="home-secondary"><button type="button" data-home="settings">Configurações</button><button type="button" data-home="guide">Como funciona</button></div></nav>
+                <div class="home-secondary"><button type="button" class="home-showcase" data-home="showcase" aria-label="Ver vitrine: uma montagem pronta, iluminada e tocando"><span>Ver vitrine</span></button><button type="button" data-home="settings">Configurações</button><button type="button" data-home="guide">Como funciona</button></div></nav>
                 <p class="home-status" role="status" aria-live="polite"></p></section>
                 <fieldset class="home-environments"><legend>Escolha seu ambiente</legend><div>${Object.entries(canvasBackdropModes).map(([scene,label])=>`<button type="button" data-home-scene="${scene}" aria-pressed="false"><img src="./assets/rooms/${RoomScenes.scenes[scene].image}.webp?v=ultrawide-1" alt="" loading="lazy"><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div><div class="home-solid-environments">${Object.entries(canvasThemes).filter(([theme])=>theme!=='scene').map(([theme,label])=>`<button type="button" data-home-theme="${theme}" aria-pressed="false"><span class="home-color-preview" data-color="${theme}" aria-hidden="true"></span><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div></fieldset>
             </main><section class="home-settings" aria-labelledby="home-settings-title" hidden><div class="home-settings-heading"><button type="button" data-home="back">Voltar</button><h1 id="home-settings-title">Configurações</h1></div><div class="home-settings-body"></div></section><footer class="home-footer"><div class="home-footer-controls"><div class="home-music-controls"><button type="button" data-home="music" aria-label="Ativar música do menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8"/><path class="home-music-muted" d="m3 3 18 18"/></svg><span>Música</span></button><input type="range" min="0" max="100" step="1" aria-label="Volume da música do menu"></div><div class="home-languages" role="group" aria-label="Idioma"><button type="button" data-home-language="pt" aria-label="PT · Português">PT</button><button type="button" data-home-language="en" aria-label="EN · English">EN</button></div></div></footer></div>`;
@@ -12166,7 +12279,7 @@ const Hardware = (() => {
             if(!volume)menuMusic.stop();else{menuMusic.updateVolume();playHomeMusic(event.isTrusted);}
             scheduleAppPreferencesSave();
         });
-        homeMenu.addEventListener('close',()=>{if(!homeMenu.open)menuMusic.stop();});
+        homeMenu.addEventListener('close',()=>{if(!homeMenu.open){menuMusic.stop();document.body.classList.remove('home-live-studio');}});
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')menuMusic.stop({fade:.06});else playHomeMusic();});
         window.addEventListener('pagehide',()=>menuMusic.stop({fade:0}));
         AudioSystemLanguage.subscribe(syncHomeMusicButton);syncHomeMusicButton();
@@ -12185,7 +12298,14 @@ const Hardware = (() => {
             const palette=getComputedStyle(document.documentElement);
             const colors=Object.fromEntries(homePaletteTokens.map(key=>[key,palette.getPropertyValue('--ui-'+key).trim()]));
             const layer=document.createElement('div');layer.className='home-environment-layer';layer.setAttribute('aria-hidden','true');layer.style.backgroundColor=colors.side;
-            if(theme==='scene'){
+            // With a setup on the canvas, the menu opens over the live studio: the equipment keeps
+            // animating behind a scrim. An empty room drifts slowly instead.
+            const live=theme==='scene'&&homeHasProject();
+            homeMenu.classList.toggle('home-live-preview',live);document.body.classList.toggle('home-live-studio',live&&homeMenu.open);
+            if(live){
+                const scrim=document.createElement('div');scrim.className='home-environment-scrim';scrim.style.background=`linear-gradient(90deg,${colors.side} 0%,${colors.side}d9 30%,${colors.side}40 55%,transparent 75%)`;
+                layer.style.backgroundColor='transparent';layer.append(scrim);
+            }else if(theme==='scene'){
                 const image=new Image();image.alt='';image.src=`./assets/rooms/${RoomScenes.scenes[appState.canvas.backdrop].image}.webp?v=ultrawide-1`;
                 try{await image.decode();}catch{return;}
                 if(request!==homePreviewGeneration)return;
@@ -12211,6 +12331,16 @@ const Hardware = (() => {
             homeMenu.querySelector(show?'[data-home="back"]':'[data-home="continue"]').focus({preventScroll:true});
         }
         homeMenu.querySelector('[data-home="back"]').addEventListener('click',()=>showHomeSettings(false));
+        // Frame the setup in the open right-hand part of the menu, where the scrim is clear.
+        function frameHomeStudio(){
+            const nodes=Object.values(appState.project.devices).map(dev=>dev.el);if(!nodes.length)return;
+            let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+            nodes.forEach(el=>{const x=parseFloat(el.style.left)||0,y=parseFloat(el.style.top)||0;left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+el.offsetWidth);bottom=Math.max(bottom,y+el.offsetHeight);});
+            const width=canvas.clientWidth,height=canvas.clientHeight,wide=width>900;
+            const area={x:wide?width*.3:width*.04,y:height*.06,w:wide?width*.66:width*.92,h:height*(wide?.82:.5)};
+            stopViewMotion();view.zoom=clampZoom(Math.min(1,area.w/(right-left),area.h/(bottom-top)));
+            view.x=area.x+area.w/2-(left+right)/2*view.zoom;view.y=area.y+area.h/2-(top+bottom)/2*view.zoom;applyView();
+        }
         function openHomeMenu(event){
             if(homeImporting)return;
             activeCatalogPreviewCleanup?.();activeEquipmentMoveCleanup?.();
@@ -12219,10 +12349,12 @@ const Hardware = (() => {
             if(!homeMenu.open)homeMenu.showModal();
             disposeRoomRainAudio();stopCableHum();stopRoomMotes();roomBackdrop.classList.add('room-effects-paused');
             homeMenu.querySelector('[data-home="continue"]').focus({preventScroll:true});
+            if(homeHasProject()&&appState.canvas.theme==='scene')frameHomeStudio();
+            previewHomeEnvironment();
             playHomeMusic(!!event?.isTrusted);
         }
         function enterHomeStudio(onboard=true){
-            menuMusic.stop();showHomeSettings(false);
+            menuMusic.stop();showHomeSettings(false);document.body.classList.remove('home-live-studio');
             if(homeMenu.open)homeMenu.close();
             stopViewMotion();setOpeningView();applyView();
             roomBackdrop.classList.toggle('room-effects-paused',document.visibilityState!=='visible');startRoomMotes();syncRoomRainAudio();
@@ -12245,6 +12377,7 @@ const Hardware = (() => {
         },true);
         window.addEventListener('audio-project-import',event=>{homeImporting=false;homeMenu.querySelectorAll('button').forEach(button=>button.disabled=false);if(!homeMenu.open)return;if(event.detail.ok)enterHomeStudio();else homeMenu.querySelector('.home-status').textContent='Não foi possível abrir o projeto.';});
         homeMenu.querySelector('[data-home="settings"]').addEventListener('click',event=>{showHomeSettings(true);playHomeMusic(event.isTrusted);});
+        homeMenu.querySelector('[data-home="showcase"]').addEventListener('click',()=>{enterHomeStudio(false);guidedAccess.showcase();});
         homeMenu.querySelector('[data-home="guide"]').addEventListener('click',()=>{enterHomeStudio(false);guidedAccess.open();});
         homeMenu.querySelectorAll('[data-home-theme]').forEach(button=>button.addEventListener('click',()=>{setCanvasTheme(button.dataset.homeTheme);scheduleAppPreferencesSave();syncHomeMenu();previewHomeEnvironment();}));
         homeMenu.querySelectorAll('[data-home-scene]').forEach(button=>button.addEventListener('click',()=>{setCanvasTheme('scene');setCanvasBackdrop(button.dataset.homeScene);scheduleAppPreferencesSave();syncHomeMenu();previewHomeEnvironment();stopRoomMotes();roomBackdrop.classList.add('room-effects-paused');}));
@@ -12368,11 +12501,12 @@ const Hardware = (() => {
             const add=type=>{const ids=new Set(Object.keys(appState.project.devices));createDevice(type,sceneSideInset(),0);const dev=Object.values(appState.project.devices).find(item=>!ids.has(item.id));if(!dev)throw new Error('Não foi possível criar '+(DEVICE_NAMES[type]||type));return dev;};
             const support=add(spec.furniture),gear=spec.types.map(add),supports=[support],floor=maxEquipmentBottom();
             const place=(dev,x,y)=>{dev.el.style.left=x+'px';dev.el.style.top=y+'px';};
-            const leftFloor=spec.floor?.includes(2)?gear[2].el.offsetWidth+64:0;
+            const leftFloor=spec.floor?gear[spec.floor[0]].el.offsetWidth+64:0;
             let supportX=sceneSideInset()+48+leftFloor;place(support,supportX,floor-support.el.offsetHeight);
             const config=FURNITURE_TYPES[spec.furniture];
             if(spec.shelves){
                 gear.forEach((dev,index)=>{
+                    if(spec.floor?.includes(index))return;
                     const shelf=spec.shelves[index],surface=config.surfaces[shelf],gap=hasStackFeet(dev)?STACK_FEET.height:0;
                     const available=shelf?surface-config.surfaces[shelf-1]-16:Infinity;
                     if(dev.el.offsetHeight+gap>available||dev.el.offsetWidth>support.el.offsetWidth-2*config.inset)throw new Error('O aparelho não cabe no vão do rack.');
@@ -12387,8 +12521,8 @@ const Hardware = (() => {
                     if(cursor+width>parseFloat(table.el.style.left)+table.el.offsetWidth-32){const x=parseFloat(table.el.style.left)+table.el.offsetWidth+64;table=add('furnitureTable');supports.push(table);place(table,x,floor-table.el.offsetHeight);cursor=x+32;}
                     place(dev,cursor,parseFloat(table.el.style.top)-dev.el.offsetHeight-(hasStackFeet(dev)?STACK_FEET.height:0));cursor+=width+40;
                 });
-                if(spec.floor){place(gear[2],supportX-gear[2].el.offsetWidth-48,floor-gear[2].el.offsetHeight);place(gear[3],supportX+support.el.offsetWidth+48,floor-gear[3].el.offsetHeight);}
             }
+            if(spec.floor){const [left,right]=spec.floor.map(index=>gear[index]),last=supports.at(-1);place(left,supportX-left.el.offsetWidth-48,floor-left.el.offsetHeight);place(right,parseFloat(last.el.style.left)+last.el.offsetWidth+48,floor-right.el.offsetHeight);}
             // Validate geometry and every port before making any connection.
             const all=[...supports,...gear];
             all.forEach(dev=>{const x=parseFloat(dev.el.style.left),y=parseFloat(dev.el.style.top);if(x<sceneSideInset()||y<0||x+dev.el.offsetWidth>world.offsetWidth-sceneSideInset()||y+dev.el.offsetHeight>floor+.5)throw new Error('A montagem não cabe na área disponível.');});
@@ -12422,13 +12556,19 @@ const Hardware = (() => {
                 restore:previous=>restoreLocalProject(previous.snapshot,key=>Promise.resolve(previous.audio.get(key))),
                 recoveryFailed:previous=>{projectPersistenceBlocked=true;try{localStorage.setItem('audio-system-project-fallback',JSON.stringify(previous.snapshot));}catch{}},
                 end:()=>{appStateStore.actions.setProjectRestoring(false);projectRestoring=false;exampleLoading=false;clearMovementHistory();},
-                commit:async()=>{projectRestoring=false;await saveLocalProject(true,true);document.getElementById('fit-selection').click();selectDevice(exampleAssembly.gear[0].id,true);}
+                commit:async spec=>{
+                    projectRestoring=false;
+                    // The showcase arrives lit for the evening and already playing.
+                    if(spec?.time){setCanvasTheme('scene');setCanvasTime(spec.time);scheduleAppPreferencesSave();}
+                    await saveLocalProject(true,true);document.getElementById('fit-selection').click();selectDevice(spec?.autoplay!=null?null:exampleAssembly.gear[0].id,true);
+                    if(spec?.autoplay!=null){const source=exampleAssembly.gear[spec.autoplay];initAudio();setSourcePlaying(source,true);}
+                }
             }
         });
         const guideSetting=document.createElement('section');guideSetting.className='headphone-calibration-setting';
         guideSetting.innerHTML='<strong>Acesso guiado</strong><p>Pratique no seu projeto: conexões, Spotify, entrada externa e MP3.</p><button type="button">Abrir tutorial</button>';
         const examplesSetting=document.createElement('section');examplesSetting.className='headphone-calibration-setting';
-        examplesSetting.innerHTML='<strong>Montagens de exemplo</strong><p>Cinco sistemas em móveis. Substitui a montagem atual.</p><button type="button">Escolher montagem</button>';
+        examplesSetting.innerHTML='<strong>Montagens de exemplo</strong><p>Seis sistemas em móveis. Substitui a montagem atual.</p><button type="button">Escolher montagem</button>';
         guideSetting.dataset.studioOnly='';examplesSetting.dataset.studioOnly='';
         clearCatalogFooter.prepend(guideSetting,examplesSetting);guideSetting.querySelector('button').addEventListener('click',()=>{if(homeMenu.open)enterHomeStudio(false);guidedAccess.open();});examplesSetting.querySelector('button').addEventListener('click',()=>{if(homeMenu.open)enterHomeStudio(false);guidedAccess.openExamples();});
         headphoneCalibrationDialog.addEventListener('close',()=>{requestAnimationFrame(guidedAccess.offer);});

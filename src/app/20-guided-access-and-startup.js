@@ -116,11 +116,12 @@
             const add=type=>{const ids=new Set(Object.keys(appState.project.devices));createDevice(type,sceneSideInset(),0);const dev=Object.values(appState.project.devices).find(item=>!ids.has(item.id));if(!dev)throw new Error('Não foi possível criar '+(DEVICE_NAMES[type]||type));return dev;};
             const support=add(spec.furniture),gear=spec.types.map(add),supports=[support],floor=maxEquipmentBottom();
             const place=(dev,x,y)=>{dev.el.style.left=x+'px';dev.el.style.top=y+'px';};
-            const leftFloor=spec.floor?.includes(2)?gear[2].el.offsetWidth+64:0;
+            const leftFloor=spec.floor?gear[spec.floor[0]].el.offsetWidth+64:0;
             let supportX=sceneSideInset()+48+leftFloor;place(support,supportX,floor-support.el.offsetHeight);
             const config=FURNITURE_TYPES[spec.furniture];
             if(spec.shelves){
                 gear.forEach((dev,index)=>{
+                    if(spec.floor?.includes(index))return;
                     const shelf=spec.shelves[index],surface=config.surfaces[shelf],gap=hasStackFeet(dev)?STACK_FEET.height:0;
                     const available=shelf?surface-config.surfaces[shelf-1]-16:Infinity;
                     if(dev.el.offsetHeight+gap>available||dev.el.offsetWidth>support.el.offsetWidth-2*config.inset)throw new Error('O aparelho não cabe no vão do rack.');
@@ -135,8 +136,8 @@
                     if(cursor+width>parseFloat(table.el.style.left)+table.el.offsetWidth-32){const x=parseFloat(table.el.style.left)+table.el.offsetWidth+64;table=add('furnitureTable');supports.push(table);place(table,x,floor-table.el.offsetHeight);cursor=x+32;}
                     place(dev,cursor,parseFloat(table.el.style.top)-dev.el.offsetHeight-(hasStackFeet(dev)?STACK_FEET.height:0));cursor+=width+40;
                 });
-                if(spec.floor){place(gear[2],supportX-gear[2].el.offsetWidth-48,floor-gear[2].el.offsetHeight);place(gear[3],supportX+support.el.offsetWidth+48,floor-gear[3].el.offsetHeight);}
             }
+            if(spec.floor){const [left,right]=spec.floor.map(index=>gear[index]),last=supports.at(-1);place(left,supportX-left.el.offsetWidth-48,floor-left.el.offsetHeight);place(right,parseFloat(last.el.style.left)+last.el.offsetWidth+48,floor-right.el.offsetHeight);}
             // Validate geometry and every port before making any connection.
             const all=[...supports,...gear];
             all.forEach(dev=>{const x=parseFloat(dev.el.style.left),y=parseFloat(dev.el.style.top);if(x<sceneSideInset()||y<0||x+dev.el.offsetWidth>world.offsetWidth-sceneSideInset()||y+dev.el.offsetHeight>floor+.5)throw new Error('A montagem não cabe na área disponível.');});
@@ -170,13 +171,19 @@
                 restore:previous=>restoreLocalProject(previous.snapshot,key=>Promise.resolve(previous.audio.get(key))),
                 recoveryFailed:previous=>{projectPersistenceBlocked=true;try{localStorage.setItem('audio-system-project-fallback',JSON.stringify(previous.snapshot));}catch{}},
                 end:()=>{appStateStore.actions.setProjectRestoring(false);projectRestoring=false;exampleLoading=false;clearMovementHistory();},
-                commit:async()=>{projectRestoring=false;await saveLocalProject(true,true);document.getElementById('fit-selection').click();selectDevice(exampleAssembly.gear[0].id,true);}
+                commit:async spec=>{
+                    projectRestoring=false;
+                    // The showcase arrives lit for the evening and already playing.
+                    if(spec?.time){setCanvasTheme('scene');setCanvasTime(spec.time);scheduleAppPreferencesSave();}
+                    await saveLocalProject(true,true);document.getElementById('fit-selection').click();selectDevice(spec?.autoplay!=null?null:exampleAssembly.gear[0].id,true);
+                    if(spec?.autoplay!=null){const source=exampleAssembly.gear[spec.autoplay];initAudio();setSourcePlaying(source,true);}
+                }
             }
         });
         const guideSetting=document.createElement('section');guideSetting.className='headphone-calibration-setting';
         guideSetting.innerHTML='<strong>Acesso guiado</strong><p>Pratique no seu projeto: conexões, Spotify, entrada externa e MP3.</p><button type="button">Abrir tutorial</button>';
         const examplesSetting=document.createElement('section');examplesSetting.className='headphone-calibration-setting';
-        examplesSetting.innerHTML='<strong>Montagens de exemplo</strong><p>Cinco sistemas em móveis. Substitui a montagem atual.</p><button type="button">Escolher montagem</button>';
+        examplesSetting.innerHTML='<strong>Montagens de exemplo</strong><p>Seis sistemas em móveis. Substitui a montagem atual.</p><button type="button">Escolher montagem</button>';
         guideSetting.dataset.studioOnly='';examplesSetting.dataset.studioOnly='';
         clearCatalogFooter.prepend(guideSetting,examplesSetting);guideSetting.querySelector('button').addEventListener('click',()=>{if(homeMenu.open)enterHomeStudio(false);guidedAccess.open();});examplesSetting.querySelector('button').addEventListener('click',()=>{if(homeMenu.open)enterHomeStudio(false);guidedAccess.openExamples();});
         headphoneCalibrationDialog.addEventListener('close',()=>{requestAnimationFrame(guidedAccess.offer);});
