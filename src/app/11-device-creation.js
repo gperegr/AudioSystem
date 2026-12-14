@@ -11,6 +11,7 @@
             el.id = id;
             const deviceName = MATRIX_TYPES.has(type) ? `Seletor RCA 3×4${type==='rcaMatrixVintage'?' Vintage':''}` : DEVICE_NAMES[type] || type;
             el.setAttribute('aria-label', deviceName);
+            if(!el.hasAttribute('role'))el.setAttribute('role','group'); // a named unit needs a role for assistive technology to announce it
             el.tabIndex = 0;
             
             el.style.left = `${Math.max(0, snapCoordinate(x))}px`;

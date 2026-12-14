@@ -349,8 +349,8 @@
                 const key=button.dataset.aurenneSwitch,value=key==='power'?dev.powered:state[key];
                 const detail=button.nextElementSibling;
                 button.classList.toggle('up',!!value);
-                button.setAttribute('aria-pressed',String(!!value));
-                if(key==='power')button.setAttribute('aria-checked',String(!!value));
+                if(key==='power'){button.setAttribute('aria-checked',String(!!value));button.removeAttribute('aria-pressed');} // the power lever is a switch
+                else button.setAttribute('aria-pressed',String(!!value));
                 if(key==='monitor'){
                     button.dataset.position=String(value);
                     detail.textContent=P220_MONITOR[value];

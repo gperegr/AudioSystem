@@ -35,9 +35,9 @@
 .classic-preamp-inspector{display:flex;flex-direction:column;gap:14px;}.classic-preamp-inspector label{display:block;font-size:13px;color:#c7d3dc;}.classic-preamp-inspector fieldset{border:1px solid #455564;border-radius:6px;padding:12px;display:grid;gap:14px;}.classic-preamp-inspector legend{padding:0 4px;font-size:13px;}.classic-preamp-inspector input,.classic-preamp-inspector select{width:100%;margin-top:8px;}.classic-preamp-inspector output{float:right;color:#a8c6d8;}.classic-preamp-inspector p{font-size:12px;color:#a9bac7;line-height:1.5;}
 /* Binary slide travel: the rail stays fixed while the complete handle moves. */
 .classic-lever .hw-chrome-collar{transition:transform 170ms ease;}
-.classic-lever .hw-chrome-lever[aria-pressed="true"] .hw-chrome-collar{transform:translateY(-28px);}
+.classic-lever .hw-chrome-lever:is([aria-pressed="true"],[aria-checked="true"]) .hw-chrome-collar{transform:translateY(-28px);}
 .classic-lever .hw-chrome-lever .hw-chrome-stem,
-.classic-lever .hw-chrome-lever[aria-pressed="true"] .hw-chrome-stem{transform:none;}
+.classic-lever .hw-chrome-lever:is([aria-pressed="true"],[aria-checked="true"]) .hw-chrome-stem{transform:none;}
 @media(prefers-reduced-motion:reduce){.classic-lever .hw-chrome-collar{transition:none;}}
 
 /* Seat the RCA sockets a little higher inside the metal connection strip. */

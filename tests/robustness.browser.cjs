@@ -56,10 +56,12 @@ const device=(id,type,x,y)=>({id,type,x,y,settings:{},powered:true});
         require('./helpers/studio-entry.cjs')(offlinePage);
         await offlinePage.goto(app.url);
         // offline.js hands the worker every file of the first visit; wait until it reports them cached.
-        await offlinePage.waitForFunction(async()=>{
+        // (Polled from Node: waitForFunction would treat the async check's promise as already true.)
+        const cached=()=>offlinePage.evaluate(async()=>{
             const loaded=performance.getEntriesByType('resource').map(entry=>entry.name).filter(name=>name.startsWith(location.origin));
             return !!navigator.serviceWorker.controller&&(await Promise.all([location.href,...loaded].map(name=>caches.match(name)))).every(Boolean);
-        },null,{timeout:20000,polling:250});
+        });
+        for(const started=Date.now();!await cached();await offlinePage.waitForTimeout(250))assert(Date.now()-started<30000,'the service worker must cache the first visit');
         await offline.setOffline(true);
         const pageErrors=[];offlinePage.on('pageerror',error=>pageErrors.push(error.message));
         await offlinePage.reload();

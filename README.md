@@ -172,6 +172,8 @@ On iPhone or iPad Safari, tap **Play**. When returning from another tab, an alre
 
 ## Development and references
 
+Release notes are in the [changelog](CHANGELOG.md) and the release process in [docs/RELEASING.md](docs/RELEASING.md). [Accessibility](docs/ACCESSIBILITY.md) describes keyboard, screen reader and voice-control support and how it is tested; the [physical scale](docs/reference/PHYSICAL-SCALE.md) explains how equipment sizes map to millimetres.
+
 The [architecture decision record](docs/adr/0001-application-architecture.md) describes the runtime, state, storage, configuration, and maintenance workflow.
 
 The app uses HTML, CSS, and JavaScript with no runtime dependencies. Development tools are pinned in `package.json` (Node.js 20 or newer):

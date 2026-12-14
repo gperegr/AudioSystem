@@ -53,8 +53,9 @@
             const btn = dev.el.querySelector('.power-btn');
             if (btn) {
                 const stateText = btn.parentElement.querySelector('.power-state');
-                btn.setAttribute('aria-pressed', String(dev.powered));
-                if(btn.matches('.power-rocker-switch,.hw-slide-power,.hw-chrome-lever'))btn.setAttribute('aria-checked',String(dev.powered));
+                // Switch-shaped controls expose role="switch", which takes aria-checked rather than aria-pressed.
+                if(btn.getAttribute('role')==='switch'){btn.setAttribute('aria-checked',String(dev.powered));btn.removeAttribute('aria-pressed');}
+                else btn.setAttribute('aria-pressed', String(dev.powered));
                 if (dev.powered) {
                     btn.classList.remove('off');
                     btn.title = 'Ligado (Clique para desligar)';
@@ -349,7 +350,7 @@
                     });
                     root.querySelectorAll('[data-auto-size]').forEach(button=>{
                         const size=Number(button.dataset.autoSize);button.setAttribute('aria-pressed',String(size?size===tt.size:tt.size===7));
-                        if(!size){button.title=tt.size===7?'Disco de 7 polegadas':'Disco de 12 polegadas';button.setAttribute('aria-label',button.title);}
+                        if(!size){button.title=tt.size===7?'Disco de 7 polegadas':'Disco de 12 polegadas';button.setAttribute('aria-label',`12″ / 7″ · ${button.title}`);} // the label starts with the printed legend
                     });
                     root.querySelectorAll('[data-auto-status]').forEach(status=>status.textContent=!dev.powered?'Desligado':phases[motion.phase]);
                     root.querySelectorAll('[data-auto-output]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.autoOutput===tt.output)));
@@ -793,7 +794,7 @@
                 panel.setAttribute('aria-label','Controle de energia integrado ao equipamento');
                 pBtn.setAttribute('role','switch');pBtn.setAttribute('aria-checked','true');
                 pBtn.setAttribute('aria-label', 'Ligar ou desligar equipamento');
-                pBtn.setAttribute('aria-pressed', 'true');
+                pBtn.removeAttribute('aria-pressed'); // switches report their state through aria-checked
                 pBtn.title = 'Ligado (Clique para desligar)';
                 const oldButtonGroup = pBtn.parentElement;
                 dev.el.querySelector('.device-header .device-led')?.remove();

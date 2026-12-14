@@ -51,6 +51,11 @@ if(fs.existsSync(workerPath)){
     fs.writeFileSync(workerPath,esbuild.transformSync(worker,{loader:'js',minify:true}).code);
 }
 
+// Identifies the build in production: which version and commit are being served.
+let commit=null;
+try{commit=require('node:child_process').execSync('git rev-parse --short HEAD',{cwd:root,stdio:['ignore','pipe','ignore']}).toString().trim();}catch{}
+fs.writeFileSync(path.join(out,'version.json'),JSON.stringify({version:require('../package.json').version,commit,builtAt:new Date().toISOString()},null,2)+'\n');
+
 const total=[...hashed.values()].reduce((sum,item)=>({before:sum.before+item.before,after:sum.after+item.after}),{before:0,after:0});
 const kb=bytes=>(bytes/1024).toFixed(0)+' KB';
 console.log(`dist/ ready: ${hashed.size} scripts and stylesheets minified and hashed, ${kb(total.before)} → ${kb(total.after)}.`);

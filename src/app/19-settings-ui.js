@@ -134,7 +134,7 @@
         };
         const clearButton=document.getElementById('clear-system');
         const languageSetting=document.createElement('div');languageSetting.className='language-setting';
-        languageSetting.innerHTML=`<span class="settings-language-label">${settingIcon('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M4 9h16M4 15h16"/>')}<span>Idioma</span></span><div class="language-options" role="group" aria-label="Idioma"><button type="button" class="language-choice" data-language="en" aria-label="English">EN</button><button type="button" class="language-choice" data-language="pt" aria-label="Português">PT</button></div>`;
+        languageSetting.innerHTML=`<span class="settings-language-label">${settingIcon('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M4 9h16M4 15h16"/>')}<span>Idioma</span></span><div class="language-options" role="group" aria-label="Idioma"><button type="button" class="language-choice" data-language="en" aria-label="EN · English">EN</button><button type="button" class="language-choice" data-language="pt" aria-label="PT · Português">PT</button></div>`;
         const languageButtons=[...languageSetting.querySelectorAll('[data-language]')];
         languageButtons.forEach(button=>button.addEventListener('click',()=>AudioSystemLanguage.set(button.dataset.language)));
         const syncLanguageButtons=language=>languageButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.language===language)));

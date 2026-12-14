@@ -302,7 +302,7 @@
                 port.dataset.signalLevel = signal;
                 explanation = `${signalName(signal)}. ${explanation}`;
                 port.dataset.status = status;
-                port.setAttribute('aria-label', `${name} · ${status}`);
+                port.setAttribute('aria-label', `${name} · ${status}`);if(!port.hasAttribute('role'))port.setAttribute('role','img'); // a labelled connector needs a role for its name to be announced
                 port.setAttribute('title', appState.preferences.connectionGuidanceEnabled?`${name} · ${direction} · ${status}. ${explanation}`:'');
             });
             refreshPortSignalInspector();

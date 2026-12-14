@@ -323,7 +323,7 @@
 
         const SIGNAL_FREQUENCIES=[20,50,100,200,440,1000,2000,5000,10000,20000];
         function signalHardwareSelector(key,label,options){
-            return `<div class="signal-control"><span>${label}</span><div class="signal-hardware-selector" data-signal-selector="${key}" role="group" aria-label="${label}">${options.map(([value,text,title])=>`<button type="button" data-signal-choice="${key}" data-value="${value}" aria-pressed="false" title="${title||text}" aria-label="${title||text}">${text}</button>`).join('')}</div></div>`;
+            return `<div class="signal-control"><span>${label}</span><div class="signal-hardware-selector" data-signal-selector="${key}" role="group" aria-label="${label}">${options.map(([value,text,title])=>`<button type="button" data-signal-choice="${key}" data-value="${value}" aria-pressed="false" title="${title||text}" aria-label="${title&&title!==text?`${text} · ${title}`:text}">${text}</button>`).join('')}</div></div>`;
         }
         function generatorMarkup(){
             const stepper=(key,label)=>`<div class="signal-control"><span>${label}</span><div class="signal-stepper"><button type="button" data-signal-step="${key}" data-direction="-1" aria-label="Diminuir ${label.toLowerCase()}">−</button><button type="button" data-signal-step="${key}" data-direction="1" aria-label="Aumentar ${label.toLowerCase()}">+</button></div></div>`;

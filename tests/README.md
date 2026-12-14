@@ -94,3 +94,11 @@ The two turntable browser tests share `turntable-geometry.helpers.cjs`: they com
 ## Robustness
 
 `node tests/robustness.browser.cjs` opens a version 1 project whose 590 px turntable would now overlap its neighbour and checks that the migration moves it clear, refuses a project saved by a newer format without replacing the current one, checks that an uncaught error appears as a dismissible notice, and reloads the app offline through the service worker.
+
+## Accessibility
+
+`node tests/accessibility.browser.cjs` injects axe-core and audits the home menu, studio, settings, and the canvas and properties panel for every catalog model in Portuguese and English. Serious and critical issues fail the run; the only exception is the decorative maker badge on speaker grilles (see `docs/ACCESSIBILITY.md`).
+
+## Physical scale
+
+`physical-scale.test.cjs` keeps `src/modules/physical-scale.js` complete for the inventory and checks the record size against the stylesheet. The contract suite compares each model's rendered size with its catalogue entry.

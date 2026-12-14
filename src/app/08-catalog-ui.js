@@ -91,7 +91,7 @@
         const appendCatalogGroup=(title,items)=>{
             if(!items.length)return;
             const section=document.createElement('section');section.className='mb-6 catalog-category';
-            const heading=document.createElement('h3');heading.className='text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase';heading.textContent=title;
+            const heading=document.createElement('h3');heading.className='text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase';heading.textContent=title;heading.setAttribute('aria-level','2'); // categories sit directly under the page's h1
             const grid=document.createElement('div');grid.className='grid grid-cols-2 gap-3';
             items.sort((a,b)=>catalogItemName(a).localeCompare(catalogItemName(b),'pt-BR',{sensitivity:'base',numeric:true}))
                 .forEach(item=>{catalogAssigned.add(item);item.dataset.catalogCategory=title;grid.appendChild(item);});

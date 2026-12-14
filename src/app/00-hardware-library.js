@@ -645,7 +645,7 @@ const Hardware = (() => {
     function skinRocker(el,model){
         el.classList.remove('power-btn--round','power-btn--square','power-btn--rocker');
         el.classList.add('power-btn','power-rocker-switch');el.dataset.rockerAxis=model==='powerHorizontal'?'horizontal':'vertical';
-        el.setAttribute('role','switch');el.setAttribute('aria-checked',String(el.getAttribute('aria-pressed')!=='false'&&!el.classList.contains('off')));
+        el.setAttribute('role','switch');el.setAttribute('aria-checked',String(el.getAttribute('aria-pressed')!=='false'&&!el.classList.contains('off')));el.removeAttribute('aria-pressed');
         el.innerHTML='<span class="power-rocker-well" aria-hidden="true"></span><span class="power-rocker-face" aria-hidden="true"><i class="rocker-mark-on"><svg viewBox="0 0 10 12"><path d="M5 2v8"/></svg></i><i class="rocker-mark-off"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg></i></span>';
     }
     function buttonModel(dev,el){

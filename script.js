@@ -645,7 +645,7 @@ const Hardware = (() => {
     function skinRocker(el,model){
         el.classList.remove('power-btn--round','power-btn--square','power-btn--rocker');
         el.classList.add('power-btn','power-rocker-switch');el.dataset.rockerAxis=model==='powerHorizontal'?'horizontal':'vertical';
-        el.setAttribute('role','switch');el.setAttribute('aria-checked',String(el.getAttribute('aria-pressed')!=='false'&&!el.classList.contains('off')));
+        el.setAttribute('role','switch');el.setAttribute('aria-checked',String(el.getAttribute('aria-pressed')!=='false'&&!el.classList.contains('off')));el.removeAttribute('aria-pressed');
         el.innerHTML='<span class="power-rocker-well" aria-hidden="true"></span><span class="power-rocker-face" aria-hidden="true"><i class="rocker-mark-on"><svg viewBox="0 0 10 12"><path d="M5 2v8"/></svg></i><i class="rocker-mark-off"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg></i></span>';
     }
     function buttonModel(dev,el){
@@ -5191,7 +5191,7 @@ const Hardware = (() => {
         const appendCatalogGroup=(title,items)=>{
             if(!items.length)return;
             const section=document.createElement('section');section.className='mb-6 catalog-category';
-            const heading=document.createElement('h3');heading.className='text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase';heading.textContent=title;
+            const heading=document.createElement('h3');heading.className='text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase';heading.textContent=title;heading.setAttribute('aria-level','2'); // categories sit directly under the page's h1
             const grid=document.createElement('div');grid.className='grid grid-cols-2 gap-3';
             items.sort((a,b)=>catalogItemName(a).localeCompare(catalogItemName(b),'pt-BR',{sensitivity:'base',numeric:true}))
                 .forEach(item=>{catalogAssigned.add(item);item.dataset.catalogCategory=title;grid.appendChild(item);});
@@ -6031,7 +6031,7 @@ const Hardware = (() => {
 
         const SIGNAL_FREQUENCIES=[20,50,100,200,440,1000,2000,5000,10000,20000];
         function signalHardwareSelector(key,label,options){
-            return `<div class="signal-control"><span>${label}</span><div class="signal-hardware-selector" data-signal-selector="${key}" role="group" aria-label="${label}">${options.map(([value,text,title])=>`<button type="button" data-signal-choice="${key}" data-value="${value}" aria-pressed="false" title="${title||text}" aria-label="${title||text}">${text}</button>`).join('')}</div></div>`;
+            return `<div class="signal-control"><span>${label}</span><div class="signal-hardware-selector" data-signal-selector="${key}" role="group" aria-label="${label}">${options.map(([value,text,title])=>`<button type="button" data-signal-choice="${key}" data-value="${value}" aria-pressed="false" title="${title||text}" aria-label="${title&&title!==text?`${text} · ${title}`:text}">${text}</button>`).join('')}</div></div>`;
         }
         function generatorMarkup(){
             const stepper=(key,label)=>`<div class="signal-control"><span>${label}</span><div class="signal-stepper"><button type="button" data-signal-step="${key}" data-direction="-1" aria-label="Diminuir ${label.toLowerCase()}">−</button><button type="button" data-signal-step="${key}" data-direction="1" aria-label="Aumentar ${label.toLowerCase()}">+</button></div></div>`;
@@ -6779,7 +6779,7 @@ const Hardware = (() => {
             const id=requestedId||'dev_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
             const el=document.createElement('div');
             el.id=id;el.className='device-node device-type-pendantLamp';el.dataset.equipmentType='pendantLamp';
-            el.tabIndex=0;el.setAttribute('aria-label','Luminária pendente. Arraste pela cúpula para mover.');
+            el.tabIndex=0;el.setAttribute('role','group');el.setAttribute('aria-label','Luminária pendente. Arraste pela cúpula para mover.');
             const shadeShape='M193 5 Q183 7 175 16 C140 51 89 73 16 87 Q10 89 12 93 Q100 99 210 98 Q320 99 408 93 Q410 89 404 87 C331 73 280 51 245 16 Q237 7 227 5Z';
             const shadeSvg=`<svg class="pendant-shade" viewBox="0 0 420 110" aria-hidden="true"><defs>
                 <linearGradient id="${id}-iron" x1="0" y1="0" x2=".73" y2="1"><stop stop-color="#4e5450"/><stop offset=".16" stop-color="#303633"/><stop offset=".54" stop-color="#1b211f"/><stop offset=".85" stop-color="#141918"/><stop offset="1" stop-color="#3b3830"/></linearGradient>
@@ -6805,7 +6805,7 @@ const Hardware = (() => {
             const el=document.createElement('div');
             el.id=id;el.className=`device-node wall-lamp-node device-type-${type}`;
             el.dataset.equipmentType=type;el.dataset.lampModel=model;
-            el.tabIndex=0;el.setAttribute('aria-label',`${DEVICE_NAMES[type]}. Arraste pela luminária para posicionar.`);
+            el.tabIndex=0;el.setAttribute('role','group');el.setAttribute('aria-label',`${DEVICE_NAMES[type]}. Arraste pela luminária para posicionar.`);
             const shade=model==='dome'?'<svg class="wall-lamp-dome-shade" viewBox="0 0 420 110" aria-hidden="true"><defs><linearGradient id="wall-shade-'+id+'" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#171b1a"/><stop offset=".19" stop-color="#303532"/><stop offset=".5" stop-color="#515550"/><stop offset=".81" stop-color="#303532"/><stop offset="1" stop-color="#171b1a"/></linearGradient><pattern id="wall-brush-'+id+'" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1h5M0 4h5" stroke="#c9c2ac" stroke-opacity=".1" stroke-width=".5"/></pattern></defs><path d="M193 5 Q183 7 175 16 C140 51 89 73 16 87 Q10 89 12 93 Q100 99 210 98 Q320 99 408 93 Q410 89 404 87 C331 73 280 51 245 16 Q237 7 227 5Z" fill="url(#wall-shade-'+id+')"/><path d="M193 5 Q183 7 175 16 C140 51 89 73 16 87 Q10 89 12 93 Q100 99 210 98 Q320 99 408 93 Q410 89 404 87 C331 73 280 51 245 16 Q237 7 227 5Z" fill="url(#wall-brush-'+id+')"/><path d="M173 19Q210 25 247 19M45 84Q210 95 375 84" fill="none" stroke="#b5b3a3" stroke-opacity=".24" stroke-width="1"/><path d="M13 92Q210 103 407 92" fill="none" stroke="#9a937f" stroke-opacity=".55" stroke-width="5"/><path d="M40 97Q210 111 380 97" fill="none" stroke="#bb925e" stroke-opacity=".4" stroke-width="5"/></svg>':'';
             el.innerHTML=`<div class="device-header" aria-hidden="true"></div><span class="wall-lamp-plate"><i></i><i></i></span><span class="wall-lamp-arm"></span><span class="wall-lamp-socket"></span><span class="wall-lamp-bulb"><i class="wall-lamp-filament"></i></span>${model==='cage'?'<span class="wall-lamp-glass"></span><span class="wall-lamp-cage"></span>':shade}`;
             if(previewOnly){world.appendChild(el);el.classList.add('catalog-placement-preview');el.hidden=true;el.removeAttribute('id');el.setAttribute('aria-hidden','true');return {id:'catalog-preview',type,el};}
@@ -7238,8 +7238,8 @@ const Hardware = (() => {
                 const key=button.dataset.aurenneSwitch,value=key==='power'?dev.powered:state[key];
                 const detail=button.nextElementSibling;
                 button.classList.toggle('up',!!value);
-                button.setAttribute('aria-pressed',String(!!value));
-                if(key==='power')button.setAttribute('aria-checked',String(!!value));
+                if(key==='power'){button.setAttribute('aria-checked',String(!!value));button.removeAttribute('aria-pressed');} // the power lever is a switch
+                else button.setAttribute('aria-pressed',String(!!value));
                 if(key==='monitor'){
                     button.dataset.position=String(value);
                     detail.textContent=P220_MONITOR[value];
@@ -7381,6 +7381,7 @@ const Hardware = (() => {
             el.id = id;
             const deviceName = MATRIX_TYPES.has(type) ? `Seletor RCA 3×4${type==='rcaMatrixVintage'?' Vintage':''}` : DEVICE_NAMES[type] || type;
             el.setAttribute('aria-label', deviceName);
+            if(!el.hasAttribute('role'))el.setAttribute('role','group'); // a named unit needs a role for assistive technology to announce it
             el.tabIndex = 0;
             
             el.style.left = `${Math.max(0, snapCoordinate(x))}px`;
@@ -8189,8 +8190,9 @@ const Hardware = (() => {
             const btn = dev.el.querySelector('.power-btn');
             if (btn) {
                 const stateText = btn.parentElement.querySelector('.power-state');
-                btn.setAttribute('aria-pressed', String(dev.powered));
-                if(btn.matches('.power-rocker-switch,.hw-slide-power,.hw-chrome-lever'))btn.setAttribute('aria-checked',String(dev.powered));
+                // Switch-shaped controls expose role="switch", which takes aria-checked rather than aria-pressed.
+                if(btn.getAttribute('role')==='switch'){btn.setAttribute('aria-checked',String(dev.powered));btn.removeAttribute('aria-pressed');}
+                else btn.setAttribute('aria-pressed', String(dev.powered));
                 if (dev.powered) {
                     btn.classList.remove('off');
                     btn.title = 'Ligado (Clique para desligar)';
@@ -8485,7 +8487,7 @@ const Hardware = (() => {
                     });
                     root.querySelectorAll('[data-auto-size]').forEach(button=>{
                         const size=Number(button.dataset.autoSize);button.setAttribute('aria-pressed',String(size?size===tt.size:tt.size===7));
-                        if(!size){button.title=tt.size===7?'Disco de 7 polegadas':'Disco de 12 polegadas';button.setAttribute('aria-label',button.title);}
+                        if(!size){button.title=tt.size===7?'Disco de 7 polegadas':'Disco de 12 polegadas';button.setAttribute('aria-label',`12″ / 7″ · ${button.title}`);} // the label starts with the printed legend
                     });
                     root.querySelectorAll('[data-auto-status]').forEach(status=>status.textContent=!dev.powered?'Desligado':phases[motion.phase]);
                     root.querySelectorAll('[data-auto-output]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.autoOutput===tt.output)));
@@ -8929,7 +8931,7 @@ const Hardware = (() => {
                 panel.setAttribute('aria-label','Controle de energia integrado ao equipamento');
                 pBtn.setAttribute('role','switch');pBtn.setAttribute('aria-checked','true');
                 pBtn.setAttribute('aria-label', 'Ligar ou desligar equipamento');
-                pBtn.setAttribute('aria-pressed', 'true');
+                pBtn.removeAttribute('aria-pressed'); // switches report their state through aria-checked
                 pBtn.title = 'Ligado (Clique para desligar)';
                 const oldButtonGroup = pBtn.parentElement;
                 dev.el.querySelector('.device-header .device-led')?.remove();
@@ -9987,7 +9989,7 @@ const Hardware = (() => {
             const hasPowerControl = !!dev.el.querySelector('.power-btn');
             let html='';
             if (hasPowerControl) {
-                html += `<section class="inspector-power-section"><h3>Energia</h3><button id="inspector-power-toggle" type="button" aria-label="Ligar ou desligar equipamento" aria-pressed="${dev.powered}" class="tt-insp-btn w-full ${dev.powered ? 'is-on' : ''}">LIGAR / DESLIGAR</button></section>`;
+                html += `<section class="inspector-power-section"><h3>Energia</h3><button id="inspector-power-toggle" type="button" aria-pressed="${dev.powered}" class="tt-insp-btn w-full ${dev.powered ? 'is-on' : ''}">LIGAR / DESLIGAR</button></section>`;
             }
             if(dev.state.damage)html+='<div class="equipment-damage-notice" role="status">DANIFICADO · Sobrecarga elétrica simulada. Substitua o equipamento por outro do catálogo.</div>';
             html+=modelSpecsInspectorHtml(dev);
@@ -10863,7 +10865,7 @@ const Hardware = (() => {
                 port.dataset.signalLevel = signal;
                 explanation = `${signalName(signal)}. ${explanation}`;
                 port.dataset.status = status;
-                port.setAttribute('aria-label', `${name} · ${status}`);
+                port.setAttribute('aria-label', `${name} · ${status}`);if(!port.hasAttribute('role'))port.setAttribute('role','img'); // a labelled connector needs a role for its name to be announced
                 port.setAttribute('title', appState.preferences.connectionGuidanceEnabled?`${name} · ${direction} · ${status}. ${explanation}`:'');
             });
             refreshPortSignalInspector();
@@ -11997,7 +11999,7 @@ const Hardware = (() => {
         };
         const clearButton=document.getElementById('clear-system');
         const languageSetting=document.createElement('div');languageSetting.className='language-setting';
-        languageSetting.innerHTML=`<span class="settings-language-label">${settingIcon('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M4 9h16M4 15h16"/>')}<span>Idioma</span></span><div class="language-options" role="group" aria-label="Idioma"><button type="button" class="language-choice" data-language="en" aria-label="English">EN</button><button type="button" class="language-choice" data-language="pt" aria-label="Português">PT</button></div>`;
+        languageSetting.innerHTML=`<span class="settings-language-label">${settingIcon('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M4 9h16M4 15h16"/>')}<span>Idioma</span></span><div class="language-options" role="group" aria-label="Idioma"><button type="button" class="language-choice" data-language="en" aria-label="EN · English">EN</button><button type="button" class="language-choice" data-language="pt" aria-label="PT · Português">PT</button></div>`;
         const languageButtons=[...languageSetting.querySelectorAll('[data-language]')];
         languageButtons.forEach(button=>button.addEventListener('click',()=>AudioSystemLanguage.set(button.dataset.language)));
         const syncLanguageButtons=language=>languageButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.language===language)));
@@ -12123,7 +12125,7 @@ const Hardware = (() => {
                 <div class="home-secondary"><button type="button" data-home="settings">Configurações</button><button type="button" data-home="guide">Como funciona</button></div></nav>
                 <p class="home-status" role="status" aria-live="polite"></p></section>
                 <fieldset class="home-environments"><legend>Escolha seu ambiente</legend><div>${Object.entries(canvasBackdropModes).map(([scene,label])=>`<button type="button" data-home-scene="${scene}" aria-pressed="false"><img src="./assets/rooms/${RoomScenes.scenes[scene].image}.webp?v=ultrawide-1" alt="" loading="lazy"><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div><div class="home-solid-environments">${Object.entries(canvasThemes).filter(([theme])=>theme!=='scene').map(([theme,label])=>`<button type="button" data-home-theme="${theme}" aria-pressed="false"><span class="home-color-preview" data-color="${theme}" aria-hidden="true"></span><span>${label}</span><i aria-hidden="true"></i></button>`).join('')}</div></fieldset>
-            </main><section class="home-settings" aria-labelledby="home-settings-title" hidden><div class="home-settings-heading"><button type="button" data-home="back">Voltar</button><h1 id="home-settings-title">Configurações</h1></div><div class="home-settings-body"></div></section><footer class="home-footer"><div class="home-footer-controls"><div class="home-music-controls"><button type="button" data-home="music" aria-label="Ativar música do menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8"/><path class="home-music-muted" d="m3 3 18 18"/></svg><span>Música</span></button><input type="range" min="0" max="100" step="1" aria-label="Volume da música do menu"></div><div class="home-languages" role="group" aria-label="Idioma"><button type="button" data-home-language="pt" aria-label="Português">PT</button><button type="button" data-home-language="en" aria-label="English">EN</button></div></div></footer></div>`;
+            </main><section class="home-settings" aria-labelledby="home-settings-title" hidden><div class="home-settings-heading"><button type="button" data-home="back">Voltar</button><h1 id="home-settings-title">Configurações</h1></div><div class="home-settings-body"></div></section><footer class="home-footer"><div class="home-footer-controls"><div class="home-music-controls"><button type="button" data-home="music" aria-label="Ativar música do menu" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8"/><path class="home-music-muted" d="m3 3 18 18"/></svg><span>Música</span></button><input type="range" min="0" max="100" step="1" aria-label="Volume da música do menu"></div><div class="home-languages" role="group" aria-label="Idioma"><button type="button" data-home-language="pt" aria-label="PT · Português">PT</button><button type="button" data-home-language="en" aria-label="EN · English">EN</button></div></div></footer></div>`;
         document.body.appendChild(homeMenu);
         let homeWorkspaceStarted=false,homeImporting=false,homeMusicInteracted=false;
         const homeMusicButton=homeMenu.querySelector('[data-home="music"]'),homeMusicSlider=homeMenu.querySelector('.home-music-controls input');
@@ -12248,7 +12250,7 @@ const Hardware = (() => {
         homeMenu.querySelectorAll('[data-home-scene]').forEach(button=>button.addEventListener('click',()=>{setCanvasTheme('scene');setCanvasBackdrop(button.dataset.homeScene);scheduleAppPreferencesSave();syncHomeMenu();previewHomeEnvironment();stopRoomMotes();roomBackdrop.classList.add('room-effects-paused');}));
         homeMenu.querySelectorAll('[data-home-language]').forEach(button=>button.addEventListener('click',()=>{AudioSystemLanguage.set(button.dataset.homeLanguage);syncHomeMenu();}));
         AudioSystemLanguage.subscribe(()=>{homeMenu.querySelectorAll('[data-home-language]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.homeLanguage===AudioSystemLanguage.language)));});
-        const homeReturn=document.createElement('button');homeReturn.type='button';homeReturn.className=homeBrand.className;homeReturn.innerHTML=homeBrand.innerHTML;homeReturn.setAttribute('aria-label','Menu inicial');homeReturn.dataset.tooltip='Menu inicial';homeBrand.replaceWith(homeReturn);homeReturn.addEventListener('click',openHomeMenu);
+        const homeReturn=document.createElement('button');homeReturn.type='button';homeReturn.className=homeBrand.className;homeReturn.innerHTML=homeBrand.innerHTML;homeReturn.setAttribute('aria-label','Audio Lab · Menu inicial');homeReturn.dataset.tooltip='Menu inicial';homeBrand.replaceWith(homeReturn);homeReturn.addEventListener('click',openHomeMenu);
         const tutorialBindings={};
         const tutorialFileSources=new Set(['cdPlayer','tapeDeck','streamer']);
         function tutorialDevice(topic){
