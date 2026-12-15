@@ -157,3 +157,31 @@
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-power="slideSwitch"] .designed-power .power-btn.power-btn.power-btn::after {content:''!important;display:block!important;position:absolute;top:2px;bottom:2px;left:2px;width:46%;border-radius:2px;background:repeating-linear-gradient(90deg,#9ea4aa 0 2px,#d9dde1 2px 4px);transition:left 140ms ease;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-power="slideSwitch"] .designed-power .power-btn.power-btn.power-btn[aria-checked="true"]::after {left:52%;}
 @media (prefers-reduced-motion:reduce){.designed-device .designed-power .power-btn::after,.designed-face .designed-control-parts > button::after {transition:none!important;}}
+
+/* Decoration: recessed panels, grooves, printed lines and free text behind the parts. */
+.designed-decor {position:absolute;inset:0;z-index:0;pointer-events:none;}
+.designed-decor-item {position:absolute;box-sizing:border-box;}
+.designed-decor-item.is-panel {border-radius:4px;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.04)),var(--designed-groove);box-shadow:inset 0 1px 2px rgba(0,0,0,.38),inset 0 -1px 0 rgba(255,255,255,.12),0 1px 0 rgba(255,255,255,.28);}
+.designed-device[data-design-tone="dark"] .designed-decor-item.is-panel {background:linear-gradient(180deg,rgba(0,0,0,.32),rgba(0,0,0,.18));box-shadow:inset 0 1px 3px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.07);}
+.designed-decor-item.is-groove {border-radius:1px;background:linear-gradient(180deg,rgba(0,0,0,.42) 0 1px,rgba(0,0,0,.12) 1px 2px,rgba(255,255,255,.4) 2px);}
+.designed-decor-item.is-groove.is-vertical {background:linear-gradient(90deg,rgba(0,0,0,.42) 0 1px,rgba(0,0,0,.12) 1px 2px,rgba(255,255,255,.4) 2px);}
+.designed-device[data-design-tone="dark"] .designed-decor-item.is-groove {background:linear-gradient(180deg,rgba(0,0,0,.7) 0 1px,rgba(0,0,0,.35) 1px 2px,rgba(255,255,255,.1) 2px);}
+.designed-device[data-design-tone="dark"] .designed-decor-item.is-groove.is-vertical {background:linear-gradient(90deg,rgba(0,0,0,.7) 0 1px,rgba(0,0,0,.35) 1px 2px,rgba(255,255,255,.1) 2px);}
+.designed-decor-item.is-line {background:var(--designed-ink-soft);}
+.designed-decor-item.is-text {display:flex;align-items:center;justify-content:center;white-space:nowrap;font:700 9px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--designed-ink-soft);}
+.designed-decor-item.is-text[data-size="s"] {font-size:7px;}
+.designed-decor-item.is-text[data-size="l"] {font-size:12px;letter-spacing:.16em;color:var(--designed-ink);}
+
+/* Brand logo: typeface and how it is applied. */
+.designed-device[data-logo-font="serif"] .designed-brand {font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.14em;}
+.designed-device[data-logo-font="script"] .designed-brand {font-family:"Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:italic;font-weight:600;font-size:14px;letter-spacing:.02em;text-transform:none;}
+.designed-device[data-logo-font="mono"] .designed-brand {font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:.18em;}
+.designed-device[data-logo-font="wide"] .designed-brand {font-weight:800;letter-spacing:.42em;}
+.designed-device[data-logo-style="engraved"] .designed-brand {color:rgba(0,0,0,.5);text-shadow:0 1px 0 rgba(255,255,255,.5);}
+.designed-device[data-design-tone="dark"][data-logo-style="engraved"] .designed-brand {color:rgba(0,0,0,.7);text-shadow:0 1px 0 rgba(255,255,255,.16);}
+.designed-device[data-logo-style="embossed"] .designed-brand {text-shadow:0 -1px 0 rgba(255,255,255,.6),0 1px 1px rgba(0,0,0,.5);}
+.designed-device[data-design-tone="dark"][data-logo-style="embossed"] .designed-brand {text-shadow:0 -1px 0 rgba(255,255,255,.22),0 1px 1px rgba(0,0,0,.8);}
+.designed-device[data-logo-style="plate"] :is(.designed-block-nameplate,.designed-speaker-plate) {box-sizing:border-box;gap:2px;padding:2px 7px;border-radius:3px;background:linear-gradient(180deg,#f6f6f4,#bfc2c5 55%,#e4e5e6);box-shadow:inset 0 0 0 1px rgba(0,0,0,.28),0 1px 1px rgba(0,0,0,.35);}
+.designed-device[data-logo-style="plate"] :is(.designed-block-nameplate,.designed-speaker-plate) .designed-brand {color:#1d1f22;}
+.designed-device[data-logo-style="plate"] :is(.designed-block-nameplate,.designed-speaker-plate) .designed-model {color:rgba(29,31,34,.72);}
+.designed-device[data-logo-style="plate"] .designed-speaker-plate {left:22%;right:22%;}

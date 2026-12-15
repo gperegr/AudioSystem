@@ -44,6 +44,16 @@
     const SCREEN_KINDS={none:'Sem tela',vu:'VU de ponteiro',vuSingle:'VU único',led:'Barras de LED',ledVertical:'Barras verticais',ledDots:'Pontos de LED',readout:'Visor de informações'};
     const SCREEN_COLORS={amber:'Âmbar',blue:'Azul',green:'Verde',white:'Branco',red:'Vermelho'};
     const GRILLES={none:'Sem tela',fabricBlack:'Tecido preto',fabricGrey:'Tecido cinza',metalMesh:'Malha metálica'};
+    // Decoration printed or machined on the front, behind the parts: recessed panels, grooves, printed
+    // lines and free text. Positions and sizes are pixels on the front; text sizes are fixed steps.
+    const DECOR_KINDS={panel:'Painel embutido',groove:'Friso',line:'Linha serigrafada',text:'Texto livre'};
+    const DECOR_LIMIT=12,DECOR_TEXT_MAX=24,CAPTION_MAX=12;
+    const TEXT_SIZES={s:'Pequeno',m:'Médio',l:'Grande'},TEXT_PX={s:7,m:9,l:12};
+    const DECOR_THICKNESS={groove:3,line:1};
+    // The brand name: its typeface and how it is applied to the front.
+    const LOGO_FONTS={sans:'Moderna',serif:'Serifada',script:'Cursiva',mono:'Técnica',wide:'Expandida'};
+    const LOGO_STYLES={printed:'Serigrafado',engraved:'Gravado',embossed:'Em relevo',plate:'Placa metálica'};
+    const LOGO_WIDTH={sans:1,serif:1.06,script:1.08,mono:1.22,wide:1.42};
     // Specifications a design may set, each from a fixed list or range. A base lists the ones it has, with
     // its own values as defaults; the simulation then uses the design's values (power, loads, voicing).
     const SPEC_FIELDS={
@@ -141,10 +151,13 @@
     const POWER_SWITCH={power:[22,34],powerHorizontal:[34,22],chromeLever:[26,26],batToggle:[20,30],pushRing:[28,28],pushSquare:[30,24],slideSwitch:[40,18]};
     const SCREEN_BOX={vu:[144,52],vuSingle:[96,60],led:[124,40],ledVertical:[56,72],ledDots:[150,30],readout:[190,72]};
     const captionWidth=text=>Math.round(String(text||'').length*CAPTION_CHAR)+4;
-    const nameplateWidth=design=>Math.round(Math.min(150,Math.max(30,design.brand.length*10.5,design.name.length*5.6)));
+    const nameplateWidth=design=>{
+        const logo=design.logo||{font:'sans',style:'printed'},plate=logo.style==='plate'?14:0;
+        return Math.round(Math.min(180,Math.max(30,design.brand.length*10.5*LOGO_WIDTH[logo.font],design.name.length*5.6)+plate));
+    };
     const pick=(value,options,fallback)=>Object.hasOwn(options,value)?value:fallback;
     const pickNumber=(value,list,fallback)=>list.includes(Number(value))?Number(value):fallback;
-    const cleanText=(value,max)=>String(value??'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
+    const cleanText=(value,max)=>String(value??'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max).trim();
     const materialsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_MATERIALS:RACK_MATERIALS;
     const widthsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_WIDTHS:RACK_WIDTHS;
     const heightsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_HEIGHTS:RACK_HEIGHTS;
@@ -154,7 +167,8 @@
         return {version:2,id:'',base,name:spec.label,brand:'',width:spec.defaultWidth,height:spec.defaultHeight,
             material:spec.kind==='speaker'?'walnut':'brushedSilver',knob:'machined',button:'modernGraphite',power:'power',
             screen:{kind:spec.kind==='speaker'?'none':spec.defaultScreen||(spec.readout?'readout':'vu'),color:'amber'},
-            controls:spec.defaultControls||Object.keys(spec.controls),ports:spec.defaultPorts||Object.keys(spec.ports),drivers:2,grille:'fabricBlack',specs:{...spec.specs}};
+            controls:spec.defaultControls||Object.keys(spec.controls),ports:spec.defaultPorts||Object.keys(spec.ports),drivers:2,grille:'fabricBlack',specs:{...spec.specs},
+            logo:{font:'sans',style:'printed'},captions:{},decor:[]};
     }
     // Every value is forced into its range, so a stored or imported design can never leave it.
     function normalize(input){
@@ -183,11 +197,18 @@
             ports:Object.keys(spec.ports).filter(key=>ports.has(key)),
             drivers:Math.max(1,Math.min(3,Math.round(Number(raw.drivers))||fallback.drivers)),
             grille:pick(raw.grille,GRILLES,fallback.grille),
-            specs:{},sizes:{},styles:{}
+            logo:{font:pick(raw.logo?.font,LOGO_FONTS,'sans'),style:pick(raw.logo?.style,LOGO_STYLES,'printed')},
+            specs:{},sizes:{},styles:{},captions:{}
         };
         for(const [field,value] of Object.entries(spec.specs||{})){
             const rule=SPEC_FIELDS[field],input=Number(raw.specs?.[field]);
             design.specs[field]=!Number.isFinite(input)?value:rule.values?(rule.values.includes(input)?input:value):Math.max(rule.min,Math.min(rule.max,Math.round(input/rule.step)*rule.step));
+        }
+        // Part captions the user renamed (input keys, knobs, sockets), short enough for a front.
+        for(const block of blockList(design)){
+            if(block.kind!=='control'&&block.kind!=='port')continue;
+            const text=cleanText(raw.captions?.[block.key],CAPTION_MAX);
+            if(text&&text!==block.caption)design.captions[block.key]=text;
         }
         // Each part has its own size (5 % steps) and knobs and buttons their own style; positions are grid
         // cells inside the front. Older designs sized a whole control group by its name.
@@ -211,8 +232,51 @@
             // Cells are grid units in 1/8 steps, so a part snapped to a guide keeps its exact pixel.
             if(keys.has(key)&&Number.isInteger(x*FINE)&&Number.isInteger(y*FINE)&&x>=0&&y>=0&&x<200&&y<200)design.layout[key]={x,y};
         }
+        design.decor=normalizeDecor(raw.decor,design);
         return design;
     }
+    // Decoration items stay on the front: a stored item off the edge is moved back inside.
+    function decorBox(item,widthPx,heightPx){
+        let w=Math.round(Number(item.w)),h=Math.round(Number(item.h));
+        if(item.kind==='text'){const px=TEXT_PX[item.size];h=Math.round(px*1.5);w=Math.round(Math.max(1,item.text.length)*px*.78)+6;}
+        else if(item.kind==='panel'){w=Number.isFinite(w)?w:160;h=Number.isFinite(h)?h:48;w=Math.max(24,Math.min(widthPx,w));h=Math.max(12,Math.min(heightPx,h));}
+        else{
+            const vertical=!!item.vertical,thick=DECOR_THICKNESS[item.kind],length=vertical?h:w;
+            const size=Math.max(16,Math.min(vertical?heightPx:widthPx,Number.isFinite(length)?length:120));
+            w=vertical?thick:size;h=vertical?size:thick;
+        }
+        w=Math.min(w,widthPx);h=Math.min(h,heightPx);
+        const x=Math.max(0,Math.min(widthPx-w,Math.round(Number(item.x)||0))),y=Math.max(0,Math.min(heightPx-h,Math.round(Number(item.y)||0)));
+        return {x,y,w,h};
+    }
+    function normalizeDecor(list,design){
+        const widthPx=mm(design.width),heightPx=mm(design.height),seen=new Set(),items=[];
+        for(const raw of Array.isArray(list)?list:[]){
+            if(items.length>=DECOR_LIMIT||!raw||!Object.hasOwn(DECOR_KINDS,raw.kind))continue;
+            let id=/^[a-z0-9]{1,10}$/.test(raw.id||'')?raw.id:'';
+            if(!id||seen.has(id)){let n=items.length+1;while(seen.has('d'+n))n++;id='d'+n;}
+            seen.add(id);
+            const item={id,kind:raw.kind};
+            if(raw.kind==='text'){item.text=cleanText(raw.text,DECOR_TEXT_MAX)||'TEXTO';item.size=pick(raw.size,TEXT_SIZES,'m');}
+            if(raw.kind==='groove'||raw.kind==='line')item.vertical=!!raw.vertical;
+            Object.assign(item,decorBox({...raw,...item},widthPx,heightPx));
+            items.push(item);
+        }
+        return items;
+    }
+    // Adds, moves, resizes or edits one decoration item; the result is normalized, so it stays on the front.
+    function addDecor(design,kind,at){
+        if(!Object.hasOwn(DECOR_KINDS,kind)||design.decor.length>=DECOR_LIMIT)return null;
+        const widthPx=mm(design.width),heightPx=mm(design.height);let n=1;while(design.decor.some(item=>item.id==='d'+n))n++;
+        const base={id:'d'+n,kind,text:'INPUT',size:'m',w:kind==='panel'?Math.round(widthPx*.3):Math.round(widthPx*.25),h:kind==='panel'?Math.round(heightPx*.45):3};
+        const box=decorBox({...base,x:0,y:0},widthPx,heightPx);
+        // New items start at the centre, each a little further down and right so they do not stack.
+        const step=(design.decor.length%6)*10;
+        base.x=at?.x??Math.round((widthPx-box.w)/2)+step;base.y=at?.y??Math.round((heightPx-box.h)/2)+step;
+        return {design:normalize({...design,decor:[...design.decor,base]}),id:base.id};
+    }
+    const updateDecor=(design,id,patch)=>normalize({...design,decor:design.decor.map(item=>item.id===id?{...item,...patch}:item)});
+    const removeDecor=(design,id)=>normalize({...design,decor:design.decor.filter(item=>item.id!==id)});
     const sizeOf=(design,key)=>(design.sizes?.[key]||100)/100;
     // The style a knob or button part shows: its own, or the design's general one.
     function styleOf(design,key){
@@ -257,14 +321,14 @@
             const control=spec.controls[key],many=multiple(control);
             for(const index of many?controlElements(design,control):[0]){
                 const blockKey=many?`c:${key}.${index}`:'c:'+key,style=styleOf(design,blockKey),part=controlPart(control,sizeOf(design,blockKey),style);
-                const caption=many?elementLabel(spec,control,index):control.short||control.label;
-                blocks.push({key:blockKey,kind:'control',control:key,element:index,label:many?`${control.label} · ${caption}`:control.label,caption,style,part,elements:[index],sizable:true,
+                const natural=many?elementLabel(spec,control,index):control.short||control.label,caption=design.captions?.[blockKey]||natural;
+                blocks.push({key:blockKey,kind:'control',control:key,element:index,label:many?`${control.label} · ${natural}`:control.label,caption,natural,style,part,elements:[index],sizable:true,
                     w:Math.max(part.w+2*part.ring,captionWidth(caption)),h:part.h+2*part.ring+CAPTION_H});
             }
         }
         for(const key of design.ports){
-            const group=spec.ports[key],cell=group.wide?30:22,count=group.nodes.length;
-            blocks.push({key:'p:'+key,kind:'port',port:key,label:group.label,w:Math.max(count*cell+(count-1)*4+8,captionWidth(group.short||group.label)),h:46});
+            const group=spec.ports[key],cell=group.wide?30:22,count=group.nodes.length,natural=group.short||group.label,caption=design.captions?.['p:'+key]||natural;
+            blocks.push({key:'p:'+key,kind:'port',port:key,label:group.label,caption,natural,w:Math.max(count*cell+(count-1)*4+8,captionWidth(caption)),h:46});
         }
         if(spec.kind==='speaker'&&!spec.noPower)blocks.push(power());
         return blocks;
@@ -348,9 +412,9 @@
     const clampCell=(limits,cell)=>({x:Math.max(0,Math.min(limits.maxX,fine(cell.x))),y:Math.max(0,Math.min(limits.maxY,fine(cell.y)))});
     // Smart guides: while a part is dragged its edges and centre snap to the usable area's edges and
     // centre and to the other parts' edges and centres, within a few pixels; elsewhere it follows the grid.
-    function snapGuides(shape,key,rect,threshold=5){
+    function snapGuides(shape,key,rect,threshold=5,extra=[]){
         const area=shape.area,others=shape.blocks.filter(item=>item.key!==key);
-        const targets=[{x:area.x,y:area.y,w:area.w,h:area.h,area:true},...others];
+        const targets=[{x:area.x,y:area.y,w:area.w,h:area.h,area:true},...others,...extra];
         const solve=(pos,size,axis)=>{
             const start=axis==='x'?'x':'y',length=axis==='x'?'w':'h';
             let best=null;
@@ -365,7 +429,9 @@
         };
         const bx=solve(rect.x,rect.w,'x'),by=solve(rect.y,rect.h,'y');
         const grid=(value,origin)=>origin+Math.round((value-origin)/GRID)*GRID;
-        const x=bx?rect.x+bx.delta:grid(rect.x,area.x),y=by?rect.y+by.delta:grid(rect.y,area.y);
+        // Decoration moves by the pixel; parts follow the grid between guides.
+        const free=key.startsWith('d:');
+        const x=bx?rect.x+bx.delta:free?Math.round(rect.x):grid(rect.x,area.x),y=by?rect.y+by.delta:free?Math.round(rect.y):grid(rect.y,area.y);
         const guides=[];
         // Each guide spans the dragged part and everything that lines up on it.
         const span=(axis,line)=>{
@@ -426,13 +492,22 @@
         const inputs=BASES[design.base]?.inputs;
         return inputs?inputs.map((port,index)=>design.ports.includes(port)?index:-1).filter(index=>index>=0):[];
     }
-    // A style change can change a part's footprint (round keys, levers): it settles like a resize.
-    function restyleBlock(design,key,style){
-        const styles={...design.styles};if(style)styles[key]=style;else delete styles[key];
+    // A change that can change a part's footprint (a style, a longer caption) settles around its centre like a resize.
+    function reshape(design,key,patch){
         const cells=Object.keys(design.layout||{}).length?design.layout:freeze(design);
-        const next={...design,styles,layout:cells},before=blockList(design).find(item=>item.key===key),after=blockList(next).find(item=>item.key===key);
+        const next={...design,...patch,layout:cells},before=blockList(design).find(item=>item.key===key),after=blockList(next).find(item=>item.key===key);
         if(!before||!after||!cells[key])return settle(next,key,cells[key]);
         return settle(next,key,{x:fine(cells[key].x-(after.w-before.w)/2/GRID),y:fine(cells[key].y-(after.h-before.h)/2/GRID)});
+    }
+    function restyleBlock(design,key,style){
+        const styles={...design.styles};if(style)styles[key]=style;else delete styles[key];
+        return reshape(design,key,{styles});
+    }
+    function relabelBlock(design,key,text){
+        const captions={...design.captions},value=cleanText(text,CAPTION_MAX),block=blockList(design).find(item=>item.key===key);
+        if(!block||(block.kind!=='control'&&block.kind!=='port'))return {error:'missing'};
+        if(value&&value!==block.natural)captions[key]=value;else delete captions[key];
+        return reshape(design,key,{captions});
     }
     // What the simulation uses from a design's specifications; null keeps the base unit's own values.
     function ampSpec(design){
@@ -476,8 +551,8 @@
         try{storage?.setItem(STORAGE_KEY,JSON.stringify({version:1,designs:list}));return true;}catch{return false;}
     }
 
-    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
-        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,freeCells,fittedInputs,fittingWidths,validate,
+    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
+        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,relabelBlock,addDecor,updateDecor,removeDecor,freeCells,fittedInputs,fittingWidths,validate,
         ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
 })(globalThis);

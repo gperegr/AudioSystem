@@ -13,6 +13,9 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Equipment designer: input keys and L/R gain knobs are individual parts, each placed, sized and styled on its own. The power switch and screens can be resized too.
 - Equipment designer: more looks: six new knob styles, five new button styles (round, chrome dome, soft rubber, key with LED, lever), four new power switches (metal toggle, ring push button, key with LED, slide switch) and three new meters (single VU with two needles, vertical bars, LED dots). In **Acabamento** a selected part can take its own style instead of the general one.
 - Equipment designer: smart alignment guides. While a part is dragged, magenta lines show when it lines up with the centre or edges of the usable area or with another part's edges or centre, and it snaps there to the exact pixel. Hold Alt to drop without guides.
+- Equipment designer: editable legends. Rename any key, knob or socket (for example **Linha 1** to **TUNER**, **CD** or **TAPE**); a key that shows its own legend shows the new one.
+- Equipment designer: decoration on the front: recessed panels, grooves, printed lines and free text (such as INPUT, STEREO or MADE IN…) in three sizes, behind the parts and placed anywhere by the pixel with the same alignment guides.
+- Equipment designer: brand logo in five typefaces (modern, serif, script, technical, extended), printed, engraved, embossed or on a metal plate.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.

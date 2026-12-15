@@ -203,3 +203,29 @@ test('smart guides snap a dragged part to the area and to other parts, keeping e
     assert.equal(E.layout(E.normalize(moved.design)).blocks.find(block=>block.key==='p:phones').x,phones.x+3);
     assert.equal(E.normalize({...design,layout:{'c:volume':{x:1.3,y:0}}}).layout['c:volume'],undefined,'not on a 1/8 cell');
 });
+test('captions, decoration and the logo stay in range',()=>{
+    const design=E.normalize(E.defaults('integrated'));
+    const renamed=E.relabelBlock(design,'c:sources.0','  Tuner<b>muito longo demais ');
+    assert(!renamed.error);
+    assert.equal(renamed.design.captions['c:sources.0'],'Tunerbmuito');
+    assert.equal(E.blockList(E.normalize(renamed.design)).find(block=>block.key==='c:sources.0').caption,'Tunerbmuito');
+    assert.deepEqual(E.relabelBlock(renamed.design,'c:sources.0','').design.captions,{},'an empty legend goes back to the natural one');
+    assert.equal(E.relabelBlock(design,'power','X').error,'missing','only keys, knobs and sockets take a legend');
+    assert.deepEqual(E.normalize({...design,captions:{'c:laser':'X','p:line0':'CD'}}).captions,{'p:line0':'CD'});
+    // Decoration: clamped to the front, a fixed number of items, unique ids.
+    const W=E.mm(design.width),H=E.mm(design.height);
+    const decor=E.normalize({...design,decor:[{kind:'panel',x:-50,y:9999,w:99999,h:5},{kind:'groove',vertical:true,x:3,y:3,h:9999},{kind:'text',text:'<STEREO>',size:'xl'},{kind:'laser'},
+        ...Array.from({length:20},()=>({kind:'line',id:'same'}))]}).decor;
+    assert.equal(decor.length,E.DECOR_LIMIT);
+    assert.deepEqual(decor[0],{id:'d1',kind:'panel',x:0,y:H-12,w:W,h:12});
+    assert.deepEqual(decor[1].w,3);assert.equal(decor[1].h,H);
+    assert.equal(decor[2].text,'STEREO');assert.equal(decor[2].size,'m');
+    assert.equal(new Set(decor.map(item=>item.id)).size,decor.length,'ids are unique');
+    const added=E.addDecor(design,'text');assert.equal(added.design.decor.length,1);
+    assert.equal(E.removeDecor(added.design,added.id).decor.length,0);
+    assert.equal(E.updateDecor(added.design,added.id,{x:-20}).decor[0].x,0);
+    // Logo: a wider typeface or a metal plate makes the nameplate wider.
+    const plate=width=>E.blockList(E.normalize({...design,brand:'AURELIO',logo:width})).find(block=>block.key==='nameplate').w;
+    assert(plate({font:'wide',style:'plate'})>plate({font:'sans',style:'printed'}));
+    assert.deepEqual(E.normalize({...design,logo:{font:'comic',style:'neon'}}).logo,{font:'sans',style:'printed'});
+});

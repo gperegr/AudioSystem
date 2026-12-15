@@ -84,11 +84,12 @@ const root=path.resolve(__dirname,'..');
         });
         assert(free,'some part has free room');
         let from=await centre(free.key),to=await cellPoint(free.key,free.cell);
-        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});
+        // Alt drops without guides, so the part lands exactly on the cell under the pointer.
+        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.keyboard.down('Alt');await page.mouse.move(to.x,to.y,{steps:8});
         assert.equal(await page.locator('.designer-ghost.is-free').count(),1,'a free drop shows a green ghost');
         assert.match(await page.locator('.designer-ghost.is-free').textContent(),/Solte aqui/);
         assert.equal(await page.locator('.equipment-designer-preview.is-arranging .designer-area').count(),1,'the usable area is outlined while dragging');
-        await page.mouse.up();await settle();
+        await page.mouse.up();await page.keyboard.up('Alt');await settle();
         let state=await draft();
         assert.deepEqual(state.layout[free.key],free.cell,'the part lands on its grid cell');
         assert.equal(Object.keys(state.layout).length,9,'every part keeps its cell once one is moved');
@@ -162,6 +163,29 @@ const root=path.resolve(__dirname,'..');
         assert.deepEqual((await draft()).layout,{},'Auto-organizar returns every part to the automatic arrangement');
         for(const key of ['p:phono','p:line2'])if(await dialog.locator(`.designer-parts [data-designer-remove="${key}"]`).count())await dialog.locator(`.designer-parts [data-designer-remove="${key}"]`).click();
 
+        // Legends: an input key can be renamed; the key itself shows the new legend.
+        await handle('c:sources.0').click();await settle();
+        await dialog.locator('input[data-designer-caption]').fill('tuner');await dialog.locator('input[data-designer-caption]').press('Enter');await settle();
+        assert.deepEqual((await draft()).captions,{'c:sources.0':'tuner'});
+        assert.equal(await page.locator('.designer-blueprint [data-block="c:sources.0"] .blueprint-caption').textContent(),'tuner','the blueprint shows the new legend');
+        assert.equal((await page.locator('.equipment-designer-preview .device-node [data-block="c:sources.0"] button').textContent()).trim(),'tuner','the key shows the new legend');
+        // Decoration: free text added from the list, edited, moved freely and removed.
+        await dialog.locator('[data-decor-add="text"]').click();await settle();
+        await dialog.locator('input[data-decor-text]').fill('STEREO');await settle();
+        let decor=(await draft()).decor;
+        assert.equal(decor.length,1);assert.equal(decor[0].text,'STEREO');
+        assert.equal(await page.locator('.equipment-designer-preview .device-node .designed-decor-item.is-text').textContent(),'STEREO','the front shows the text');
+        from=await centre('d:'+decor[0].id);
+        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.keyboard.down('Alt');await page.mouse.move(from.x-37,from.y+11,{steps:6});await page.mouse.up();await page.keyboard.up('Alt');await settle();
+        const movedDecor=(await draft()).decor[0];
+        assert(movedDecor.x<decor[0].x-10&&movedDecor.y>decor[0].y,'decoration moves by the pixel');
+        await handle('d:'+decor[0].id).focus();await page.keyboard.press('Delete');await settle();
+        assert.equal((await draft()).decor.length,0,'Delete removes the decoration');
+        await dialog.locator('[data-decor-add="groove"]').click();await settle();
+        await dialog.locator('[data-designer-align="bottom"]').click();await settle();
+        decor=(await draft()).decor;
+        assert.equal(decor[0].kind,'groove');
+
         // 3. Specifications: this preamp has no headphone socket, so there is nothing to set yet.
         await dialog.locator('[data-designer-next]').click();
         assert.equal(await page.evaluate(()=>__signal.designerState().phase),2);
@@ -193,9 +217,9 @@ const root=path.resolve(__dirname,'..');
         });
         assert(finishMove,'some part has free room');
         from=await centre(finishMove.key);to=await cellPoint(finishMove.key,finishMove.cell);
-        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});
+        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.keyboard.down('Alt');await page.mouse.move(to.x,to.y,{steps:8});
         assert.equal(await page.locator('.designer-ghost.is-free').count(),1,'dragging works in the finish step');
-        await page.mouse.up();await settle();
+        await page.mouse.up();await page.keyboard.up('Alt');await settle();
         assert.deepEqual((await draft()).layout[finishMove.key],finishMove.cell,'the part moves in the finish step');
         await assertNoOverlap('after a move in the finish step');
         await dialog.locator('[data-designer-view="blueprint"]').click();await settle();

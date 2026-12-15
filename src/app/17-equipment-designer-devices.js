@@ -27,11 +27,15 @@
             const segments=kind==='ledDots'?10:12;
             return ['L','R'].map((channel,index)=>`<div class="designed-led-row" data-designed-led="${index}"><b>${channel}</b>${'<i></i>'.repeat(segments)}</div>`).join('');
         }
+        function* designTextNodes(node){
+            const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT,{acceptNode:text=>text.textContent.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
+            while(walker.nextNode())yield walker.currentNode;
+        }
         function applyEquipmentDesign(el,design){
             const spec=EquipmentDesigner.BASES[design.base],shape=EquipmentDesigner.layout(design);
             const material=EquipmentDesigner.materialsFor(design.base)[design.material];
             el.classList.add('designed-device','designed-'+spec.kind);
-            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,screenColor:design.screen.color,designGrille:design.grille});
+            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,screenColor:design.screen.color,designGrille:design.grille,logoFont:design.logo.font,logoStyle:design.logo.style});
             // Hardware.layout pins the base chassis size inline; the design replaces it there.
             for(const [name,value] of [['width',shape.widthPx],['height',shape.heightPx]]){
                 el.style.setProperty('--designed-'+name,value+'px');el.style.setProperty('--chassis-'+name,value+'px');
@@ -52,6 +56,17 @@
                 Object.assign(node.style,{left:block.x+'px',top:block.y+'px',width:block.w+'px',height:block.h+'px'});
                 node.append(...content);face.appendChild(node);return node;
             };
+            // Decoration sits behind the parts: recessed panels, grooves, printed lines and free text.
+            if(design.decor.length){
+                const decor=make('designed-decor');decor.setAttribute('aria-hidden','true');
+                for(const item of design.decor){
+                    const node=make(`designed-decor-item is-${item.kind}${item.vertical?' is-vertical':''}`);node.dataset.decor=item.id;
+                    Object.assign(node.style,{left:item.x+'px',top:item.y+'px',width:item.w+'px',height:item.h+'px'});
+                    if(item.kind==='text'){node.textContent=item.text;node.dataset.size=item.size;node.setAttribute('translate','no');}
+                    decor.appendChild(node);
+                }
+                face.appendChild(decor);
+            }
             // Every element of each control, indexed before any of them moves into the new front.
             const controlNodes=new Map(Object.entries(spec.controls).map(([key,control])=>[key,[...el.querySelectorAll(control.selector)].map((node,index)=>({node,index:node.dataset.integratedSource!==undefined?Number(node.dataset.integratedSource):index}))]));
             for(const block of shape.blocks){
@@ -69,13 +84,17 @@
                     });
                     const node=blockNode(block,[parts,caption(block.caption)]);node.dataset.control=block.control;if(block.style)node.dataset.partStyle=block.style;
                     // A key that shows its own legend needs no caption under it; round keys and levers keep it.
-                    if(control.button&&!EquipmentDesigner.BUTTON_SHAPES[block.style]&&nodes.every(item=>item.textContent.trim()))node.classList.add('has-own-label');
+                    if(control.button&&!EquipmentDesigner.BUTTON_SHAPES[block.style]&&nodes.every(item=>item.textContent.trim())){
+                        node.classList.add('has-own-label');
+                        // A renamed key shows the new legend on the key itself.
+                        if(block.caption!==block.natural)nodes.forEach(item=>{const texts=[...designTextNodes(item)];texts.forEach((text,index)=>{text.textContent=index?'':block.caption;});item.setAttribute('translate','no');});
+                    }else if(block.caption!==block.natural)node.setAttribute('translate','no');
                 }else if(block.kind==='port'){
                     const group=spec.ports[block.port],sockets=group.nodes.map(node=>el.querySelector(`.port[data-node="${node}"]`)).filter(Boolean);
                     if(!sockets.length)continue;
                     const row=make('designed-port-row');
                     sockets.forEach(socket=>{const cell=make('designed-port','span');cell.appendChild(socket);if(socket.dataset.channel){const mark=make('designed-port-channel','small');mark.textContent=socket.dataset.channel;cell.appendChild(mark);}row.appendChild(cell);});
-                    const node=blockNode(block,[row,caption(group.short||group.label)]);node.dataset.portGroup=block.port;node.title=group.label;
+                    const node=blockNode(block,[row,caption(block.caption)]);node.dataset.portGroup=block.port;node.title=group.label;if(block.caption!==block.natural)node.setAttribute('translate','no');
                 }else if(block.kind==='power'){
                     const power=el.querySelector('.power-control-panel');if(!power)continue;
                     const button=power.querySelector('.power-btn');if(button){sized(button,block.switch.w,block.switch.h);if(button.dataset.rockerAxis)button.dataset.rockerAxis=design.power==='powerHorizontal'?'horizontal':'vertical';}
