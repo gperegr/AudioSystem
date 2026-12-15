@@ -60,7 +60,10 @@ Use `var(--font-ui, "Inter", sans-serif)`. Existing styles use section headings 
 | Expandable group | `.settings-group`, `.signal-history-panel` | Use `details`/`summary`, a clear title, an open-state indicator, and keyboard focus. |
 | Card | `.model-specs`, `.sonic-signature-panel`, `.settings-group` | Use `--ui-panel` for the surface, `--ui-text` for headings, and `--ui-secondary` for supporting text. |
 | Dialog | `.app-confirm-dialog`, `.tutorial-dialog` | Reuse the existing dialog flow with a title, clear primary action, cancellation, and focus management. |
+| Step editor | `.equipment-designer-dialog` (`styles/equipment-designer.css`) | A wide `.app-confirm-dialog` with numbered step buttons (`aria-current`), a live preview stage (`.equipment-preview-world`, scaled to fit) beside the form, choice chips (`.designer-option`, `aria-pressed`, disabled when unavailable), native checkboxes for parts, and a polite status line that carries validation. Save stays disabled while the status shows an error. |
 | Chart and legend | `.spectrum-panel`, `#audio-spectrum` | Distinguish series by legend and color; use tokens for surfaces and axes and retain contrast across all palettes. |
+
+The catalog's **Meus equipamentos** group (`.designer-catalog`) starts with a dashed **Criar equipamento** button tile; saved designs are ordinary catalog items (`data-template="design:<id>"`) with an edit button in the corner. The group follows search and hides while a category is selected.
 
 Favorites use an unoutlined star. The off state has a lighter fill; the selected state uses a darker fill in the palette accent. Selected equipment and hover use distinct highlight colors. Multi-selection opens no floating properties panel.
 

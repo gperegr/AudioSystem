@@ -1,5 +1,7 @@
 /* Create and initialize equipment instances and their audio graphs. */
-        function createDevice(type, x, y, requestedId=null, previewOnly=false) {
+        function createDevice(type, x, y, requestedId=null, previewOnly=false, requestedDesign=null) {
+            const designed=resolveDesignedType(type,requestedDesign);if(!designed)return null;
+            type=designed.type;const design=designed.design;
             if(type==='pendantLamp')return createPendantLamp(x,y,requestedId,previewOnly);
             if(WALL_LAMP_TYPES[type])return createWallLamp(type,x,y,requestedId,previewOnly);
             if(!previewOnly)initAudio();
@@ -241,9 +243,10 @@
             Hardware.fasteners(el);
             world.appendChild(el);
             prepareDeviceArtwork({type,el});
-            if(previewOnly){renderDevicePreview({type,el});EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);el.classList.add('catalog-placement-preview');const placementLabel=document.createElement('span');placementLabel.className='catalog-placement-label';el.appendChild(placementLabel);el.hidden=true;el.inert=true;el.removeAttribute('id');el.setAttribute('aria-hidden','true');return {id:'catalog-preview',type,el};}
+            if(design)applyEquipmentDesign(el,design);
+            if(previewOnly){renderDevicePreview({type,el});EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);if(design)labelDesignedDevice(el,design);el.classList.add('catalog-placement-preview');const placementLabel=document.createElement('span');placementLabel.className='catalog-placement-label';el.appendChild(placementLabel);el.hidden=true;el.inert=true;el.removeAttribute('id');el.setAttribute('aria-hidden','true');return {id:'catalog-preview',type,el};}
 
-            const dev = { id, type, el, nodes: {}, state: { volume: 0.8, bass: 0, treble: 0, eq: [0, 0, 0, 0, 0] }, powered: true };
+            const dev = { id, type, el, design, nodes: {}, state: { volume: 0.8, bass: 0, treble: 0, eq: [0, 0, 0, 0, 0] }, powered: true };
             const placement = appState.project.restoringProject?{
                 x:Math.max(sceneSideInset(),Math.min(world.offsetWidth-el.offsetWidth-sceneSideInset(),x)),
                 y:Math.max(0,Math.min(maxEquipmentBottom()-el.offsetHeight,y))
@@ -759,6 +762,7 @@
             if(type==='hardwareDemo')Hardware.bindDemo(dev);
             Hardware.mount(dev);
             EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);
+            if(design)labelDesignedDevice(el,design);
             if(!FURNITURE_TYPES[type]) setupAudioMeters(dev);
             animateDevicePower(dev);
             selectDevice(id);
@@ -768,5 +772,6 @@
             }
             mountDisplayLight(dev);
             wakeVisuals();
+            return dev;
         }
 

@@ -6,7 +6,7 @@ const globals=require('globals');
 
 // Globals that one classic script defines for the others.
 const shared=Object.fromEntries([
-    'AppErrors','AudioSystemLanguage','Hardware','GuidedAccess','SpotifyCoverflow','RoomScenes','EquipmentBrands','BrandLettering',
+    'AppErrors','AudioSystemLanguage','Hardware','GuidedAccess','SpotifyCoverflow','RoomScenes','EquipmentBrands','EquipmentDesigner','BrandLettering',
     'AudioAdapterDesign','CatalogEquipmentIcons','ApplicationState','EquipmentAcoustics','MenuMusic','SignalHistory','OrthogonalCables',
     'Aurenne220Panel','AudioInterfaces','DesktopLayout',
     'AudioInterfaceDesign','AudioSystemApplicationState','AudioLabMenuMusic','Spotify','PhysicalScale',

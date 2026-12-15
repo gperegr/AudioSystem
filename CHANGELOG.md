@@ -5,6 +5,7 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 ## [Unreleased]
 
 ### Added
+- Equipment designer: build your own unit from seven types (CD source, preamplifier, integrated, power and headphone amplifiers, active and passive speakers). In four steps with a live preview, choose its size from real front widths and heights, the finish, which controls and screens it has and how they look (knobs, keys, power switch, needle VU, LED bars or display in five colours; drivers and grille for speakers), and which inputs and outputs it fits. Options that would not fit the front are unavailable. Designs keep the signal rules of their type, are kept in **My equipment** in the catalog for every project, and travel inside exported project files.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.

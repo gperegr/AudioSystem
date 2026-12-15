@@ -63,7 +63,7 @@
             for(const dev of devices){
                 const record=signalHistoryRecords.get(dev.id),row=document.createElement('article');row.className='signal-history-device';
                 const name=document.createElement('button');name.type='button';name.className='signal-history-name';
-                name.textContent=signalHistoryText(DEVICE_NAMES[dev.type]||dev.type);name.onclick=()=>selectDevice(dev.id);
+                name.textContent=signalHistoryText(dev.design?designDisplayName(dev.design):DEVICE_NAMES[dev.type]||dev.type);name.onclick=()=>selectDevice(dev.id);
                 row.appendChild(name);record.row=row;
                 for(const io of ['in','out']){
                     const line=document.createElement('div');line.className='signal-history-reading';line.dataset.direction=io;

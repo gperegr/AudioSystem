@@ -30,6 +30,8 @@ const sections = [
     '16-cable-routing-and-live-visuals.js',
     '16-equipment-ambience.js','16-visual-quality.js',
     '17-spotify-objects.js',
+    '17-equipment-designer-devices.js',
+    '17-equipment-designer-editor.js',
     '18-project-storage.js',
     '19-settings-ui.js',
     '20-home-menu.js',

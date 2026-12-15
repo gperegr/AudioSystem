@@ -6,6 +6,7 @@ These standalone classic scripts provide focused features used by the applicatio
 - `audio-interfaces.js`: audio-interface device behavior.
 - `equipment-brands.js`: ten fictional manufacturers, original SVG logos, model assignments for all audio devices, accessible/catalog identities, and one-time placement of maker printing on clear physical surfaces. Type IDs, electrical ratings, audio behavior, and saved-project data remain independent of branding. Rebuild its SVG assets, visual brand book, and full model reference with `node tools/build-brand-assets.cjs`; use `--check` to verify them.
 - `application-state.js`: project, canvas, audio, preferences, and interface state domains, with named actions and a compatibility facade for tests and gradual migration.
+- `equipment-designer.js`: the bounded option space for user-built equipment (base types, front sizes in millimetres, finishes, control and screen styles, fitted parts), validation, layout estimates and the personal library in `localStorage`. The application side (`../app/17-equipment-designer-devices.js`, `../app/17-equipment-designer-editor.js`) builds the units, the catalog group and the step editor; see `docs/adr/0002-designed-equipment.md`.
 - `guided-access.js`: guided tutorial and example setups.
 - `spotify-coverflow.js`: Spotify authorization, albums, and playback.
 

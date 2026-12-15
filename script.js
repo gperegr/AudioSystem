@@ -4705,7 +4705,7 @@ const Hardware = (() => {
             for(const dev of devices){
                 const record=signalHistoryRecords.get(dev.id),row=document.createElement('article');row.className='signal-history-device';
                 const name=document.createElement('button');name.type='button';name.className='signal-history-name';
-                name.textContent=signalHistoryText(DEVICE_NAMES[dev.type]||dev.type);name.onclick=()=>selectDevice(dev.id);
+                name.textContent=signalHistoryText(dev.design?designDisplayName(dev.design):DEVICE_NAMES[dev.type]||dev.type);name.onclick=()=>selectDevice(dev.id);
                 row.appendChild(name);record.row=row;
                 for(const io of ['in','out']){
                     const line=document.createElement('div');line.className='signal-history-reading';line.dataset.direction=io;
@@ -7386,7 +7386,9 @@ const Hardware = (() => {
             };
             refreshP220Inspector(dev);
         }
-        function createDevice(type, x, y, requestedId=null, previewOnly=false) {
+        function createDevice(type, x, y, requestedId=null, previewOnly=false, requestedDesign=null) {
+            const designed=resolveDesignedType(type,requestedDesign);if(!designed)return null;
+            type=designed.type;const design=designed.design;
             if(type==='pendantLamp')return createPendantLamp(x,y,requestedId,previewOnly);
             if(WALL_LAMP_TYPES[type])return createWallLamp(type,x,y,requestedId,previewOnly);
             if(!previewOnly)initAudio();
@@ -7628,9 +7630,10 @@ const Hardware = (() => {
             Hardware.fasteners(el);
             world.appendChild(el);
             prepareDeviceArtwork({type,el});
-            if(previewOnly){renderDevicePreview({type,el});EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);el.classList.add('catalog-placement-preview');const placementLabel=document.createElement('span');placementLabel.className='catalog-placement-label';el.appendChild(placementLabel);el.hidden=true;el.inert=true;el.removeAttribute('id');el.setAttribute('aria-hidden','true');return {id:'catalog-preview',type,el};}
+            if(design)applyEquipmentDesign(el,design);
+            if(previewOnly){renderDevicePreview({type,el});EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);if(design)labelDesignedDevice(el,design);el.classList.add('catalog-placement-preview');const placementLabel=document.createElement('span');placementLabel.className='catalog-placement-label';el.appendChild(placementLabel);el.hidden=true;el.inert=true;el.removeAttribute('id');el.setAttribute('aria-hidden','true');return {id:'catalog-preview',type,el};}
 
-            const dev = { id, type, el, nodes: {}, state: { volume: 0.8, bass: 0, treble: 0, eq: [0, 0, 0, 0, 0] }, powered: true };
+            const dev = { id, type, el, design, nodes: {}, state: { volume: 0.8, bass: 0, treble: 0, eq: [0, 0, 0, 0, 0] }, powered: true };
             const placement = appState.project.restoringProject?{
                 x:Math.max(sceneSideInset(),Math.min(world.offsetWidth-el.offsetWidth-sceneSideInset(),x)),
                 y:Math.max(0,Math.min(maxEquipmentBottom()-el.offsetHeight,y))
@@ -8146,6 +8149,7 @@ const Hardware = (() => {
             if(type==='hardwareDemo')Hardware.bindDemo(dev);
             Hardware.mount(dev);
             EquipmentBrands.mount(el,type,DEVICE_NAMES[type]);
+            if(design)labelDesignedDevice(el,design);
             if(!FURNITURE_TYPES[type]) setupAudioMeters(dev);
             animateDevicePower(dev);
             selectDevice(id);
@@ -8155,6 +8159,7 @@ const Hardware = (() => {
             }
             mountDisplayLight(dev);
             wakeVisuals();
+            return dev;
         }
 
         const powerOnAnimations=new WeakMap();
@@ -9756,7 +9761,7 @@ const Hardware = (() => {
             try{
                 for(const {saved,audio} of entry.records){
                     if(appState.project.devices[saved.id])continue;
-                    createDevice(saved.type,saved.x,saved.y,saved.id);const dev=appState.project.devices[saved.id];if(!dev)throw new Error('Não foi possível restaurar o equipamento removido.');
+                    createDevice(saved.type,saved.x,saved.y,saved.id,false,saved.design||null);const dev=appState.project.devices[saved.id];if(!dev)throw new Error('Não foi possível restaurar o equipamento removido.');
                     applySavedDevice(dev,saved);dev.fileName=saved.fileName||'';dev.trackTitle=saved.trackTitle||'';dev.demoOffset=Math.max(0,Number(saved.position)||0);
                     if(audio instanceof Blob){try{const bytes=await audio.arrayBuffer(),metadata=dev.type==='streamIntegrated'?readStreamMetadata(bytes):null;dev.audioBuffer=await appState.audio.context.decodeAudioData(bytes);dev.mediaBlob=audio;dev.mediaKey=saved.mediaKey;dev.fileOffset=Math.max(0,Math.min(Number(saved.position)||0,dev.audioBuffer.duration));if(metadata)dev.setStreamMetadata(metadata);}catch{dev.fileMessage='Recarregue o arquivo de áudio para continuar.';}}
                 }
@@ -10004,7 +10009,8 @@ const Hardware = (() => {
             const names = DEVICE_NAMES;
             const equipmentName=names[dev.type]||dev.el.querySelector('.device-header > span')?.textContent.trim()||dev.type;
             const branded=!!EquipmentBrands.get(dev.type)&&!EquipmentBrands.unprinted(dev.type);
-            setInspectorHeading(branded?EquipmentBrands.name(dev.type):equipmentName,branded?equipmentName:'');
+            if(dev.design)setInspectorHeading(designDisplayName(dev.design),EquipmentDesigner.BASES[dev.design.base].label);
+            else setInspectorHeading(branded?EquipmentBrands.name(dev.type):equipmentName,branded?equipmentName:'');
             refreshInspectorDeviceState(dev);
 
             const hasPowerControl = !!dev.el.querySelector('.power-btn');
@@ -10597,6 +10603,7 @@ const Hardware = (() => {
         function portSignalsMarkup(dev){
             const groups=new Map();
             dev.el.querySelectorAll('.port').forEach(port=>{
+                if(port.closest('.designed-original'))return; // a designed unit lists only the connections it fits
                 const node=port.dataset.node||'',io=port.dataset.io,signal=getPortSignal(port),format=port.dataset.format||(/^rca/.test(port.dataset.type)?'RCA':({p10:'P10 TRS estéreo',p2:'P2 estéreo',wire:'Bornes +/−'}[port.dataset.type]||port.dataset.type)),base=node.replace(/[LR]$/,'');
                 const key=[io,base,format,signal].join(':');
                 if(!groups.has(key))groups.set(key,{port,io,node:base,signal,format,channels:[]});
@@ -10717,7 +10724,7 @@ const Hardware = (() => {
             const risk=compatibility?.damageRisk,dev=appState.project.devices[risk?.deviceId];
             if(!dev)return;
             if(dev.state.damage){await showAppDialog({title:'Equipamento danificado',message:'Este equipamento já está danificado. Substitua-o por outro do catálogo.'});return;}
-            const name=DEVICE_NAMES[dev.type]||'Equipamento';
+            const name=dev.design?designDisplayName(dev.design):DEVICE_NAMES[dev.type]||'Equipamento';
             const accepted=await showAppDialog({title:`${name} · risco de dano`,message:`${risk.reason}\n\nCancelar mantém o equipamento intacto. Confirmar simula a ligação energizada e danifica este equipamento no projeto. O cabo incompatível não será instalado.`,acceptLabel:'Simular dano',requireChoice:true});
             if(!accepted)return;
             applyDeviceDamage(dev,'speaker-level-overload');
@@ -11309,7 +11316,7 @@ const Hardware = (() => {
                 dev.el.dataset.connection = isConnected ? 'connected' : 'disconnected';
                 dev.el.dataset.signal = hasSignal ? 'ativo' : 'sem sinal';
                 updateStereoPowerMeters(dev);
-                const deviceName = EquipmentBrands.name(dev.type,DEVICE_NAMES[dev.type] || dev.type);
+                const deviceName = deviceDisplayName(dev);
                 const powerLabel = dev.el.dataset.power === 'n/a' ? 'energia não aplicável' : (dev.powered ? 'ligado' : 'sem energia');
                 dev.el.setAttribute('aria-label', `${deviceName}, ${powerLabel}, ${isConnected ? 'conectado' : 'desconectado'}, ${hasSignal ? 'com sinal' : 'sem sinal'}`);
             });
@@ -11451,6 +11458,7 @@ const Hardware = (() => {
             updateReceiverRadioDisplays(performance.now());
             updateCustomPowerDisplays(performance.now());
             updateAurenneDisplays(performance.now());
+            updateDesignedScreens(performance.now());
 
             // Simulação física de cabo com alta densidade e amortecimento de borracha
             if (isPatching && tempCableEl && startPort && dragPhysics.activeTarget) {
@@ -11529,10 +11537,13 @@ const Hardware = (() => {
             ['.stream-screen','#b9d8e6'],['.bt-display','#6fd0ff'],['.integrated-green-window','#7dffa0'],
             ['.integrated-gauge,.extra-vu,.poweramp-meter,.bias-meter','#ffc46b']
         ];
+        const DESIGNED_SCREEN_LIGHT={amber:'#ffc46b',blue:'#7fd0ff',green:'#7dffa0',white:'#e8f2ff',red:'#ff7a6b'};
         function mountDisplayLight(dev){
             const el=dev?.el;if(!el?.isConnected)return;
             el.querySelectorAll(':scope > :is(.display-halo,.display-spill)').forEach(node=>node.remove());
             const found=[];
+            // A designed unit's screen glows in the colour its owner chose.
+            el.querySelectorAll('.designed-screen').forEach(node=>found.push([node,DESIGNED_SCREEN_LIGHT[el.dataset.screenColor]||'#ffc46b']));
             for(const [selector,color] of DISPLAY_LIGHT_SOURCES)el.querySelectorAll(selector).forEach(node=>{if(!found.some(([other])=>other.contains(node)||node.contains(other)))found.push([node,color]);});
             if(!found.length)return;
             const box=el.getBoundingClientRect(),scale=box.width/(el.offsetWidth||1)||1;
@@ -11702,6 +11713,313 @@ const Hardware = (() => {
         }
         function scheduleSpotifyVolume(){if(spotifyVolumeTimer)return;spotifyVolumeTimer=setTimeout(()=>{spotifyVolumeTimer=0;const dev=appState.project.devices[spotifyPlayingTurntable],target=dev&&dev.state.playing?spotifyPathVolume(dev):0;spotifyVolume+=Math.max(-.08,Math.min(.08,target-spotifyVolume));if(Math.abs(spotifyVolume-target)<.004)spotifyVolume=target;SpotifyCoverflow.setPlaybackVolume(spotifyVolume).catch(()=>{});if(spotifyPlayingTurntable&&Math.abs(spotifyVolume-target)>.004)scheduleSpotifyVolume();},100);}
         setInterval(()=>{if(spotifyPlayingTurntable)scheduleSpotifyVolume();},240);
+        // The base unit keeps its audio graph, state and bindings. The design moves the parts it fits
+        // into a new front, restyles them and hides the rest, so the signal rules stay those of the base.
+        let designStorage=null;try{designStorage=localStorage;}catch{}
+        const designLibrary=new Map(EquipmentDesigner.readLibrary(designStorage).map(design=>[design.id,design]));
+        const designDisplayName=design=>[design.brand,design.name].filter(Boolean).join(' ');
+        const deviceDisplayName=dev=>dev.design?designDisplayName(dev.design):EquipmentBrands.name(dev.type,DEVICE_NAMES[dev.type]||dev.type);
+        // Resolves a catalogue template ("design:<id>") or an explicit design into the base type.
+        function resolveDesignedType(type,design){
+            if(typeof type==='string'&&type.startsWith('design:')){design=designLibrary.get(type.slice(7));if(!design)return null;}
+            if(!design)return {type,design:null};
+            design=EquipmentDesigner.normalize(design);
+            return {type:EquipmentDesigner.BASES[design.base].type,design};
+        }
+        function rememberDesign(design){
+            const normalized=EquipmentDesigner.normalize(design);
+            if(!normalized.id||designLibrary.has(normalized.id)||designLibrary.size>=EquipmentDesigner.LIBRARY_LIMIT)return;
+            designLibrary.set(normalized.id,normalized);EquipmentDesigner.writeLibrary(designStorage,[...designLibrary.values()]);
+            renderDesignCatalog();
+        }
+        const designVuTicks=[-48,-24,0,24,48].map(angle=>{const r=Math.PI*(angle-90)/180,x=50+Math.cos(r)*40,y=58+Math.sin(r)*40,x2=50+Math.cos(r)*35,y2=58+Math.sin(r)*35;return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;}).join('');
+        function designedScreenMarkup(kind){
+            if(kind==='vu')return ['L','R'].map((channel,index)=>`<svg viewBox="0 0 100 64" aria-hidden="true"><path class="designed-vu-arc" d="M15.4 38A40 40 0 0 1 84.6 38"/><path class="designed-vu-red" d="M72.7 25.5A40 40 0 0 1 84.6 38"/><g class="designed-vu-ticks">${designVuTicks}</g><text x="50" y="46">VU ${channel}</text><line class="designed-vu-needle" data-designed-needle="${index}" x1="50" y1="58" x2="50" y2="16" transform="rotate(-48 50 58)"/><circle cx="50" cy="58" r="3.2"/></svg>`).join('');
+            return ['L','R'].map((channel,index)=>`<div class="designed-led-row" data-designed-led="${index}"><b>${channel}</b>${'<i></i>'.repeat(12)}</div>`).join('');
+        }
+        function applyEquipmentDesign(el,design){
+            const spec=EquipmentDesigner.BASES[design.base],shape=EquipmentDesigner.layout(design);
+            const material=EquipmentDesigner.materialsFor(design.base)[design.material];
+            el.classList.add('designed-device','designed-'+spec.kind);
+            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,designRows:String(shape.rows),screenColor:design.screen.color,designGrille:design.grille});
+            // Hardware.layout pins the base chassis size inline; the design replaces it there.
+            for(const [name,value] of [['width',shape.widthPx],['height',shape.heightPx]]){
+                el.style.setProperty('--designed-'+name,value+'px');el.style.setProperty('--chassis-'+name,value+'px');
+                for(const property of [name,'min-'+name,'max-'+name])el.style.setProperty(property,value+'px','important');
+            }
+            const kept=':is(.lighting-incident-overlay,.contact-shadow,.display-halo,.display-spill)';
+            const originals=[...el.children].filter(child=>!child.matches(kept));
+            const face=document.createElement('section');face.className='designed-face';
+            const make=(className,tag='div')=>{const node=document.createElement(tag);node.className=className;return node;};
+            const caption=text=>{const node=make('designed-caption','span');node.textContent=text;return node;};
+            // Controls: the real elements move, keeping their bindings; the design sets their models.
+            const plan=EquipmentDesigner.arrangement(design),controls=make('designed-controls'),lowerControls=make('designed-controls designed-controls-lower');
+            design.controls.forEach(key=>{
+                const control=spec.controls[key],nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node));
+                if(!nodes.length)return;
+                const group=make('designed-control'),parts=make('designed-control-parts');group.dataset.control=key;
+                nodes.forEach(node=>{
+                    if(control.knob){node.dataset.interfaceKnob=design.knob;node.dataset.controlWidth=node.dataset.controlHeight=String(control.size);node.classList.toggle('designed-knob-large',control.size>=56);}
+                    if(control.button&&!node.classList.contains('cd-tray'))node.dataset.buttonModel=design.button;
+                    parts.appendChild(node);
+                });
+                group.append(parts,caption(control.short||control.label));(plan.bottom.includes(key)?lowerControls:controls).appendChild(group);
+            });
+            const power=el.querySelector('.power-control-panel');
+            if(power){
+                const button=power.querySelector('.power-btn'),size={power:[22,34],powerHorizontal:[34,22],chromeLever:[26,26]}[spec.kind==='rack'?design.power:'power'];
+                if(button){button.dataset.controlWidth=String(size[0]);button.dataset.controlHeight=String(size[1]);}
+                power.classList.add('designed-power');
+            }
+            let screen=null;
+            if(design.screen.kind==='readout'&&spec.readout){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}
+            else if(design.screen.kind==='vu'||design.screen.kind==='led'){screen=make(`designed-screen designed-${design.screen.kind}`);screen.innerHTML=designedScreenMarkup(design.screen.kind);screen.setAttribute('aria-hidden','true');}
+            // Connections: the base's real sockets, grouped and labelled.
+            const ports=make('designed-ports');
+            design.ports.forEach(key=>{
+                const group=spec.ports[key],sockets=group.nodes.map(node=>el.querySelector(`.port[data-node="${node}"]`)).filter(Boolean);
+                if(!sockets.length)return;
+                const box=make('designed-port-group'),row=make('designed-port-row');box.dataset.portGroup=key;
+                sockets.forEach(socket=>{const cell=make('designed-port','span');cell.appendChild(socket);if(socket.dataset.channel){const mark=make('designed-port-channel','small');mark.textContent=socket.dataset.channel;cell.appendChild(mark);}row.appendChild(cell);});
+                box.append(row,caption(group.short||group.label));box.title=group.label;ports.appendChild(box);
+            });
+            const plate=make('designed-nameplate');
+            const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
+            plate.append(brand,model);
+            if(spec.kind==='speaker'){
+                const baffle=make('designed-baffle'),drivers=make('designed-drivers');
+                const sizes=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
+                sizes.forEach(size=>{const driver=make(`designed-driver designed-driver-${size}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
+                baffle.appendChild(drivers);
+                if(design.grille!=='none'){const grille=make('designed-grille','span');grille.setAttribute('aria-hidden','true');baffle.appendChild(grille);}
+                const panel=make('designed-panel');panel.append(controls,ports);if(power)panel.appendChild(power);
+                face.append(baffle,plate,panel);
+            }else{
+                const main=make('designed-row designed-row-main');
+                if(power)main.appendChild(power);
+                main.appendChild(plate);if(screen)main.appendChild(screen);main.appendChild(controls);
+                if(shape.rows===1)main.appendChild(ports);
+                face.appendChild(main);
+                if(shape.rows===2){const connections=make('designed-row designed-row-connections');if(lowerControls.children.length)connections.appendChild(lowerControls);connections.appendChild(ports);face.appendChild(connections);}
+            }
+            originals.forEach(child=>child.classList.add('designed-original'));
+            el.prepend(face);
+        }
+        function labelDesignedDevice(el,design){
+            el.setAttribute('aria-label',designDisplayName(design));
+            el.dataset.brand=design.brand;el.dataset.model=design.name;
+            el.querySelector(':scope > .equipment-brand-badge')?.setAttribute('hidden','');
+        }
+        // Generic VU and LED screens read the same level meters every unit already has.
+        function updateDesignedScreens(now){
+            for(const dev of Object.values(appState.project.devices)){
+                const kind=dev.design?.screen.kind;
+                if(kind!=='vu'&&kind!=='led')continue;
+                const levels=dev.powered&&dev.meters?.visible!==false?dev.meters?.levels||[0,0]:[0,0];
+                const fraction=index=>Math.max(0,Math.min(1,(audioDb(levels[index]||0)+48)/48));
+                if(kind==='vu')dev.el.querySelectorAll('[data-designed-needle]').forEach(needle=>{
+                    const angle=dampedNeedle(needle,-48+fraction(Number(needle.dataset.designedNeedle))*96,now,-48);
+                    setAttributeIfChanged(needle,'transform',`rotate(${angle.toFixed(2)} 50 58)`);
+                });
+                else dev.el.querySelectorAll('[data-designed-led]').forEach(row=>{
+                    const lit=String(Math.round(fraction(Number(row.dataset.designedLed))*12));
+                    if(row.dataset.lit===lit)return;row.dataset.lit=lit;
+                    [...row.querySelectorAll('i')].forEach((segment,index)=>segment.classList.toggle('is-lit',index<Number(lit)));
+                });
+            }
+        }
+        const DESIGN_BASE_NOTES={
+            source:'Toca CDs e envia sinal de linha.',preamp:'Seleciona fontes e controla o volume antes da potência.',
+            integrated:'Pré e potência no mesmo chassi; liga direto nas caixas passivas.',power:'Recebe sinal de linha e alimenta caixas passivas.',
+            headphone:'Amplifica sinal de linha para fones.',speakerActive:'Caixa com amplificador interno; recebe sinal de linha.',
+            speakerPassive:'Caixa sem amplificador; precisa de um amplificador.'
+        };
+        const DESIGN_STEPS=['Tipo','Dimensões e acabamento','Controles e telas','Entradas e saídas'];
+        const designSection=document.createElement('section');designSection.className='mb-6 catalog-category designer-catalog';
+        designSection.innerHTML='<h3 class="text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase" aria-level="2">Meus equipamentos</h3><div class="grid grid-cols-2 gap-3"></div>';
+        quickCatalog.after(designSection);
+        const designGrid=designSection.querySelector('.grid');
+        const designCreateTile=document.createElement('button');designCreateTile.type='button';designCreateTile.className='catalog-item designer-create-tile rounded-lg p-3 flex flex-col items-center justify-center gap-2';
+        designCreateTile.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="catalog-product-label text-xs text-center">Criar equipamento</span>';
+        designCreateTile.addEventListener('click',()=>openEquipmentDesigner());
+        const designIconFor=base=>catalogItems.find(item=>item.dataset.template===EquipmentDesigner.BASES[base].type)?.firstElementChild?.cloneNode(true)||document.createElement('div');
+        function renderDesignCatalog(){
+            const tiles=[...designLibrary.values()].map(design=>{
+                const item=document.createElement('div');item.className='catalog-item designer-design-tile rounded-lg p-3 flex flex-col items-center justify-center gap-2';
+                item.dataset.template='design:'+design.id;item.dataset.catalogCategory='Meus equipamentos';
+                const label=document.createElement('span');label.className='catalog-product-label text-xs text-center';label.textContent=designDisplayName(design);
+                const base=document.createElement('small');base.className='designer-tile-base';base.textContent=EquipmentDesigner.BASES[design.base].label;
+                const edit=document.createElement('button');edit.type='button';edit.className='designer-tile-edit';
+                edit.setAttribute('aria-label',`Editar ${designDisplayName(design)}`);edit.title='Editar equipamento';
+                edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19Z"/></svg>';
+                edit.addEventListener('pointerdown',event=>event.stopPropagation());
+                edit.addEventListener('click',event=>{event.stopPropagation();openEquipmentDesigner(design);});
+                item.append(designIconFor(design.base),label,base,edit);bindCatalogItem(item);return item;
+            });
+            designGrid.replaceChildren(designCreateTile,...tiles);
+            AudioSystemLanguage.translateTree?.(designSection);
+            filterDesignCatalog();
+        }
+        // The group follows the catalogue's search; with a category picked it stays out of the way.
+        function filterDesignCatalog(){
+            const query=normalizeSearch(equipmentSearch.value),terms=query.split(/\s+/).filter(Boolean);
+            let visible=0;
+            designGrid.querySelectorAll('.designer-design-tile').forEach(item=>{
+                const text=normalizeSearch(`${item.textContent} meus equipamentos personalizado`);
+                item.hidden=!terms.every(term=>text.includes(term));if(!item.hidden)visible++;
+            });
+            designCreateTile.hidden=terms.length>0&&!['criar','equipamento','meus','personalizado'].some(word=>terms.some(term=>term.length>=3&&word.startsWith(term)));
+            designSection.hidden=terms.length?visible===0&&designCreateTile.hidden:selectedSetupCategory!==null;
+            if(terms.length&&visible)searchEmpty.hidden=true;
+        }
+        equipmentSearch.addEventListener('input',filterDesignCatalog);
+        renderDesignCatalog();
+
+        // Editor
+        const designerDialog=document.createElement('dialog');designerDialog.className='app-confirm-dialog equipment-designer-dialog';
+        designerDialog.setAttribute('aria-labelledby','equipment-designer-title');
+        designerDialog.innerHTML=`<form method="dialog" class="equipment-designer-card">
+            <header class="equipment-designer-header"><span class="app-confirm-kicker">Criar equipamento</span><h2 id="equipment-designer-title">Novo equipamento</h2>
+                <ol class="equipment-designer-steps">${DESIGN_STEPS.map((step,index)=>`<li><button type="button" data-designer-step="${index}">${index+1}. <span>${step}</span></button></li>`).join('')}</ol></header>
+            <div class="equipment-designer-body">
+                <div class="equipment-designer-preview equipment-preview-world" aria-label="Prévia do equipamento" role="img"></div>
+                <div class="equipment-designer-form" data-designer-form></div>
+            </div>
+            <p class="equipment-designer-status" role="status" aria-live="polite" data-designer-status></p>
+            <footer class="app-confirm-actions equipment-designer-actions">
+                <button type="button" data-designer-delete class="is-danger" hidden>Excluir</button>
+                <span class="equipment-designer-spacer"></span>
+                <button type="button" data-designer-cancel>Cancelar</button>
+                <button type="button" data-designer-back>Voltar</button>
+                <button type="button" data-designer-next>Avançar</button>
+                <button type="button" data-designer-save>Salvar</button>
+            </footer></form>`;
+        document.body.appendChild(designerDialog);
+        const designerForm=designerDialog.querySelector('[data-designer-form]'),designerPreview=designerDialog.querySelector('.equipment-designer-preview'),designerStatus=designerDialog.querySelector('[data-designer-status]');
+        let designerDraft=null,designerStep=0,designerPreviewFrame=0,designerOverflow=false;
+        const escapeHtml=text=>String(text).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+        const optionGroup=(label,field,options,current,disabled=new Set())=>`<fieldset class="designer-field"><legend>${label}</legend><div class="designer-options">${
+            Object.entries(options).map(([value,text])=>`<button type="button" class="designer-option" data-field="${field}" data-value="${value}" aria-pressed="${String(String(current)===String(value))}"${disabled.has(String(value))?' disabled':''}>${escapeHtml(text)}</button>`).join('')}</div></fieldset>`;
+        const checkGroup=(label,field,entries,chosen)=>`<fieldset class="designer-field"><legend>${label}</legend><div class="designer-checks">${
+            Object.entries(entries).map(([key,item])=>`<label class="designer-check"><input type="checkbox" data-field="${field}" value="${key}"${chosen.includes(key)?' checked':''}${item.required?' disabled':''}><span>${escapeHtml(item.label)}${item.required?' <small>(obrigatório)</small>':''}</span></label>`).join('')}</div></fieldset>`;
+        function renderDesignerStep(){
+            const draft=designerDraft,spec=EquipmentDesigner.BASES[draft.base],speaker=spec.kind==='speaker';
+            let html='';
+            if(designerStep===0){
+                html=`<fieldset class="designer-field"><legend>Tipo de equipamento</legend><div class="designer-bases">${Object.entries(EquipmentDesigner.BASES).map(([key,base])=>
+                    `<button type="button" class="designer-base" data-field="base" data-value="${key}" aria-pressed="${String(draft.base===key)}"><strong>${escapeHtml(base.label)}</strong><span>${escapeHtml(DESIGN_BASE_NOTES[key])}</span></button>`).join('')}</div></fieldset>
+                    <div class="designer-text-fields"><label>Nome do modelo<input type="text" data-field="name" maxlength="32" value="${escapeHtml(draft.name)}" autocomplete="off"></label>
+                    <label>Marca (opcional)<input type="text" data-field="brand" maxlength="16" value="${escapeHtml(draft.brand)}" autocomplete="off"></label></div>`;
+            }else if(designerStep===1){
+                const fitting=new Set(EquipmentDesigner.fittingWidths(draft).map(String));
+                const widths=Object.fromEntries(EquipmentDesigner.widthsFor(draft.base).map(width=>[width,`${width} mm`]));
+                const heights=Object.fromEntries(EquipmentDesigner.heightsFor(draft.base).map(height=>[height,`${height} mm`]));
+                const materials=Object.fromEntries(Object.entries(EquipmentDesigner.materialsFor(draft.base)).map(([key,material])=>[key,material.label]));
+                html=optionGroup('Largura','width',widths,draft.width,new Set(Object.keys(widths).filter(width=>!fitting.has(width))))
+                    +optionGroup('Altura','height',heights,draft.height)+optionGroup(speaker?'Gabinete':'Acabamento da frente','material',materials,draft.material);
+            }else if(designerStep===2){
+                if(Object.keys(spec.controls).length)html+=checkGroup('Controles','controls',spec.controls,draft.controls);
+                if(Object.values(spec.controls).some(control=>control.knob))html+=optionGroup('Estilo dos knobs','knob',EquipmentDesigner.KNOB_STYLES,draft.knob);
+                if(Object.values(spec.controls).some(control=>control.button))html+=optionGroup('Estilo dos botões','button',EquipmentDesigner.BUTTON_STYLES,draft.button);
+                if(speaker){
+                    html+=optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers)+optionGroup('Tela frontal','grille',EquipmentDesigner.GRILLES,draft.grille);
+                }else{
+                    html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power);
+                    const screens={...EquipmentDesigner.SCREEN_KINDS};if(!spec.readout)delete screens.readout;
+                    html+=optionGroup('Tela','screen.kind',screens,draft.screen.kind);
+                    if(draft.screen.kind!=='none')html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,draft.screen.color);
+                }
+            }else{
+                html=checkGroup('Entradas e saídas','ports',spec.ports,draft.ports)+'<p class="designer-hint">As conexões seguem as regras de sinal do tipo escolhido: os cabos aceitos são os mesmos de um aparelho de série.</p>';
+            }
+            designerForm.innerHTML=html;
+            designerDialog.querySelectorAll('[data-designer-step]').forEach(button=>button.setAttribute('aria-current',String(Number(button.dataset.designerStep)===designerStep)));
+            designerDialog.querySelector('[data-designer-back]').disabled=designerStep===0;
+            designerDialog.querySelector('[data-designer-next]').hidden=designerStep===DESIGN_STEPS.length-1;
+            AudioSystemLanguage.translateTree?.(designerDialog);
+            updateDesignerStatus();
+        }
+        function updateDesignerStatus(){
+            const errors=EquipmentDesigner.validate(designerDraft),shape=EquipmentDesigner.layout(designerDraft);
+            if(designerOverflow&&!errors.length)errors.push('Os controles e conexões escolhidos não cabem nesta largura. Escolha uma frente mais larga, mais alta ou menos peças.');
+            designerStatus.textContent=errors[0]||`${designerDraft.width} × ${designerDraft.height} mm · ${shape.widthPx} × ${shape.heightPx} px no estúdio`;
+            designerStatus.classList.toggle('is-error',errors.length>0);
+            designerDialog.querySelector('[data-designer-save]').disabled=errors.length>0;
+        }
+        function renderDesignerPreview(){
+            designerPreviewFrame=0;
+            const preview=createDevice(EquipmentDesigner.BASES[designerDraft.base].type,0,0,null,true,designerDraft);
+            if(!preview)return;
+            const el=preview.el;el.classList.remove('catalog-placement-preview');el.querySelector('.catalog-placement-label')?.remove();
+            el.hidden=false;el.style.left='50%';el.style.top='50%';el.style.position='absolute';
+            designerPreview.replaceChildren(el);
+            const scale=Math.min(1,(designerPreview.clientWidth-32)/(el.offsetWidth||1),(designerPreview.clientHeight-32)/(el.offsetHeight||1));
+            el.style.transform=`translate(-50%,-50%) scale(${Math.max(.2,scale).toFixed(3)})`;
+            // The estimate decides which sizes are offered; the rendered front has the last word.
+            designerOverflow=[...el.querySelectorAll('.designed-row,.designed-controls,.designed-ports,.designed-panel')].some(node=>node.scrollWidth>node.clientWidth+6);
+            updateDesignerStatus();
+            designerPreview.setAttribute('aria-label',`Prévia: ${designDisplayName(designerDraft)}, ${designerDraft.width} × ${designerDraft.height} mm`);
+        }
+        const scheduleDesignerPreview=()=>{if(!designerPreviewFrame)designerPreviewFrame=requestAnimationFrame(renderDesignerPreview);};
+        // A change that no longer fits widens the front to the narrowest width that does.
+        function changeDesign(patch,rerender=true){
+            const previous=designerDraft;
+            designerDraft=EquipmentDesigner.normalize({...previous,...patch,id:previous.id});
+            if(!EquipmentDesigner.layout(designerDraft).fits){const width=EquipmentDesigner.fittingWidths(designerDraft).find(value=>value>=designerDraft.width);if(width)designerDraft.width=width;}
+            if(rerender)renderDesignerStep();else updateDesignerStatus();
+            scheduleDesignerPreview();
+        }
+        designerForm.addEventListener('click',event=>{
+            const option=event.target.closest('button[data-field]');if(!option||option.disabled)return;
+            const field=option.dataset.field,value=option.dataset.value;
+            if(field==='base'){if(value===designerDraft.base)return;const next=EquipmentDesigner.defaults(value);next.brand=designerDraft.brand;designerDraft=EquipmentDesigner.normalize({...next,id:designerDraft.id});renderDesignerStep();scheduleDesignerPreview();return;}
+            if(field.startsWith('screen.'))changeDesign({screen:{...designerDraft.screen,[field.slice(7)]:value}});
+            else changeDesign({[field]:['width','height','drivers'].includes(field)?Number(value):value});
+        });
+        designerForm.addEventListener('change',event=>{
+            const input=event.target.closest('input[type="checkbox"][data-field]');if(!input)return;
+            const field=input.dataset.field,chosen=[...designerForm.querySelectorAll(`input[data-field="${field}"]:checked`)].map(box=>box.value);
+            changeDesign({[field]:chosen});
+        });
+        designerForm.addEventListener('input',event=>{
+            const input=event.target.closest('input[type="text"][data-field]');if(!input)return;
+            changeDesign({[input.dataset.field]:input.value},false);
+        });
+        designerDialog.querySelectorAll('[data-designer-step]').forEach(button=>button.addEventListener('click',()=>{designerStep=Number(button.dataset.designerStep);renderDesignerStep();}));
+        designerDialog.querySelector('[data-designer-back]').addEventListener('click',()=>{designerStep=Math.max(0,designerStep-1);renderDesignerStep();});
+        designerDialog.querySelector('[data-designer-next]').addEventListener('click',()=>{designerStep=Math.min(DESIGN_STEPS.length-1,designerStep+1);renderDesignerStep();});
+        designerDialog.querySelector('[data-designer-cancel]').addEventListener('click',()=>designerDialog.close());
+        designerDialog.addEventListener('close',()=>{cancelAnimationFrame(designerPreviewFrame);designerPreviewFrame=0;designerPreview.replaceChildren();});
+        designerDialog.querySelector('[data-designer-save]').addEventListener('click',()=>{
+            if(EquipmentDesigner.validate(designerDraft).length)return;
+            const isNew=!designerDraft.id||!designLibrary.has(designerDraft.id);
+            if(isNew&&designLibrary.size>=EquipmentDesigner.LIBRARY_LIMIT){designerStatus.textContent=`A biblioteca guarda até ${EquipmentDesigner.LIBRARY_LIMIT} equipamentos. Exclua um para criar outro.`;designerStatus.classList.add('is-error');return;}
+            const design=EquipmentDesigner.normalize({...designerDraft,id:designerDraft.id||EquipmentDesigner.newId()});
+            designLibrary.set(design.id,design);
+            if(!EquipmentDesigner.writeLibrary(designStorage,[...designLibrary.values()])){designerStatus.textContent='Não foi possível salvar a biblioteca neste navegador. O modelo fica disponível até fechar a página.';designerStatus.classList.add('is-error');}
+            designerDialog.close();
+            if(selectedSetupCategory!==null)selectSetupCategory(null);
+            renderDesignCatalog();
+            const tile=designGrid.querySelector(`[data-template="design:${design.id}"]`);tile?.scrollIntoView({block:'nearest',inline:'nearest'});
+            tile?.classList.add('is-new');setTimeout(()=>tile?.classList.remove('is-new'),1600);
+        });
+        designerDialog.querySelector('[data-designer-delete]').addEventListener('click',async()=>{
+            const design=designLibrary.get(designerDraft.id);if(!design)return;
+            const accepted=await showAppDialog({title:`Excluir ${designDisplayName(design)}?`,message:'O modelo sai da biblioteca. Aparelhos já colocados em projetos continuam funcionando.',acceptLabel:'Excluir',requireChoice:true});
+            if(!accepted)return;
+            designLibrary.delete(design.id);EquipmentDesigner.writeLibrary(designStorage,[...designLibrary.values()]);
+            designerDialog.close();renderDesignCatalog();
+        });
+        function openEquipmentDesigner(design=null){
+            designerDraft=EquipmentDesigner.normalize(design||EquipmentDesigner.defaults('integrated'));
+            designerStep=design?1:0;
+            designerDialog.querySelector('#equipment-designer-title').textContent=design?`Editar ${designDisplayName(design)}`:'Novo equipamento';
+            designerDialog.querySelector('[data-designer-delete]').hidden=!design;
+            renderDesignerStep();
+            designerDialog.showModal();
+            renderDesignerPreview();
+            designerDialog.querySelector('[data-designer-step="'+designerStep+'"]').focus();
+        }
         const PROJECT_FORMAT='audio-system-project',PROJECT_VERSION=2;
         // Each step upgrades a project saved by an older release by exactly one version.
         // Add a step (and raise PROJECT_VERSION) whenever saved data changes meaning.
@@ -11727,7 +12045,7 @@ const Hardware = (() => {
         function projectCapture(){
             const devices=Object.values(appState.project.devices).map(dev=>{
                 const settings=projectJSON(dev.state);settings.playing=false;if(settings.tt)settings.tt.running=false;
-                return {id:dev.id,type:dev.type,x:parseFloat(dev.el.style.left)||0,y:parseFloat(dev.el.style.top)||0,settings,powered:dev.powered,selectedSource:dev.selectedSource,grilleOff:dev.el.classList.contains('grille-off'),pairedId:dev.btPairedId||null,mediaKey:dev.audioBuffer?dev.mediaKey||null:null,fileName:dev.fileName||'',trackTitle:dev.trackTitle||'',position:dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?appState.audio.context.currentTime-dev.demoStartedAt:0)};
+                return {...(dev.design?{design:projectJSON(dev.design)}:{}),id:dev.id,type:dev.type,x:parseFloat(dev.el.style.left)||0,y:parseFloat(dev.el.style.top)||0,settings,powered:dev.powered,selectedSource:dev.selectedSource,grilleOff:dev.el.classList.contains('grille-off'),pairedId:dev.btPairedId||null,mediaKey:dev.audioBuffer?dev.mediaKey||null:null,fileName:dev.fileName||'',trackTitle:dev.trackTitle||'',position:dev.audioBuffer?sourcePosition(dev):(dev.demoOffset||0)+(dev.state.playing&&dev.demoStartedAt!=null?appState.audio.context.currentTime-dev.demoStartedAt:0)};
             });
             const connections=appState.project.connections.map(c=>{const out=document.getElementById(c.outId),input=document.getElementById(c.inId);return {from:out?.closest('.device-node')?.id,out:out?.dataset.node,to:input?.closest('.device-node')?.id,input:input?.dataset.node,label:c.label||'',color:c.color||null,hidden:!!c.hidden,slack:c.slack??5};});
             const vinyls=[...spotifyVinyls.values()].map(item=>({id:item.id,uri:item.uri,name:item.name,image:item.image,origin:item.origin,x:item.x,y:item.y,turntableId:item.turntableId}));
@@ -11879,7 +12197,7 @@ const Hardware = (() => {
                 const ui=snapshot.ui||{};setCanvasTheme(ui.canvasTheme);setCanvasGrid(ui.canvasGrid);setCanvasTime(ui.canvasTime||(ui.canvasBackdrop==='night'?'night':'dusk'));setCanvasBackdrop(ui.canvasBackdrop);
                 for(const saved of snapshot.devices){
                     if(!DEVICE_NAMES[saved.type]||['lightPoint','acousticHorizontal','acousticVertical'].includes(saved.type))continue; // Discard unknown or retired items from older projects.
-                    const before=new Set(Object.keys(appState.project.devices));createDevice(saved.type,Math.min(saved.x,world.offsetWidth-150),Math.min(saved.y,maxEquipmentBottom()-150));
+                    const before=new Set(Object.keys(appState.project.devices));if(saved.design)rememberDesign(saved.design);createDevice(saved.type,Math.min(saved.x,world.offsetWidth-150),Math.min(saved.y,maxEquipmentBottom()-150),null,false,saved.design||null);
                     const dev=Object.values(appState.project.devices).find(item=>!before.has(item.id));if(!dev)throw new Error('Não foi possível restaurar um equipamento.');
                     if(AudioAdapterDesign.models[dev.type])AudioAdapterDesign.layout(dev.el,dev.type,saved.settings?.adapterRotation);
                     ids.set(saved.id,dev.id);restored.push([saved,dev]);
