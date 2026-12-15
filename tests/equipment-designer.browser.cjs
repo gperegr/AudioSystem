@@ -93,6 +93,18 @@ const root=path.resolve(__dirname,'..');
         assert.deepEqual(state.layout[free.key],free.cell,'the part lands on its grid cell');
         assert.equal(Object.keys(state.layout).length,9,'every part keeps its cell once one is moved');
         await assertNoOverlap('after a free move');
+        // Smart guides: near the centre of the usable area a magenta line shows and the part snaps onto it; Alt drops freely.
+        const guidePoint=await page.evaluate(key=>{
+            const {draft,scale}=__signal.designerState(),shape=EquipmentDesigner.layout(draft),block=shape.blocks.find(item=>item.key===key);
+            const inner=document.querySelector('.designer-sheet-inner').getBoundingClientRect();
+            return {x:inner.left+(shape.area.x+shape.area.w/2+1.5)*scale,y:inner.top+(block.y+block.h/2)*scale};
+        },free.key);
+        from=await centre(free.key);
+        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(guidePoint.x,guidePoint.y,{steps:8});
+        assert(await page.locator('.designer-guide.is-x.is-area').count()>=1,'a guide marks the centre of the front');
+        await page.keyboard.down('Alt');await page.mouse.move(guidePoint.x+1,guidePoint.y);
+        assert.equal(await page.locator('.designer-guide').count(),0,'Alt hides the guides');
+        await page.keyboard.up('Alt');await page.mouse.move(from.x,from.y,{steps:4});await page.mouse.up();await settle();
 
         // Dropping on another part pushes it (amber ghost plus where the others go), or refuses (red).
         const target=await page.evaluate(()=>{const {draft}=__signal.designerState(),shape=EquipmentDesigner.layout(draft);const b=shape.blocks.find(item=>item.key==='p:line0');return {x:Math.round((b.x-shape.area.x)/shape.grid),y:Math.round((b.y-shape.area.y)/shape.grid)};});

@@ -323,7 +323,7 @@
         'Há 1 aparelho deste modelo no projeto. Atualizá-lo com a nova versão? As conexões que continuarem existindo são mantidas.':'There is 1 unit of this model in the project. Update it to the new version? Connections that still exist are kept.',
         'Atualizar':'Update',
         'Manter como estão':'Keep as they are',
-        'Ctrl+Z desfaz · Del remove · setas movem · Shift+setas movem mais':'Ctrl+Z undoes · Del removes · arrows move · Shift+arrows move further',
+        'Ctrl+Z desfaz · Del remove · setas movem · Shift+setas movem mais · Alt solta sem guias':'Ctrl+Z undoes · Del removes · arrows move · Shift+arrows move further · Alt drops without guides',
         'Conectores, telas e placa têm tamanho fixo.':'Connectors, displays and the nameplate have a fixed size.',
         'Arraste as peças na prévia para posicioná-las na grade. Clique em uma peça para ajustar o tamanho; com o teclado, use Tab e as setas.':'Drag parts in the preview to place them on the grid. Click a part to adjust its size; with the keyboard, use Tab and the arrow keys.',
         'Esse lugar está ocupado ou fora da frente. As peças não podem se sobrepor.':'That spot is taken or outside the front panel. Parts cannot overlap.',

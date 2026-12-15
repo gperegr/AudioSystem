@@ -262,3 +262,8 @@
 .blueprint-measure-y::before {top:0;bottom:0;left:50%;border-left-width:1px;border-top-width:1px;border-bottom-width:1px;width:7px;transform:translateX(-50%);}
 .blueprint-measure-value {position:relative;padding:0 6px;background:var(--blueprint-paper);font-size:11px;font-weight:600;letter-spacing:.04em;white-space:nowrap;}
 .blueprint-measure-y .blueprint-measure-value {transform:rotate(90deg);}
+/* Smart alignment guides while dragging a part. */
+.designer-guide {position:absolute;pointer-events:none;z-index:3;background:#ff4fd8;box-shadow:0 0 0 .5px rgba(255,79,216,.35);}
+.designer-guide.is-x {width:1.5px;margin-left:-.75px;}
+.designer-guide.is-y {height:1.5px;margin-top:-.75px;}
+.designer-guide.is-area {background:#ff9af0;}

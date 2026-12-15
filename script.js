@@ -11952,7 +11952,7 @@ const Hardware = (() => {
                 </section>
                 <aside class="designer-inspector equipment-designer-form" data-designer-form aria-label="Propriedades"></aside>
             </div>
-            <footer class="designer-statusbar"><p class="equipment-designer-status" role="status" aria-live="polite" data-designer-status></p><span class="designer-shortcuts">Ctrl+Z desfaz · Del remove · setas movem · Shift+setas movem mais</span></footer>
+            <footer class="designer-statusbar"><p class="equipment-designer-status" role="status" aria-live="polite" data-designer-status></p><span class="designer-shortcuts">Ctrl+Z desfaz · Del remove · setas movem · Shift+setas movem mais · Alt solta sem guias</span></footer>
         </form>`;
         document.body.appendChild(designerDialog);
         const $designer=selector=>designerDialog.querySelector(selector);
@@ -12236,6 +12236,16 @@ const Hardware = (() => {
             AudioSystemLanguage.translateTree?.(overlay);
             return pushed?'push':'free';
         }
+        // Alignment guides: magenta lines where the dragged part lines up with the area or another part.
+        function designerGuides(guides){
+            const overlay=designerInner.querySelector('.designer-handles');if(!overlay)return;
+            overlay.querySelectorAll('.designer-guide').forEach(node=>node.remove());
+            for(const guide of guides){
+                const line=document.createElement('div');line.className=`designer-guide is-${guide.axis}${guide.area?' is-area':''}`;
+                Object.assign(line.style,guide.axis==='x'?{left:guide.at+'px',top:guide.from-6+'px',height:guide.to-guide.from+12+'px'}:{top:guide.at+'px',left:guide.from-6+'px',width:guide.to-guide.from+12+'px'});
+                overlay.appendChild(line);
+            }
+        }
         function startDesignerDrag(event,key,{base=designerDraft,adding=false,offset=null}={}){
             const shape=EquipmentDesigner.layout(base),block=shape.blocks.find(item=>item.key===key);if(!block)return;
             const point=designerPoint(event),grab=offset||{x:point.x-block.x,y:point.y-block.y};
@@ -12245,14 +12255,17 @@ const Hardware = (() => {
             const cache=new Map();let last=null;
             designerDrag={key,base,adding,shape,block,
                 move(ev){
-                    const p=designerPoint(ev),cell={x:Math.round((p.x-grab.x-shape.area.x)/shape.grid),y:Math.round((p.y-grab.y-shape.area.y)/shape.grid)};
-                    const id=cell.x+','+cell.y;if(id===this.cellId)return;this.cellId=id;
+                    // Smart guides snap the part to the area and to other parts; Alt places it freely.
+                    const p=designerPoint(ev),rect={x:p.x-grab.x,y:p.y-grab.y,w:block.w,h:block.h};
+                    const snap=ev.altKey?{cell:{x:Math.round((rect.x-shape.area.x)/shape.grid*8)/8,y:Math.round((rect.y-shape.area.y)/shape.grid*8)/8},guides:[]}:EquipmentDesigner.snapGuides(shape,key,rect,5/Math.max(.4,designerScale));
+                    const cell=snap.cell,id=cell.x+','+cell.y;if(id===this.cellId)return;this.cellId=id;
                     if(!cache.has(id)){const result=EquipmentDesigner.moveBlock(base,key,cell);result.block=result.shape?.blocks.find(item=>item.key===key);cache.set(id,result);}
                     last=cache.get(id);this.state=designerGhost(last,block,shape);
+                    designerGuides(last.cell&&(cell.x!==last.cell.x||cell.y!==last.cell.y)?[]:snap.guides);
                     this.outside=adding&&!designerPreview.contains(document.elementFromPoint(ev.clientX,ev.clientY));
                 },
                 finish(commit){
-                    designerDrag=null;designerPreview.classList.remove('is-arranging');
+                    designerDrag=null;designerPreview.classList.remove('is-arranging');designerGuides([]);
                     if(commit&&last&&!last.error&&!this.outside){designerSelected=key;designerFocusBlock=key;designerNotice=null;designerCommit(last.design);return;}
                     if(commit&&last?.error)noticeDesigner('Sem espaço nesse lugar: as peças não podem se sobrepor nem sair da área útil.','error');
                     else if(adding&&this.outside)noticeDesigner('Peça não adicionada: solte-a sobre a frente.');
@@ -12269,7 +12282,7 @@ const Hardware = (() => {
                 const next=Math.max(EquipmentDesigner.SIZE_MIN,Math.min(EquipmentDesigner.SIZE_MAX,Math.round(initial*(1+grow/Math.max(24,block.w))/EquipmentDesigner.SIZE_STEP)*EquipmentDesigner.SIZE_STEP));
                 if(next===value&&last)return;value=next;
                 const result=EquipmentDesigner.resizeBlock(designerDraft,key,next);
-                if(result.error){result.cell=result.cell||{x:Math.round((block.x-shape.area.x)/shape.grid),y:Math.round((block.y-shape.area.y)/shape.grid)};}
+                if(result.error)result.cell=result.cell||designerCellOf(shape,block);
                 result.block=result.shape?.blocks.find(item=>item.key===key);
                 this.state=designerGhost(result,block,shape);if(!result.error)last=result;
                 const output=designerForm.querySelector('.designer-size output');if(output)output.textContent=(result.error?(last?designerDraftSize(last.design,key):initial):next)+'%';
@@ -12279,6 +12292,7 @@ const Hardware = (() => {
                 scheduleDesignerPreview();
             }};
         }
+        const designerCellOf=(shape,block)=>({x:Math.round((block.x-shape.area.x)/shape.grid*8)/8,y:Math.round((block.y-shape.area.y)/shape.grid*8)/8});
         const designerDraftSize=(design,key)=>design.sizes?.[key]||100;
         designerPreview.addEventListener('pointerdown',event=>{
             if(event.button!==0||!designerArranging())return;
@@ -12310,8 +12324,7 @@ const Hardware = (() => {
             const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!step)return;
             event.preventDefault();
             const shape=designerShape(),block=shape.blocks.find(item=>item.key===key),distance=event.shiftKey?4:1,limits=EquipmentDesigner.cellLimits(shape,key);
-            const origin={x:Math.round((block.x-shape.area.x)/shape.grid),y:Math.round((block.y-shape.area.y)/shape.grid)};
-            const cell={x:origin.x+step[0]*distance,y:origin.y+step[1]*distance};
+            const origin=designerCellOf(shape,block),cell={x:origin.x+step[0]*distance,y:origin.y+step[1]*distance};
             if(cell.x<0||cell.y<0||cell.x>limits.maxX||cell.y>limits.maxY){
                 if(origin.x===Math.max(0,Math.min(limits.maxX,cell.x))&&origin.y===Math.max(0,Math.min(limits.maxY,cell.y))){noticeDesigner('A peça já está no limite da área útil.');return;}
             }
@@ -12384,8 +12397,8 @@ const Hardware = (() => {
             const align=event.target.closest('[data-designer-align]');
             if(align&&designerSelected){
                 const shape=designerShape(),block=shape.blocks.find(item=>item.key===designerSelected),limits=EquipmentDesigner.cellLimits(shape,designerSelected);
-                const cell={x:Math.round((block.x-shape.area.x)/shape.grid),y:Math.round((block.y-shape.area.y)/shape.grid)};
-                const target={left:{x:0},center:{x:Math.round(limits.maxX/2)},right:{x:limits.maxX},top:{y:0},middle:{y:Math.round(limits.maxY/2)},bottom:{y:limits.maxY}}[align.dataset.designerAlign];
+                const cell=designerCellOf(shape,block),half=value=>Math.round(value*4)/8;
+                const target={left:{x:0},center:{x:half(limits.maxX)},right:{x:limits.maxX},top:{y:0},middle:{y:half(limits.maxY)},bottom:{y:limits.maxY}}[align.dataset.designerAlign];
                 const result=EquipmentDesigner.moveBlock(designerDraft,designerSelected,{...cell,...target});
                 if(result.error)noticeDesigner('Sem espaço para alinhar ali.','error');else{designerFocusBlock=designerSelected;designerCommit(result.design);}
                 return;

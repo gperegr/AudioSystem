@@ -182,3 +182,24 @@ test('specifications stay in range and drive the simulation values',()=>{
     assert.equal(E.ampSpec(E.normalize(E.defaults('source'))),null);
     assert.deepEqual(E.normalize(E.defaults('source')).specs,{});
 });
+test('smart guides snap a dragged part to the area and to other parts, keeping exact pixels',()=>{
+    const design=E.normalize(E.defaults('integrated')),shape=E.layout(design),volume=shape.blocks.find(block=>block.key==='c:volume');
+    const centre=shape.area.x+shape.area.w/2;
+    // Two pixels off the area's centre line snaps onto it, with a guide.
+    const near=E.snapGuides(shape,'c:volume',{x:centre-volume.w/2+2,y:volume.y,w:volume.w,h:volume.h});
+    assert.equal(near.x,centre-volume.w/2);
+    assert(near.guides.some(guide=>guide.axis==='x'&&guide.at===centre&&guide.area));
+    // Lining up with another part's top edge.
+    const other=shape.blocks.find(block=>block.key==='p:speaker');
+    const top=E.snapGuides(shape,'c:volume',{x:shape.area.x+3,y:other.y+3,w:volume.w,h:volume.h});
+    assert.equal(top.y,other.y);
+    // Far from everything it follows the grid.
+    const free=E.snapGuides(shape,'c:volume',{x:shape.area.x+101,y:shape.area.y+1,w:volume.w,h:volume.h},0);
+    assert(!free.guides.some(guide=>guide.axis==='x'));assert.equal((free.x-shape.area.x)%E.GRID,0);
+    // A fractional cell survives normalize and lands at the exact pixel.
+    const phones=shape.blocks.find(block=>block.key==='p:phones'),cell={x:(phones.x-shape.area.x)/E.GRID+.375,y:(phones.y-shape.area.y)/E.GRID};
+    const moved=E.moveBlock(design,'p:phones',cell);
+    assert(!moved.error,'a free fractional spot');
+    assert.equal(E.layout(E.normalize(moved.design)).blocks.find(block=>block.key==='p:phones').x,phones.x+3);
+    assert.equal(E.normalize({...design,layout:{'c:volume':{x:1.3,y:0}}}).layout['c:volume'],undefined,'not on a 1/8 cell');
+});

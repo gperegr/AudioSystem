@@ -136,7 +136,7 @@
     };
     // Every part of a front is a block with a known footprint. Sizes are measured from rendered
     // fronts and include the part's caption; blocks never overlap and keep MARGIN px between them.
-    const GRID=8,MARGIN=6,GAP_X=16,GAP_Y=8,PAD_X=16,PAD_Y=8,SIDE_PANELS=18,CAPTION_H=14,CAPTION_CHAR=5.4;
+    const GRID=8,FINE=8,MARGIN=6,GAP_X=16,GAP_Y=8,PAD_X=16,PAD_Y=8,SIDE_PANELS=18,CAPTION_H=14,CAPTION_CHAR=5.4;
     const SIZE_MIN=70,SIZE_MAX=150,SIZE_STEP=5,KNOB_RING=.12;
     const POWER_SWITCH={power:[22,34],powerHorizontal:[34,22],chromeLever:[26,26],batToggle:[20,30],pushRing:[28,28],pushSquare:[30,24],slideSwitch:[40,18]};
     const SCREEN_BOX={vu:[144,52],vuSingle:[96,60],led:[124,40],ledVertical:[56,72],ledDots:[150,30],readout:[190,72]};
@@ -208,7 +208,8 @@
         const keys=new Set(blockList(design).map(block=>block.key));
         for(const [key,cell] of Object.entries(raw.layout&&typeof raw.layout==='object'?raw.layout:{})){
             const x=Number(cell?.x),y=Number(cell?.y);
-            if(keys.has(key)&&Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<200&&y<200)design.layout[key]={x,y};
+            // Cells are grid units in 1/8 steps, so a part snapped to a guide keeps its exact pixel.
+            if(keys.has(key)&&Number.isInteger(x*FINE)&&Number.isInteger(y*FINE)&&x>=0&&y>=0&&x<200&&y<200)design.layout[key]={x,y};
         }
         return design;
     }
@@ -336,13 +337,47 @@
         placed.sort((a,b)=>order.get(a.key)-order.get(b.key));
         return {widthPx,heightPx,area,panelTop,grid:GRID,margin:MARGIN,blocks:placed,fits};
     }
-    const cellOf=(shape,block)=>({x:Math.round((block.x-shape.area.x)/GRID),y:Math.round((block.y-shape.area.y)/GRID)});
+    const fine=value=>Math.round(value*FINE)/FINE,fineFloor=value=>Math.floor(value*FINE+1e-9)/FINE;
+    const cellOf=(shape,block)=>({x:fine((block.x-shape.area.x)/GRID),y:fine((block.y-shape.area.y)/GRID)});
     // The cells a part may use: its whole footprint stays inside the usable area of the front.
+    const limitsFor=(area,block)=>({maxX:fineFloor((area.w-block.w)/GRID),maxY:fineFloor((area.h-block.h)/GRID)});
     function cellLimits(shape,key){
         const block=shape.blocks.find(item=>item.key===key);if(!block)return null;
-        return {maxX:Math.max(0,Math.floor((shape.area.w-block.w)/GRID)),maxY:Math.max(0,Math.floor((shape.area.h-block.h)/GRID))};
+        const limits=limitsFor(shape.area,block);return {maxX:Math.max(0,limits.maxX),maxY:Math.max(0,limits.maxY)};
     }
-    const clampCell=(limits,cell)=>({x:Math.max(0,Math.min(limits.maxX,Math.round(cell.x))),y:Math.max(0,Math.min(limits.maxY,Math.round(cell.y)))});
+    const clampCell=(limits,cell)=>({x:Math.max(0,Math.min(limits.maxX,fine(cell.x))),y:Math.max(0,Math.min(limits.maxY,fine(cell.y)))});
+    // Smart guides: while a part is dragged its edges and centre snap to the usable area's edges and
+    // centre and to the other parts' edges and centres, within a few pixels; elsewhere it follows the grid.
+    function snapGuides(shape,key,rect,threshold=5){
+        const area=shape.area,others=shape.blocks.filter(item=>item.key!==key);
+        const targets=[{x:area.x,y:area.y,w:area.w,h:area.h,area:true},...others];
+        const solve=(pos,size,axis)=>{
+            const start=axis==='x'?'x':'y',length=axis==='x'?'w':'h';
+            let best=null;
+            for(const target of targets){
+                const lines=[target[start],target[start]+target[length]/2,target[start]+target[length]];
+                for(const line of lines)for(const [offset,edge] of [[0,'start'],[size/2,'centre'],[size,'end']]){
+                    const delta=line-(pos+offset);
+                    if(Math.abs(delta)<=threshold&&(!best||Math.abs(delta)<Math.abs(best.delta)))best={delta,line,target,edge};
+                }
+            }
+            return best;
+        };
+        const bx=solve(rect.x,rect.w,'x'),by=solve(rect.y,rect.h,'y');
+        const grid=(value,origin)=>origin+Math.round((value-origin)/GRID)*GRID;
+        const x=bx?rect.x+bx.delta:grid(rect.x,area.x),y=by?rect.y+by.delta:grid(rect.y,area.y);
+        const guides=[];
+        // Each guide spans the dragged part and everything that lines up on it.
+        const span=(axis,line)=>{
+            const along=axis==='x'?'y':'x',size=axis==='x'?'h':'w',edge=axis==='x'?'x':'y',length=axis==='x'?'w':'h',me={x,y,w:rect.w,h:rect.h};
+            const hits=[me,...targets.filter(target=>[target[edge],target[edge]+target[length]/2,target[edge]+target[length]].some(value=>Math.abs(value-line)<.5))];
+            const from=Math.min(...hits.map(item=>item[along])),to=Math.max(...hits.map(item=>item[along]+item[size]));
+            guides.push({axis,at:line,from,to,area:hits.some(item=>item.area)});
+        };
+        if(bx)span('x',bx.line);
+        if(by)span('y',by.line);
+        return {x,y,cell:{x:fine((x-area.x)/GRID),y:fine((y-area.y)/GRID)},guides};
+    }
     // Every part's current cell. Once the user moves anything the whole front is fixed this way, so
     // nothing else jumps around; parts added later take the nearest free cell.
     function freeze(design,shape=layout(design)){
@@ -355,7 +390,7 @@
         const current=Object.keys(design.layout||{}).length?design.layout:freeze(design);
         const probe=layout({...design,layout:{}}),block=blockList(design).find(item=>item.key===key);
         if(!block)return {error:'missing'};
-        const limits={maxX:Math.floor((probe.area.w-block.w)/GRID),maxY:Math.floor((probe.area.h-block.h)/GRID)};
+        const limits=limitsFor(probe.area,block);
         if(limits.maxX<0||limits.maxY<0)return {error:'tooLarge'};
         const target=clampCell(limits,cell??current[key]??{x:0,y:0});
         const next={...design,layout:{...current,[key]:target}};
@@ -373,11 +408,12 @@
         // The part grows around its centre (shifting back inside at an edge) and pushes what it now covers.
         const grown={...design,sizes,layout:cells},before=blockList(design).find(item=>item.key===key),after=blockList(grown).find(item=>item.key===key);
         if(!before||!after||!cells[key])return settle(grown,key,cells[key]);
-        return settle(grown,key,{x:cells[key].x-Math.round((after.w-before.w)/2/GRID),y:cells[key].y-Math.round((after.h-before.h)/2/GRID)});
+        return settle(grown,key,{x:fine(cells[key].x-(after.w-before.w)/2/GRID),y:fine(cells[key].y-(after.h-before.h)/2/GRID)});
     }
     // Cells where a part fits without pushing anything: the free room the editor shows while dragging.
     function freeCells(design,key,shape=layout(design)){
-        const block=shape.blocks.find(item=>item.key===key),limits=cellLimits(shape,key);if(!block)return null;
+        const block=shape.blocks.find(item=>item.key===key),fit=cellLimits(shape,key);if(!block)return null;
+        const limits={maxX:Math.floor(fit.maxX),maxY:Math.floor(fit.maxY)};
         const others=shape.blocks.filter(item=>item.key!==key),mask=new Uint8Array((limits.maxX+1)*(limits.maxY+1));
         for(let y=0;y<=limits.maxY;y++)for(let x=0;x<=limits.maxX;x++){
             const rect={x:shape.area.x+x*GRID,y:shape.area.y+y*GRID,w:block.w,h:block.h};
@@ -396,7 +432,7 @@
         const cells=Object.keys(design.layout||{}).length?design.layout:freeze(design);
         const next={...design,styles,layout:cells},before=blockList(design).find(item=>item.key===key),after=blockList(next).find(item=>item.key===key);
         if(!before||!after||!cells[key])return settle(next,key,cells[key]);
-        return settle(next,key,{x:cells[key].x-Math.round((after.w-before.w)/2/GRID),y:cells[key].y-Math.round((after.h-before.h)/2/GRID)});
+        return settle(next,key,{x:fine(cells[key].x-(after.w-before.w)/2/GRID),y:fine(cells[key].y-(after.h-before.h)/2/GRID)});
     }
     // What the simulation uses from a design's specifications; null keeps the base unit's own values.
     function ampSpec(design){
@@ -441,7 +477,7 @@
     }
 
     const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
-        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,freeze,moveBlock,resizeBlock,restyleBlock,freeCells,fittedInputs,fittingWidths,validate,
+        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,freeCells,fittedInputs,fittingWidths,validate,
         ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
 })(globalThis);
