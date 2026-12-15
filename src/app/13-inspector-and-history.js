@@ -97,7 +97,7 @@
         document.getElementById('undo-movement').onclick=()=>replayMovement(false);
         document.getElementById('redo-movement').onclick=()=>replayMovement(true);
         document.addEventListener('keydown',event=>{
-            if(!(event.metaKey||event.ctrlKey)||event.altKey||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+            if(!(event.metaKey||event.ctrlKey)||event.altKey||document.querySelector('.equipment-designer-dialog[open]')||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
             const key=event.key.toLowerCase(),redo=(key==='z'&&event.shiftKey)||(key==='y'&&event.ctrlKey&&!event.metaKey);
             if(key!=='z'&&!redo)return;event.preventDefault();replayMovement(redo);
         });

@@ -47,11 +47,11 @@
                 tray:{label:'Gaveta de disco',short:'Gaveta',selector:'.cd-tray',size:150,tray:true}
             },
             ports:{out:{label:'Saída RCA L/R',short:'Saída',nodes:['outL','outR'],required:true}}},
-        preamp:{type:'preDisplay',label:'Pré-amplificador',kind:'rack',defaultWidth:430,defaultHeight:100,readout:'.custom-pre-screen',defaultControls:['volume','sources','bass','treble','balance','mute','direct'],defaultPorts:['line0','line1','phono','pre','phones'],
+        preamp:{type:'preDisplay',label:'Pré-amplificador',kind:'rack',defaultWidth:430,defaultHeight:100,readout:'.custom-pre-screen',defaultControls:['volume','sources','bass','treble','balance','mute','direct'],defaultPorts:['line0','line1','phono','pre','phones'],inputs:['line0','line1','line2','phono'],
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true,ring:.2},
                 selector:{label:'Seletor de entradas',short:'Entrada',selector:'[data-pre-rotary]',size:72,knob:true},
-                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,sourcePorts:['line0','line1','line2','phono'],button:true},
+                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,inputKeys:true,button:true},
                 bass:{label:'Graves',selector:'[data-integrated-knob="bass"]',size:44,knob:true},
                 treble:{label:'Agudos',selector:'[data-integrated-knob="treble"]',size:44,knob:true},
                 balance:{label:'Balanço',selector:'[data-integrated-knob="balance"]',size:44,knob:true},
@@ -67,10 +67,10 @@
                 sub:{label:'Saída de subwoofer',short:'Sub',nodes:['subOut']},
                 phones:{label:'Saída de fones',short:'Fones',nodes:['outPhone']}
             }},
-        integrated:{type:'integratedBlue',label:'Amplificador integrado',kind:'rack',defaultWidth:430,defaultHeight:100,defaultPorts:['line0','line1','phono','speaker','phones'],
+        integrated:{type:'integratedBlue',label:'Amplificador integrado',kind:'rack',defaultWidth:430,defaultHeight:100,defaultPorts:['line0','line1','phono','speaker','phones'],inputs:['line0','line1','line2','phono'],
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true},
-                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,sourcePorts:['line0','line1','line2','phono'],button:true},
+                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,inputKeys:true,button:true},
                 bass:{label:'Graves',selector:'[data-integrated-knob="bass"]',size:44,knob:true},
                 treble:{label:'Agudos',selector:'[data-integrated-knob="treble"]',size:44,knob:true},
                 balance:{label:'Balanço',selector:'[data-integrated-knob="balance"]',size:44,knob:true},
@@ -185,8 +185,7 @@
     }
     // Which of a control's elements are fitted: input keys follow the inputs the design has.
     function controlElements(design,control){
-        const all=control.sourcePorts?control.sourcePorts.map((_,index)=>index):Array.from({length:control.count||1},(_,index)=>index);
-        return control.sourcePorts?all.filter(index=>design.ports.includes(control.sourcePorts[index])):all;
+        return control.inputKeys?fittedInputs(design):Array.from({length:control.count||1},(_,index)=>index);
     }
     // The blocks a design fits, in their natural reading order.
     function blockList(design){
@@ -209,7 +208,8 @@
         if(spec.kind==='speaker'&&!spec.noPower)blocks.push(power());
         return blocks;
     }
-    // Rows filled left to right, spread out a little and centred: the starting arrangement.
+    // Rows filled left to right in reading order, each row a compact group centred on the front and
+    // the rows spread evenly in height: tidy, and it leaves free room to move parts into.
     function flow(blocks,area,breakBeforePorts){
         const rows=[];let row=null;
         for(const block of blocks){
@@ -220,19 +220,23 @@
         }
         const total=rows.reduce((sum,item)=>sum+item.h,0)+Math.max(0,rows.length-1)*GAP_Y;
         if(total>area.h)return null;
-        const positions=new Map();let y=area.y+Math.floor((area.h-total)/2);
+        const positions=new Map(),gap=(area.h-total)/(rows.length+1);
+        const snap=(value,origin,limit)=>Math.min(origin+Math.floor((limit-origin)/GRID)*GRID,origin+Math.round((value-origin)/GRID)*GRID);
+        let y=area.y+gap;
         for(const item of rows){
-            const spare=area.w-item.w,extra=item.items.length>1?Math.min(48,spare/(item.items.length-1)):0;
-            let x=area.x+(spare-extra*(item.items.length-1))/2;
-            for(const block of item.items){positions.set(block.key,{x:Math.round(x),y:Math.round(y+(item.h-block.h)/2)});x+=block.w+GAP_X+extra;}
-            y+=item.h+GAP_Y;
+            let x=area.x+(area.w-item.w)/2;
+            for(const block of item.items){
+                positions.set(block.key,{x:snap(x,area.x,area.x+area.w-block.w),y:snap(y+(item.h-block.h)/2,area.y,area.y+area.h-block.h)});
+                x+=block.w+GAP_X;
+            }
+            y+=item.h+GAP_Y+gap;
         }
         return {positions,total};
     }
     const separated=(a,b)=>a.x>=b.x+b.w+MARGIN||b.x>=a.x+a.w+MARGIN||a.y>=b.y+b.h+MARGIN||b.y>=a.y+a.h+MARGIN;
     // Placement: positions the user chose come first while they stay inside and clear of each other;
     // every other block takes its place in the flow, or the nearest free spot. Nothing overlaps.
-    function layout(design){
+    function layout(design,options={}){
         const spec=BASES[design.base],widthPx=mm(design.width),heightPx=mm(design.height),blocks=blockList(design);
         let area,panelTop=null,fits=true;
         if(spec.kind==='speaker'){
@@ -246,36 +250,85 @@
         }
         const inside=rect=>rect.x>=area.x&&rect.y>=area.y&&rect.x+rect.w<=area.x+area.w&&rect.y+rect.h<=area.y+area.h;
         const placed=[],clear=rect=>placed.every(other=>separated(rect,other));
-        const pending=[];
-        for(const block of blocks){
+        const pending=[],ordered=options.first?[...blocks.filter(block=>block.key===options.first),...blocks.filter(block=>block.key!==options.first)]:blocks;
+        for(const block of ordered){
             const cell=design.layout?.[block.key];
             const rect=cell&&{...block,x:area.x+cell.x*GRID,y:area.y+cell.y*GRID,pinned:true};
-            if(rect&&inside(rect)&&clear(rect))placed.push(rect);else pending.push(block);
+            if(rect&&inside(rect)&&clear(rect))placed.push(rect);else pending.push(rect?{...block,want:{x:rect.x,y:rect.y}}:block);
         }
         const preferred=(flow(blocks,area,true)||flow(blocks,area,false))?.positions;
         const nearest=(block,want)=>{
             let best=null,distance=Infinity;
-            for(let y=area.y;y+block.h<=area.y+area.h;y+=GRID/2)for(let x=area.x;x+block.w<=area.x+area.w;x+=GRID/2){
+            for(let y=area.y;y+block.h<=area.y+area.h;y+=GRID)for(let x=area.x;x+block.w<=area.x+area.w;x+=GRID){
                 const d=(x-want.x)**2+(y-want.y)**2;
                 if(d<distance){const rect={...block,x,y};if(clear(rect)){best=rect;distance=d;}}
             }
             return best;
         };
-        for(const block of pending){
-            const want=preferred?.get(block.key)||{x:area.x,y:area.y},rect={...block,...want};
-            const spot=inside(rect)&&clear(rect)?rect:nearest(block,want);
+        // A part whose chosen spot is taken moves to the nearest free cell; a new part starts from its
+        // place in the automatic arrangement.
+        for(const {want:own,...block} of pending){
+            const want=own||preferred?.get(block.key)||{x:area.x,y:area.y},rect={...block,...want};
+            const spot=!own&&inside(rect)&&clear(rect)?rect:nearest(block,want);
             if(spot)placed.push(spot);else fits=false;
         }
         const order=new Map(blocks.map((block,index)=>[block.key,index]));
         placed.sort((a,b)=>order.get(a.key)-order.get(b.key));
         return {widthPx,heightPx,area,panelTop,grid:GRID,margin:MARGIN,blocks:placed,fits};
     }
-    // Where a block may go when moved to a grid cell: inside the front and clear of the others.
-    function canPlace(design,key,cell){
-        const shape=layout(design),block=shape.blocks.find(item=>item.key===key);if(!block)return false;
-        const rect={...block,x:shape.area.x+cell.x*GRID,y:shape.area.y+cell.y*GRID};
-        return rect.x>=shape.area.x&&rect.y>=shape.area.y&&rect.x+rect.w<=shape.area.x+shape.area.w&&rect.y+rect.h<=shape.area.y+shape.area.h
-            &&shape.blocks.every(other=>other.key===key||separated(rect,other));
+    const cellOf=(shape,block)=>({x:Math.round((block.x-shape.area.x)/GRID),y:Math.round((block.y-shape.area.y)/GRID)});
+    // The cells a part may use: its whole footprint stays inside the usable area of the front.
+    function cellLimits(shape,key){
+        const block=shape.blocks.find(item=>item.key===key);if(!block)return null;
+        return {maxX:Math.max(0,Math.floor((shape.area.w-block.w)/GRID)),maxY:Math.max(0,Math.floor((shape.area.h-block.h)/GRID))};
+    }
+    const clampCell=(limits,cell)=>({x:Math.max(0,Math.min(limits.maxX,Math.round(cell.x))),y:Math.max(0,Math.min(limits.maxY,Math.round(cell.y)))});
+    // Every part's current cell. Once the user moves anything the whole front is fixed this way, so
+    // nothing else jumps around; parts added later take the nearest free cell.
+    function freeze(design,shape=layout(design)){
+        return Object.fromEntries(shape.blocks.map(block=>[block.key,cellOf(shape,block)]));
+    }
+    // Moves (or, with new sizes in the design, resizes) one part and pushes the parts it lands on to
+    // the nearest free cells. The result is a valid front or an error; the part never leaves the
+    // usable area: a cell past the edge is clamped to the last one inside.
+    function settle(design,key,cell){
+        const current=Object.keys(design.layout||{}).length?design.layout:freeze(design);
+        const probe=layout({...design,layout:{}}),block=blockList(design).find(item=>item.key===key);
+        if(!block)return {error:'missing'};
+        const limits={maxX:Math.floor((probe.area.w-block.w)/GRID),maxY:Math.floor((probe.area.h-block.h)/GRID)};
+        if(limits.maxX<0||limits.maxY<0)return {error:'tooLarge'};
+        const target=clampCell(limits,cell??current[key]??{x:0,y:0});
+        const next={...design,layout:{...current,[key]:target}};
+        const shape=layout(next,{first:key}),moved=shape.blocks.find(item=>item.key===key);
+        if(!shape.fits||!moved||cellOf(shape,moved).x!==target.x||cellOf(shape,moved).y!==target.y)return {error:'blocked',cell:target};
+        const cells=freeze(next,shape);
+        const displaced=Object.keys(cells).filter(other=>other!==key&&current[other]&&(current[other].x!==cells[other].x||current[other].y!==cells[other].y));
+        return {design:{...next,layout:cells},shape,cell:target,displaced};
+    }
+    const moveBlock=(design,key,cell)=>settle(design,key,cell);
+    function resizeBlock(design,key,size){
+        const control=key.slice(2),value=Math.max(SIZE_MIN,Math.min(SIZE_MAX,Math.round(size/SIZE_STEP)*SIZE_STEP));
+        const sizes={...design.sizes};if(value===100)delete sizes[control];else sizes[control]=value;
+        const cells=Object.keys(design.layout||{}).length?design.layout:freeze(design);
+        // The part grows around its centre (shifting back inside at an edge) and pushes what it now covers.
+        const grown={...design,sizes,layout:cells},before=blockList(design).find(item=>item.key===key),after=blockList(grown).find(item=>item.key===key);
+        if(!before||!after||!cells[key])return settle(grown,key,cells[key]);
+        return settle(grown,key,{x:cells[key].x-Math.round((after.w-before.w)/2/GRID),y:cells[key].y-Math.round((after.h-before.h)/2/GRID)});
+    }
+    // Cells where a part fits without pushing anything: the free room the editor shows while dragging.
+    function freeCells(design,key,shape=layout(design)){
+        const block=shape.blocks.find(item=>item.key===key),limits=cellLimits(shape,key);if(!block)return null;
+        const others=shape.blocks.filter(item=>item.key!==key),mask=new Uint8Array((limits.maxX+1)*(limits.maxY+1));
+        for(let y=0;y<=limits.maxY;y++)for(let x=0;x<=limits.maxX;x++){
+            const rect={x:shape.area.x+x*GRID,y:shape.area.y+y*GRID,w:block.w,h:block.h};
+            mask[y*(limits.maxX+1)+x]=others.every(other=>separated(rect,other))?1:0;
+        }
+        return {columns:limits.maxX+1,rows:limits.maxY+1,mask};
+    }
+    // The inputs a design fits, as indices of the base's input selector (keys and rotary alike).
+    function fittedInputs(design){
+        const inputs=BASES[design.base]?.inputs;
+        return inputs?inputs.map((port,index)=>design.ports.includes(port)?index:-1).filter(index=>index>=0):[];
     }
     // The narrowest width that holds the chosen parts, for the editor to grey out the rest.
     function fittingWidths(design){
@@ -301,6 +354,6 @@
     }
 
     const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,
-        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,layout,canPlace,fittingWidths,validate,newId,readLibrary,writeLibrary};
+        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,layout,cellLimits,freeze,moveBlock,resizeBlock,freeCells,fittedInputs,fittingWidths,validate,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
 })(globalThis);

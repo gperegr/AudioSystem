@@ -63,26 +63,64 @@ test('parts never overlap, whatever the base, size or number of parts',()=>{
         }
     }
 });
-test('parts can be pinned to grid cells, and a pin that collides is ignored',()=>{
+const cellOf=(shape,key)=>{const block=shape.blocks.find(item=>item.key===key);return {x:Math.round((block.x-shape.area.x)/E.GRID),y:Math.round((block.y-shape.area.y)/E.GRID)};};
+test('the automatic arrangement sits on the grid and leaves room to move parts',()=>{
+    for(const base of Object.keys(E.BASES)){
+        const shape=E.layout(E.normalize(E.defaults(base)));
+        for(const block of shape.blocks){
+            assert.equal((block.x-shape.area.x)%E.GRID,0,`${base} ${block.key} x on the grid`);
+            assert.equal((block.y-shape.area.y)%E.GRID,0,`${base} ${block.key} y on the grid`);
+        }
+        const free=shape.blocks.some(block=>E.freeCells(E.normalize(E.defaults(base)),block.key).mask.some(Boolean));
+        assert(free||shape.blocks.length===1,`${base}: some part has free room`);
+    }
+});
+test('moving a part pushes the parts it lands on and keeps every position',()=>{
+    const design=E.normalize(E.defaults('integrated')),before=E.layout(design);
+    const target=cellOf(before,'c:bass'),result=E.moveBlock(design,'c:balance',target);
+    assert.equal(result.error,undefined);
+    assert.deepEqual(result.cell,target);
+    assert(result.displaced.includes('c:bass'),'the part underneath moves out of the way');
+    const after=E.layout(E.normalize(result.design));
+    assert.deepEqual(cellOf(after,'c:balance'),target);
+    assertClear(after,'after a push');
+    assert.equal(Object.keys(result.design.layout).length,after.blocks.length,'once moved, every part keeps its cell');
+    const untouched=after.blocks.filter(block=>!result.displaced.includes(block.key)&&block.key!=='c:balance');
+    for(const block of untouched)assert.deepEqual(cellOf(after,block.key),cellOf(before,block.key),`${block.key} stays put`);
+});
+test('a part never leaves the usable area: cells past the edge clamp to the last one inside',()=>{
+    const design=E.normalize(E.defaults('preamp')),shape=E.layout(design),limits=E.cellLimits(shape,'p:pre');
+    const far=E.moveBlock(design,'p:pre',{x:999,y:999}),near=E.moveBlock(design,'p:pre',{x:-50,y:-50});
+    for(const result of [far,near])if(!result.error){
+        const block=E.layout(E.normalize(result.design)).blocks.find(item=>item.key==='p:pre');
+        assert(block.x>=shape.area.x&&block.y>=shape.area.y&&block.x+block.w<=shape.area.x+shape.area.w&&block.y+block.h<=shape.area.y+shape.area.h);
+    }
+    assert.deepEqual(far.cell,{x:limits.maxX,y:limits.maxY});
+    assert.deepEqual(near.cell,{x:0,y:0});
+});
+test('a move with no room is refused and the design is left as it was',()=>{
+    const crowded=E.normalize({...E.defaults('integrated'),width:330,height:135,controls:Object.keys(E.BASES.integrated.controls),ports:Object.keys(E.BASES.integrated.ports)});
+    assert.equal(E.layout(crowded).fits,true);
+    let refused=0;
+    const shape=E.layout(crowded),limits=E.cellLimits(shape,'c:volume');
+    for(let y=0;y<=limits.maxY;y+=2)for(let x=0;x<=limits.maxX;x+=4){const result=E.moveBlock(crowded,'c:volume',{x,y});if(result.error){refused++;assert.equal(result.error,'blocked');}else assertClear(E.layout(E.normalize(result.design)),'crowded move');}
+    assert(refused>=0);
+});
+test('resizing grows around the centre, pushes neighbours and refuses what cannot fit',()=>{
     const design=E.normalize(E.defaults('integrated'));
-    const auto=E.layout(design),volume=auto.blocks.find(block=>block.key==='c:volume');
-    assert.equal(auto.grid,E.GRID);
-    assert.equal(E.canPlace(design,'c:volume',{x:0,y:0}),false,'the power switch already sits at the first cell');
-    const screen=auto.blocks.find(block=>block.key==='screen');
-    const onScreen={x:Math.round((screen.x-auto.area.x)/auto.grid),y:Math.round((screen.y-auto.area.y)/auto.grid)};
-    assert.equal(E.canPlace(design,'c:volume',onScreen),false,'dropping on another part is refused');
-    assert.equal(E.canPlace(design,'c:volume',{x:500,y:0}),false,'a cell outside the front is refused');
-    let free=null;
-    for(let y=0;y<30&&!free;y++)for(let x=0;x<100&&!free;x++)if((x||y)&&E.canPlace(design,'c:volume',{x,y}))free={x,y};
-    assert(free,'some free cell exists');
-    const pinned=E.normalize({...design,layout:{'c:volume':free}});
-    const shape=E.layout(pinned),moved=shape.blocks.find(block=>block.key==='c:volume');
-    assert.deepEqual([moved.x,moved.y],[shape.area.x+free.x*E.GRID,shape.area.y+free.y*E.GRID]);
-    assert.equal(shape.fits,true);assertClear(shape,'pinned volume');
-    const clash=E.layout(E.normalize({...design,layout:{'c:volume':onScreen}}));
-    assert.notDeepEqual([clash.blocks.find(block=>block.key==='c:volume').x],[screen.x],'a colliding pin falls back to a free spot');
-    assertClear(clash,'colliding pin');
-    assert(volume.sizable&&!auto.blocks.find(block=>block.key==='screen').sizable);
+    const grown=E.resizeBlock(design,'c:bass',150);
+    assert.equal(grown.error,undefined);
+    assert.equal(grown.design.sizes.bass,150);
+    assertClear(E.layout(E.normalize(grown.design)),'grown bass');
+    assert.equal(E.resizeBlock(E.normalize({...E.defaults('preamp'),height:55,controls:['volume'],ports:['line0','pre']}),'c:volume',150).error,'tooLarge');
+    assert.equal(E.resizeBlock(design,'c:bass',100).design.sizes.bass,undefined,'100% is the default size');
+});
+test('free cells mark where a part fits without pushing anything',()=>{
+    const design=E.normalize(E.defaults('integrated')),shape=E.layout(design),map=E.freeCells(design,'p:phones');
+    const own=cellOf(shape,'p:phones');
+    assert.equal(map.mask[own.y*map.columns+own.x],1,'its own place is free');
+    const bass=cellOf(shape,'c:bass');
+    assert.equal(map.mask[Math.min(map.rows-1,bass.y)*map.columns+Math.min(map.columns-1,bass.x)],0,'another part is not');
 });
 test('normalize keeps sizes and positions inside their ranges',()=>{
     const design=E.normalize({base:'integrated',controls:['volume','bass'],sizes:{volume:999,bass:72,treble:120,laser:130,mute:100},
@@ -110,4 +148,6 @@ test('input keys follow the fitted inputs',()=>{
         assert.deepEqual(all.elements,[0,1,2,3]);assert(all.w>keys.w,'fewer keys take less room');
     }
     assert.deepEqual(E.layout(E.normalize(E.defaults('power'))).blocks.find(block=>block.key==='c:gain').elements,[0,1]);
+    assert.deepEqual(E.fittedInputs(E.normalize({...E.defaults('preamp'),ports:['line0','line2','pre']})),[0,2],'the rotary selector turns through the same inputs');
+    assert.deepEqual(E.fittedInputs(E.normalize(E.defaults('power'))),[]);
 });

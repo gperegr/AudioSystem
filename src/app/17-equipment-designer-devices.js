@@ -74,7 +74,7 @@
                     power.classList.add('designed-power');blockNode(block,[power]);
                 }else if(block.kind==='nameplate'){
                     const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
-                    blockNode(block,[brand,model]);
+                    blockNode(block,[brand,model]).setAttribute('translate','no');
                 }else if(block.kind==='screen'){
                     let screen=null;
                     if(design.screen.kind==='readout'){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}
@@ -90,7 +90,7 @@
                 kinds.forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
                 baffle.appendChild(drivers);
                 if(design.grille!=='none'){const grille=make('designed-grille','span');grille.setAttribute('aria-hidden','true');baffle.appendChild(grille);}
-                const plate=make('designed-nameplate designed-speaker-plate');plate.style.top=plateTop+'px';
+                const plate=make('designed-nameplate designed-speaker-plate');plate.setAttribute('translate','no');plate.style.top=plateTop+'px';
                 const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;plate.append(brand,model);
                 const panel=make('designed-panel');Object.assign(panel.style,{top:shape.panelTop+'px'});
                 face.prepend(baffle,plate,panel);
