@@ -119,7 +119,7 @@
         }
         function noticeDesigner(text,kind='info'){
             designerNotice={text,kind};updateDesignerChrome();
-            clearTimeout(noticeDesigner.timer);noticeDesigner.timer=setTimeout(()=>{designerNotice=null;updateDesignerChrome();},4200);
+            clearTimeout(noticeDesigner.timer);noticeDesigner.timer=setTimeout(()=>{designerNotice=null;if(designerDraft)updateDesignerChrome();},4200);
         }
         // A change that no longer fits tries the next width that does, and says so; otherwise it is refused.
         function designerApply(patch,{refusal='Não há espaço na frente para isso. Aumente a frente ou remova outra peça.'}={}){
@@ -522,7 +522,7 @@
         designerDialog.addEventListener('cancel',event=>{event.preventDefault();if(!designerDrag)closeDesigner();});
         $designer('[data-designer-close]').addEventListener('click',closeDesigner);
         $designer('[data-designer-cancel]').addEventListener('click',closeDesigner);
-        designerDialog.addEventListener('close',()=>{cancelAnimationFrame(designerPreviewFrame);designerPreviewFrame=0;designerInner.replaceChildren();designerDraft=null;});
+        designerDialog.addEventListener('close',()=>{clearTimeout(noticeDesigner.timer);cancelAnimationFrame(designerPreviewFrame);designerPreviewFrame=0;designerInner.replaceChildren();designerDraft=null;});
         window.addEventListener('resize',()=>{if(designerDialog.open)scheduleDesignerPreview();});
         $designer('[data-designer-duplicate]').addEventListener('click',()=>{
             designerCommit({...designerDraft,id:'',name:cleanCopyName(designerDraft.name)});designerDraft.id='';

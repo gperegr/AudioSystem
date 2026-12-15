@@ -149,7 +149,7 @@ const root=path.resolve(__dirname,'..');
         await dialog.locator('[data-designer-next]').click();
         await dialog.locator('.designer-option[data-field="material"][data-value="champagne"]').click();
         await dialog.locator('.designer-option[data-field="screen.color"][data-value="green"]').click();
-        await page.waitForFunction(()=>{const stage=document.querySelector('.equipment-designer-preview');return !stage.classList.contains('is-blueprint')&&stage.querySelector('.device-node')?.dataset.designMaterial==='champagne';},null,{timeout:5000});
+        await page.waitForFunction(()=>{const stage=document.querySelector('.equipment-designer-preview');const node=stage.querySelector('.device-node');return !stage.classList.contains('is-blueprint')&&node?.dataset.designMaterial==='champagne'&&node.dataset.screenColor==='green';},null,{timeout:5000});
         const finish=await page.evaluate(()=>{const el=document.querySelector('.equipment-designer-preview .device-node');return {design:el.dataset.designMaterial,screen:!!el.querySelector('.designed-led'),color:el.dataset.screenColor,visible:getComputedStyle(el).visibility,swatch:!!document.querySelector('.designer-option[data-value="champagne"] .designer-swatch')};});
         assert.deepEqual(finish,{design:'champagne',screen:true,color:'green',visible:'visible',swatch:true},'the finish step shows the real unit with every choice');
         await dialog.locator('[data-designer-view="blueprint"]').click();await settle();
