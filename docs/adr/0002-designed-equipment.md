@@ -19,7 +19,7 @@ A design names one of seven **base units** (CD player, display preamplifier, int
 
 Generic VU and LED screens read the base unit's existing level meters. The design object is stored on the device, saved in each project device record (`design`), and added to the personal library when a project that carries it is opened. The library lives in `localStorage` under `audio-lab-equipment-designs-v1`.
 
-`src/modules/equipment-designer.js` is the only place that defines the options. `normalize` forces every stored or imported value back into range, and required parts (for example, a preamplifier's volume, first line input and pre output) are always fitted. A layout estimate disables front sizes that cannot hold the chosen parts. The editor also measures the rendered preview before saving.
+`src/modules/equipment-designer.js` is the only place that defines the options. `normalize` forces every stored or imported value back into range, and required parts (for example, a preamplifier's volume, first line input and pre output) are always fitted. Every part is a block with a known footprint (power switch, nameplate, screen, each control group and each connector group). `layout` places pinned blocks at their grid cell (8 px) only when the cell is inside the front and clear of every other block, flows the rest into rows, and moves any block that still collides to the nearest free spot; when no spot is left the design does not fit and the front size is unavailable. User positions are stored as grid cells in `design.layout` and free knob and key sizes as percentages (70–150 %) in `design.sizes`. The device renders each block at exactly the position and size the module computed, so the editor's check (`canPlace`) and the studio agree.
 
 ## Consequences
 

@@ -27,7 +27,7 @@
             const spec=EquipmentDesigner.BASES[design.base],shape=EquipmentDesigner.layout(design);
             const material=EquipmentDesigner.materialsFor(design.base)[design.material];
             el.classList.add('designed-device','designed-'+spec.kind);
-            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,designRows:String(shape.rows),screenColor:design.screen.color,designGrille:design.grille});
+            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,screenColor:design.screen.color,designGrille:design.grille});
             // Hardware.layout pins the base chassis size inline; the design replaces it there.
             for(const [name,value] of [['width',shape.widthPx],['height',shape.heightPx]]){
                 el.style.setProperty('--designed-'+name,value+'px');el.style.setProperty('--chassis-'+name,value+'px');
@@ -38,55 +38,60 @@
             const face=document.createElement('section');face.className='designed-face';
             const make=(className,tag='div')=>{const node=document.createElement(tag);node.className=className;return node;};
             const caption=text=>{const node=make('designed-caption','span');node.textContent=text;return node;};
-            // Controls: the real elements move, keeping their bindings; the design sets their models.
-            const plan=EquipmentDesigner.arrangement(design),controls=make('designed-controls'),lowerControls=make('designed-controls designed-controls-lower');
-            design.controls.forEach(key=>{
-                const control=spec.controls[key],nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node));
-                if(!nodes.length)return;
-                const group=make('designed-control'),parts=make('designed-control-parts');group.dataset.control=key;
-                nodes.forEach(node=>{
-                    if(control.knob){node.dataset.interfaceKnob=design.knob;node.dataset.controlWidth=node.dataset.controlHeight=String(control.size);node.classList.toggle('designed-knob-large',control.size>=56);}
-                    if(control.button&&!node.classList.contains('cd-tray'))node.dataset.buttonModel=design.button;
-                    parts.appendChild(node);
-                });
-                group.append(parts,caption(control.short||control.label));(plan.bottom.includes(key)?lowerControls:controls).appendChild(group);
-            });
-            const power=el.querySelector('.power-control-panel');
-            if(power){
-                const button=power.querySelector('.power-btn'),size={power:[22,34],powerHorizontal:[34,22],chromeLever:[26,26]}[spec.kind==='rack'?design.power:'power'];
-                if(button){button.dataset.controlWidth=String(size[0]);button.dataset.controlHeight=String(size[1]);}
-                power.classList.add('designed-power');
+            const sized=(node,width,height)=>{
+                node.dataset.controlWidth=String(width);node.dataset.controlHeight=String(height);
+                for(const [name,value] of [['width',width],['height',height]])for(const property of [name,'min-'+name,'max-'+name])node.style.setProperty(property,value+'px','important');
+            };
+            // Each part is a block at the position the layout gave it; blocks never overlap.
+            const blockNode=(block,content)=>{
+                const node=make('designed-block designed-block-'+block.kind);node.dataset.block=block.key;
+                Object.assign(node.style,{left:block.x+'px',top:block.y+'px',width:block.w+'px',height:block.h+'px'});
+                node.append(...content);face.appendChild(node);return node;
+            };
+            for(const block of shape.blocks){
+                if(block.kind==='control'){
+                    // The real elements move, keeping their bindings; the design sets their model and size.
+                    const control=spec.controls[block.control],nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node));
+                    if(!nodes.length)continue;
+                    const parts=make('designed-control-parts');
+                    nodes.forEach(node=>{
+                        if(control.knob)node.dataset.interfaceKnob=design.knob;
+                        else if(!control.tray)node.dataset.buttonModel=design.button;
+                        sized(node,block.part.w,block.part.h);parts.appendChild(node);
+                    });
+                    blockNode(block,[parts,caption(control.short||control.label)]).dataset.control=block.control;
+                }else if(block.kind==='port'){
+                    const group=spec.ports[block.port],sockets=group.nodes.map(node=>el.querySelector(`.port[data-node="${node}"]`)).filter(Boolean);
+                    if(!sockets.length)continue;
+                    const row=make('designed-port-row');
+                    sockets.forEach(socket=>{const cell=make('designed-port','span');cell.appendChild(socket);if(socket.dataset.channel){const mark=make('designed-port-channel','small');mark.textContent=socket.dataset.channel;cell.appendChild(mark);}row.appendChild(cell);});
+                    const node=blockNode(block,[row,caption(group.short||group.label)]);node.dataset.portGroup=block.port;node.title=group.label;
+                }else if(block.kind==='power'){
+                    const power=el.querySelector('.power-control-panel');if(!power)continue;
+                    const button=power.querySelector('.power-btn');if(button)sized(button,block.switch.w,block.switch.h);
+                    power.classList.add('designed-power');blockNode(block,[power]);
+                }else if(block.kind==='nameplate'){
+                    const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
+                    blockNode(block,[brand,model]);
+                }else if(block.kind==='screen'){
+                    let screen=null;
+                    if(design.screen.kind==='readout'){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}
+                    else{screen=make(`designed-screen designed-${design.screen.kind}`);screen.innerHTML=designedScreenMarkup(design.screen.kind);screen.setAttribute('aria-hidden','true');}
+                    if(screen)blockNode(block,[screen]);
+                }
             }
-            let screen=null;
-            if(design.screen.kind==='readout'&&spec.readout){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}
-            else if(design.screen.kind==='vu'||design.screen.kind==='led'){screen=make(`designed-screen designed-${design.screen.kind}`);screen.innerHTML=designedScreenMarkup(design.screen.kind);screen.setAttribute('aria-hidden','true');}
-            // Connections: the base's real sockets, grouped and labelled.
-            const ports=make('designed-ports');
-            design.ports.forEach(key=>{
-                const group=spec.ports[key],sockets=group.nodes.map(node=>el.querySelector(`.port[data-node="${node}"]`)).filter(Boolean);
-                if(!sockets.length)return;
-                const box=make('designed-port-group'),row=make('designed-port-row');box.dataset.portGroup=key;
-                sockets.forEach(socket=>{const cell=make('designed-port','span');cell.appendChild(socket);if(socket.dataset.channel){const mark=make('designed-port-channel','small');mark.textContent=socket.dataset.channel;cell.appendChild(mark);}row.appendChild(cell);});
-                box.append(row,caption(group.short||group.label));box.title=group.label;ports.appendChild(box);
-            });
-            const plate=make('designed-nameplate');
-            const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
-            plate.append(brand,model);
             if(spec.kind==='speaker'){
-                const baffle=make('designed-baffle'),drivers=make('designed-drivers');
-                const sizes=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
-                sizes.forEach(size=>{const driver=make(`designed-driver designed-driver-${size}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
+                // The baffle fills the cabinet above the nameplate and the connection panel.
+                const baffle=make('designed-baffle'),drivers=make('designed-drivers'),plateTop=shape.panelTop-34;
+                baffle.style.height=Math.max(40,plateTop-18)+'px';
+                const kinds=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
+                kinds.forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
                 baffle.appendChild(drivers);
                 if(design.grille!=='none'){const grille=make('designed-grille','span');grille.setAttribute('aria-hidden','true');baffle.appendChild(grille);}
-                const panel=make('designed-panel');panel.append(controls,ports);if(power)panel.appendChild(power);
-                face.append(baffle,plate,panel);
-            }else{
-                const main=make('designed-row designed-row-main');
-                if(power)main.appendChild(power);
-                main.appendChild(plate);if(screen)main.appendChild(screen);main.appendChild(controls);
-                if(shape.rows===1)main.appendChild(ports);
-                face.appendChild(main);
-                if(shape.rows===2){const connections=make('designed-row designed-row-connections');if(lowerControls.children.length)connections.appendChild(lowerControls);connections.appendChild(ports);face.appendChild(connections);}
+                const plate=make('designed-nameplate designed-speaker-plate');plate.style.top=plateTop+'px';
+                const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;plate.append(brand,model);
+                const panel=make('designed-panel');Object.assign(panel.style,{top:shape.panelTop+'px'});
+                face.prepend(baffle,plate,panel);
             }
             originals.forEach(child=>child.classList.add('designed-original'));
             el.prepend(face);

@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'..');
             let body=fs.readFileSync(file);
             if(file===path.join(root,'script.js')){
                 const source=body.toString(),marker='        renderVisuals();',index=source.lastIndexOf(marker);
-                assert(index>0);body=source.slice(0,index)+'window.__signal={selectDevice,createDevice,deleteDevice,connectProjectPorts,projectCapture,restoreLocalProject,appState,designLibrary};\n'+source.slice(index);
+                assert(index>0);body=source.slice(0,index)+'window.__signal={selectDevice,createDevice,deleteDevice,connectProjectPorts,projectCapture,restoreLocalProject,appState,designLibrary,designerState:()=>({draft:designerDraft,scale:designerScale})};\n'+source.slice(index);
             }
             const ext=path.extname(file),mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json','.webp':'image/webp'};
             return route.fulfill({contentType:mime[ext]||'application/octet-stream',body});
@@ -48,8 +48,50 @@ const root=path.resolve(__dirname,'..');
         await dialog.locator('[data-designer-next]').click();
         assert.equal(await dialog.locator('input[data-field="ports"][value="line0"]').isDisabled(),true,'required connections stay fitted');
         for(const port of ['line2','phono','sub','phones'])await dialog.locator(`input[data-field="ports"][value="${port}"]`).setChecked(false);
-        const preview=await page.evaluate(()=>{const el=document.querySelector('.equipment-designer-preview .device-node');return {design:el?.dataset.designMaterial,screen:!!el?.querySelector('.designed-led'),rows:el?.dataset.designRows};});
-        assert.deepEqual(preview,{design:'champagne',screen:true,rows:'2'},'the preview follows every choice');
+        await page.waitForFunction(()=>document.querySelectorAll('.equipment-designer-preview .device-node .designed-block').length===8&&!document.querySelector('.equipment-designer-preview [data-block="p:phones"]'),null,{timeout:5000}).catch(()=>{});
+        const preview=await page.evaluate(()=>{const el=document.querySelector('.equipment-designer-preview .device-node');return {design:el?.dataset.designMaterial,screen:!!el?.querySelector('.designed-led'),blocks:el?.querySelectorAll('.designed-block').length};});
+        assert.deepEqual(preview,{design:'champagne',screen:true,blocks:8},'the preview follows every choice');
+
+        // Parts never overlap on screen; they can be dragged on the grid, moved with the keyboard and resized.
+        const rects=()=>page.evaluate(()=>[...document.querySelectorAll('.equipment-designer-preview .device-node .designed-block')].map(node=>{const r=node.getBoundingClientRect();return {key:node.dataset.block,x:r.x,y:r.y,w:r.width,h:r.height};}));
+        const assertNoOverlap=async label=>{
+            const list=await rects();
+            for(const a of list)for(const b of list)if(a!==b)assert(!(a.x<b.x+b.w-.5&&b.x<a.x+a.w-.5&&a.y<b.y+b.h-.5&&b.y<a.y+a.h-.5),`${label}: ${a.key} overlaps ${b.key}`);
+        };
+        await assertNoOverlap('default');
+        const handle=key=>dialog.locator(`.designer-handle[data-block="${key}"]`);
+        const volumeBox=await handle('c:volume').boundingBox(),screenBox=await handle('screen').boundingBox();
+        await page.mouse.move(volumeBox.x+volumeBox.width/2,volumeBox.y+volumeBox.height/2);await page.mouse.down();
+        await page.mouse.move(screenBox.x+screenBox.width/2,screenBox.y+screenBox.height/2,{steps:6});
+        assert.equal(await handle('c:volume').evaluate(node=>node.classList.contains('is-invalid')),true,'an occupied cell is marked while dragging');
+        await page.mouse.up();
+        assert.match(await dialog.locator('[data-designer-status]').textContent(),/não podem se sobrepor/);
+        const free=await page.evaluate(()=>{
+            const {draft,scale}=__signal.designerState(),shape=EquipmentDesigner.layout(draft),from=shape.blocks.find(block=>block.key==='c:volume');
+            const own={x:Math.round((from.x-shape.area.x)/shape.grid),y:Math.round((from.y-shape.area.y)/shape.grid)};
+            for(let y=0;y<40;y++)for(let x=0;x<120;x++)if(Math.abs(x-own.x)>2&&EquipmentDesigner.canPlace(draft,'c:volume',{x,y}))return {x,y,scale,grid:shape.grid,from,area:shape.area};
+            return null;
+        });
+        assert(free,'a free cell exists for the volume knob');
+        const start=await handle('c:volume').boundingBox(),dx=(free.area.x+free.x*free.grid-free.from.x)*free.scale,dy=(free.area.y+free.y*free.grid-free.from.y)*free.scale;
+        await page.mouse.move(start.x+start.width/2,start.y+start.height/2);await page.mouse.down();
+        await page.mouse.move(start.x+start.width/2+dx,start.y+start.height/2+dy,{steps:8});await page.mouse.up();
+        assert.deepEqual(await page.evaluate(()=>__signal.designerState().draft.layout['c:volume']),{x:free.x,y:free.y},'a valid drop pins the part to its grid cell');
+        assert.doesNotMatch(await dialog.locator('[data-designer-status]').textContent(),/sobrepor/,'a successful move clears the warning');
+        await page.waitForTimeout(100);await assertNoOverlap('after drag');
+        await handle('c:volume').focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowLeft');await page.waitForTimeout(100);
+        await assertNoOverlap('after keyboard');
+        assert.equal(await page.evaluate(()=>document.activeElement?.dataset.block),'c:volume','focus stays on the moved part');
+        await page.waitForFunction(()=>document.querySelector('.designer-handle[data-block="c:volume"]')?.getAttribute('aria-pressed')==='true');
+        const size=dialog.locator('input[data-designer-size="volume"]');
+        assert.equal(await size.getAttribute('min'),'70');assert.equal(await size.getAttribute('max'),'150');
+        const before=(await handle('c:volume').boundingBox()).width;
+        await size.fill('120');await size.dispatchEvent('change');await page.waitForTimeout(150);
+        const after=(await handle('c:volume').boundingBox()).width;
+        assert(after>before,'a larger size grows the knob');
+        await assertNoOverlap('after resize');
+        await dialog.locator('[data-designer-reset]').click();await page.waitForTimeout(100);
+        assert.deepEqual(await page.evaluate(()=>__signal.designerState().draft.layout),{},'reorganizing clears every pinned position');
         assert.equal(await dialog.locator('[data-designer-save]').isDisabled(),false,await dialog.locator('[data-designer-status]').textContent());
         await dialog.locator('[data-designer-save]').click();
         await dialog.waitFor({state:'hidden'});

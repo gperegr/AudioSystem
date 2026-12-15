@@ -27,6 +27,8 @@ const root=path.resolve(__dirname,'..');
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
         async function assertCatalogVisible(){
             await page.waitForTimeout(500);
+            // The dock slides in after load; give it time on a busy machine before measuring.
+            await page.waitForFunction(()=>{const el=document.querySelector('#equipment-catalog');return el&&getComputedStyle(el).visibility==='visible'&&!el.inert;},null,{timeout:5000}).catch(()=>{});
             const state=await page.locator('#equipment-catalog').evaluate(el=>{const r=el.getBoundingClientRect(),canvas=document.querySelector('#canvas').getBoundingClientRect();return {visible:getComputedStyle(el).visibility,inert:el.inert,left:r.left,top:r.top,width:r.width,height:r.height,canvasBottom:canvas.bottom};});
             // The catalog is a dock along the bottom edge; the canvas ends where it begins.
             assert.equal(state.visible,'visible');assert.equal(state.inert,false);assert(state.width>0&&state.height>0&&state.left>=0,JSON.stringify(state));assert(state.canvasBottom<=state.top+1,JSON.stringify(state));

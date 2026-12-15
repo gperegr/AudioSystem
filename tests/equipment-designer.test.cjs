@@ -33,16 +33,63 @@ test('screens follow the base: speakers have none and a readout needs a base dis
     assert.equal(E.normalize({base:'power',screen:{kind:'readout'}}).screen.kind,'vu');
     assert.equal(E.normalize({base:'source',screen:{kind:'readout'}}).screen.kind,'readout');
 });
+const overlapping=(a,b,gap=0)=>a.x<b.x+b.w+gap&&b.x<a.x+a.w+gap&&a.y<b.y+b.h+gap&&b.y<a.y+a.h+gap;
+const assertClear=(shape,label)=>{
+    const {area,blocks}=shape;
+    for(const block of blocks){
+        assert(block.x>=area.x-.01&&block.y>=area.y-.01&&block.x+block.w<=area.x+area.w+.01&&block.y+block.h<=area.y+area.h+.01,`${label}: ${block.key} inside the front`);
+        for(const other of blocks)if(other!==block)assert.equal(overlapping(block,other),false,`${label}: ${block.key} overlaps ${other.key}`);
+    }
+};
 test('layout uses the catalogue scale and limits what a front can hold',()=>{
     const design=E.normalize({base:'integrated',width:430,height:55});
     const shape=E.layout(design);
-    assert.deepEqual([shape.widthPx,shape.heightPx,shape.rows],[760,97,1]);
-    assert.equal(shape.fits,false,'a full integrated amplifier does not fit one 55 mm row');
+    assert.deepEqual([shape.widthPx,shape.heightPx],[760,97]);
+    assert.equal(shape.fits,false,'a full integrated amplifier does not fit a 55 mm front');
     assert.match(E.validate(design)[0],/não cabem/);
-    assert.equal(E.layout({...design,height:100}).rows,2);
-    assert.deepEqual(E.fittingWidths(E.normalize({base:'headphone',screen:{kind:'none'},ports:['input','phones']})),[330,430]);
+    assert.equal(E.layout({...design,height:100}).fits,true);
+    assert.deepEqual(E.fittingWidths(E.normalize({base:'headphone',screen:{kind:'none'},ports:['input','phones']})),[215,330,430]);
     const compact=E.normalize({base:'headphone',name:'H',screen:{kind:'none'},ports:['input']});
     assert(E.fittingWidths(compact).includes(215),'a pared-down headphone amplifier fits a half-width front');
+});
+test('parts never overlap, whatever the base, size or number of parts',()=>{
+    for(const base of Object.keys(E.BASES)){
+        const spec=E.BASES[base];
+        for(const width of E.widthsFor(base))for(const height of E.heightsFor(base))for(const size of [E.SIZE_MIN,100,E.SIZE_MAX]){
+            const controls=Object.keys(spec.controls),sizes=Object.fromEntries(controls.map(key=>[key,size]));
+            const design=E.normalize({...E.defaults(base),width,height,controls,ports:Object.keys(spec.ports),sizes});
+            const shape=E.layout(design);
+            if(shape.fits)assertClear(shape,`${base} ${width}×${height} ${size}%`);
+        }
+    }
+});
+test('parts can be pinned to grid cells, and a pin that collides is ignored',()=>{
+    const design=E.normalize(E.defaults('integrated'));
+    const auto=E.layout(design),volume=auto.blocks.find(block=>block.key==='c:volume');
+    assert.equal(auto.grid,E.GRID);
+    assert.equal(E.canPlace(design,'c:volume',{x:0,y:0}),false,'the power switch already sits at the first cell');
+    const screen=auto.blocks.find(block=>block.key==='screen');
+    const onScreen={x:Math.round((screen.x-auto.area.x)/auto.grid),y:Math.round((screen.y-auto.area.y)/auto.grid)};
+    assert.equal(E.canPlace(design,'c:volume',onScreen),false,'dropping on another part is refused');
+    assert.equal(E.canPlace(design,'c:volume',{x:500,y:0}),false,'a cell outside the front is refused');
+    let free=null;
+    for(let y=0;y<30&&!free;y++)for(let x=0;x<100&&!free;x++)if((x||y)&&E.canPlace(design,'c:volume',{x,y}))free={x,y};
+    assert(free,'some free cell exists');
+    const pinned=E.normalize({...design,layout:{'c:volume':free}});
+    const shape=E.layout(pinned),moved=shape.blocks.find(block=>block.key==='c:volume');
+    assert.deepEqual([moved.x,moved.y],[shape.area.x+free.x*E.GRID,shape.area.y+free.y*E.GRID]);
+    assert.equal(shape.fits,true);assertClear(shape,'pinned volume');
+    const clash=E.layout(E.normalize({...design,layout:{'c:volume':onScreen}}));
+    assert.notDeepEqual([clash.blocks.find(block=>block.key==='c:volume').x],[screen.x],'a colliding pin falls back to a free spot');
+    assertClear(clash,'colliding pin');
+    assert(volume.sizable&&!auto.blocks.find(block=>block.key==='screen').sizable);
+});
+test('normalize keeps sizes and positions inside their ranges',()=>{
+    const design=E.normalize({base:'integrated',controls:['volume','bass'],sizes:{volume:999,bass:72,treble:120,laser:130,mute:100},
+        layout:{'c:volume':{x:3,y:2},'c:bass':{x:2.6,y:1},'c:treble':{x:1,y:1},screen:{x:'a',y:1},power:{x:3,y:400},nameplate:{x:-1,y:0}}});
+    assert.deepEqual(design.sizes,{volume:E.SIZE_MAX,bass:70},'clamped, stepped, only for fitted controls; 100% is the default');
+    assert.deepEqual(Object.keys(design.layout),['c:volume']);
+    assert.deepEqual(design.layout['c:volume'],{x:3,y:2},'whole, in-range cells of fitted parts only');
 });
 test('the library survives blocked or corrupt storage and drops duplicates',()=>{
     assert.deepEqual(E.readLibrary({getItem(){throw Error('blocked');}}),[]);

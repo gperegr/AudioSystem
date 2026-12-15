@@ -17,7 +17,6 @@
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="champagne"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eee3c9,#cbb994)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="graphite"] {background:linear-gradient(180deg,#3b3f45,#25282c)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="walnutSides"] {background:linear-gradient(90deg,#5b3720 0 16px,#7a4c2d 16px 18px,transparent 18px calc(100% - 18px),#7a4c2d calc(100% - 18px) calc(100% - 16px),#5b3720 calc(100% - 16px)),repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eef0f2,#c3c8cd)!important;}
-:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="walnutSides"] .designed-face {padding-inline:34px;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="glassBlack"] {background:linear-gradient(165deg,rgba(255,255,255,.12),transparent 38%),linear-gradient(180deg,#121417,#050607)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="creamEnamel"] {background:linear-gradient(180deg,#f3ebd8,#dccfb3)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="walnut"] {background:repeating-linear-gradient(94deg,rgba(0,0,0,.08) 0 2px,transparent 2px 9px),linear-gradient(180deg,#7b4a2a,#4c2b17)!important;}
@@ -31,27 +30,21 @@
 :is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="white"] {--designed-screen:#e8f2ff;--designed-screen-dim:rgba(232,242,255,.12);}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="red"] {--designed-screen:#ff6b5c;--designed-screen-dim:rgba(255,107,92,.14);}
 
-/* Front layout */
-.designed-face {position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px 22px;border-radius:inherit;color:var(--designed-ink);font-family:Inter,system-ui,sans-serif;}
-.designed-row {display:flex;align-items:center;gap:16px;min-width:0;}
-.designed-row-main {flex:1 1 auto;}
-.designed-row-connections {justify-content:flex-end;padding-top:7px;border-top:1px solid var(--designed-groove);}
-.designed-controls {display:flex;flex:1 1 auto;align-items:center;justify-content:center;gap:14px;min-width:0;}
-.designed-control {display:flex;flex-direction:column;align-items:center;gap:5px;}
-.designed-control-parts {display:flex;align-items:center;gap:6px;}
+/* Front layout: every part is an absolutely placed block (EquipmentDesigner.layout); blocks never overlap. */
+.designed-face {position:absolute;inset:0;z-index:1;border-radius:inherit;color:var(--designed-ink);font-family:Inter,system-ui,sans-serif;}
+.designed-block {position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;}
+.designed-control-parts {display:flex;align-items:center;justify-content:center;gap:6px;}
 .designed-face .designed-control-parts > *,
 .designed-face .designed-port > .port,
 .designed-face .power-control-panel,
 .designed-face .designed-readout {position:relative!important;inset:auto!important;margin:0!important;}
 .designed-face .hw-knob-caption {display:none;}
 .designed-face .power-control-panel {flex:none;display:flex;align-items:center;justify-content:center;width:auto;min-width:0;padding:0;border:0;background:none;box-shadow:none;}
-.designed-caption {font-size:7.5px;font-weight:700;line-height:1;letter-spacing:.09em;text-transform:uppercase;color:var(--designed-ink-soft);white-space:nowrap;}
-.designed-nameplate {display:flex;flex:none;flex-direction:column;gap:3px;min-width:0;}
-.designed-brand {font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;line-height:1;}
+.designed-caption {max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:7.5px;font-weight:700;line-height:1;letter-spacing:.09em;text-transform:uppercase;color:var(--designed-ink-soft);white-space:nowrap;}
+.designed-block-nameplate {align-items:flex-start;gap:3px;}
+.designed-brand {font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;line-height:1;white-space:nowrap;}
 .designed-brand:empty {display:none;}
-.designed-model {font-size:8.5px;font-weight:600;letter-spacing:.06em;color:var(--designed-ink-soft);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;}
-.designed-ports {display:flex;flex:none;align-items:flex-end;gap:12px;}
-.designed-port-group {display:flex;flex-direction:column;align-items:center;gap:4px;}
+.designed-model {max-width:100%;font-size:8.5px;font-weight:600;letter-spacing:.06em;color:var(--designed-ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .designed-port-row {display:flex;gap:4px;padding:3px 4px;border-radius:4px;background:var(--designed-groove);}
 .designed-port {display:flex;flex-direction:column;align-items:center;gap:1px;}
 .designed-port-channel {font-size:6.5px;font-weight:700;color:var(--designed-ink-soft);line-height:1;}
@@ -72,14 +65,13 @@
 .designed-led-row i {width:6px;height:9px;border-radius:1px;background:var(--designed-screen-dim);}
 .designed-led-row i.is-lit {background:var(--designed-screen);box-shadow:0 0 5px var(--designed-screen);}
 .designed-led-row i:nth-last-child(-n+2).is-lit {background:#ff4b3a;box-shadow:0 0 5px #ff4b3a;}
-.designed-face .designed-readout {flex:none;width:190px!important;transform:none!important;}
+.designed-face .designed-readout {flex:none;width:190px!important;height:72px!important;max-height:72px;overflow:hidden;transform:none!important;}
 :root[data-visual-quality="low"] .designed-led-row i.is-lit {box-shadow:none;}
 
-/* Speakers */
-.designed-speaker .designed-face {justify-content:flex-start;gap:6px;padding:12px 12px 8px;}
-.designed-baffle {position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;border-radius:4px;background:rgba(0,0,0,.18);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);overflow:hidden;}
-.designed-drivers {display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;padding:8px 0;}
-.designed-driver {display:block;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#3a3a3c 0 14%,#0d0d0e 15% 18%,#2c2c2e 19% 66%,#141415 67% 74%,#4a4a4c 75% 80%,#1c1c1d 81%);box-shadow:0 1px 2px rgba(255,255,255,.12),inset 0 2px 6px rgba(0,0,0,.6);}
+/* Speakers: baffle on top, nameplate, then the connection panel whose blocks are placed like a rack front. */
+.designed-baffle {position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;justify-content:center;border-radius:4px;background:rgba(0,0,0,.18);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);overflow:hidden;}
+.designed-drivers {display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;padding:8px 0;box-sizing:border-box;}
+.designed-driver {display:block;flex:none;aspect-ratio:1;max-height:46%;border-radius:50%;background:radial-gradient(circle,#3a3a3c 0 14%,#0d0d0e 15% 18%,#2c2c2e 19% 66%,#141415 67% 74%,#4a4a4c 75% 80%,#1c1c1d 81%);box-shadow:0 1px 2px rgba(255,255,255,.12),inset 0 2px 6px rgba(0,0,0,.6);}
 .designed-driver-full {width:calc(var(--designed-width) * .7);}
 .designed-driver-woofer {width:calc(var(--designed-width) * .66);}
 .designed-driver-mid {width:calc(var(--designed-width) * .44);}
@@ -88,28 +80,24 @@
 .designed-device[data-design-grille="fabricGrey"] .designed-grille {background-color:#5d6064;}
 .designed-device[data-design-grille="metalMesh"] .designed-grille {background:radial-gradient(circle,rgba(0,0,0,.55) 1.1px,transparent 1.4px) 0 0/5px 5px,linear-gradient(180deg,#9aa0a6,#5f656b);}
 .designed-device.grille-off .designed-grille {display:none;}
-.designed-speaker .designed-nameplate {align-items:center;}
-.designed-panel {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px;border-radius:4px;background:rgba(0,0,0,.2);}
-.designed-panel .designed-controls {flex:none;}
+.designed-speaker-plate {position:absolute;left:12px;right:12px;height:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;}
+.designed-panel {position:absolute;left:8px;right:8px;bottom:8px;border-radius:4px;background:rgba(0,0,0,.2);}
 
 /* Base-unit buttons that the base styled from its own layout get a finish from the design. */
 .designed-face .designed-control-parts > button:not(.hw-button) {
-    display:inline-flex;align-items:center;justify-content:center;width:44px!important;min-width:0!important;max-width:none!important;height:22px!important;min-height:0!important;max-height:none!important;padding:0 4px!important;
+    display:inline-flex;align-items:center;justify-content:center;padding:0 4px!important;
     border:0!important;border-radius:3px;font:700 7px/1 Inter,system-ui,sans-serif!important;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;cursor:pointer;
     background:linear-gradient(180deg,#4a4e55,#2b2e33)!important;color:#e9ecef!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.5)!important;
 }
 .designed-face .designed-control-parts > button:not(.hw-button)[aria-pressed="true"] {box-shadow:inset 0 -2px 0 var(--designed-screen),inset 0 1px 0 rgba(255,255,255,.14),0 0 6px color-mix(in srgb,var(--designed-screen) 45%,transparent)!important;}
 .designed-device[data-design-button="vintageSteel"] .designed-control-parts > button:not(.hw-button) {background:linear-gradient(180deg,#f1f2f3,#b6bbc0)!important;color:#25282c!important;}
 .designed-device[data-design-button="flushMetal"] .designed-control-parts > button:not(.hw-button) {background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.12))!important;color:var(--designed-ink)!important;box-shadow:inset 0 0 0 1px var(--designed-groove),inset 0 1px 2px rgba(0,0,0,.25)!important;}
-.designed-device[data-design-button="ivoryPiano"] .designed-control-parts > button:not(.hw-button) {height:26px!important;border-radius:2px 2px 4px 4px;background:linear-gradient(180deg,#fbf6e8,#e2d7bd)!important;color:#3a3326!important;}
+.designed-device[data-design-button="ivoryPiano"] .designed-control-parts > button:not(.hw-button) {border-radius:2px 2px 4px 4px;background:linear-gradient(180deg,#fbf6e8,#e2d7bd)!important;color:#3a3326!important;}
 .designed-device[data-design-button="brassPill"] .designed-control-parts > button:not(.hw-button) {border-radius:999px;background:linear-gradient(180deg,#f0d58f,#b08a3e)!important;color:#2d2310!important;}
 .designed-device[data-design-button="illuminatedBar"] .designed-control-parts > button:not(.hw-button) {background:#16181b!important;color:rgba(233,236,239,.7)!important;}
 .designed-device[data-design-button="illuminatedBar"] .designed-control-parts > button:not(.hw-button)[aria-pressed="true"] {color:var(--designed-screen)!important;}
-.designed-device[data-design-button="key"] .designed-control-parts > button:not(.hw-button) {height:24px!important;border-radius:2px;background:linear-gradient(180deg,#2a2c30,#0f1012)!important;}
-.designed-face .cd-tray {width:150px!important;height:12px!important;border-radius:2px;transform:none!important;}
-.designed-face .designed-readout {height:auto!important;min-height:46px;max-height:calc(var(--designed-height) - 24px);overflow:hidden;}
-.designed-controls-lower {flex:0 1 auto;justify-content:flex-start;}
-.designed-row-connections {justify-content:space-between;}
+.designed-device[data-design-button="key"] .designed-control-parts > button:not(.hw-button) {border-radius:2px;background:linear-gradient(180deg,#2a2c30,#0f1012)!important;}
+.designed-face .cd-tray {border-radius:2px;transform:none!important;}
 
 /* Power switches: the design's finish replaces the base unit's housing. */
 .designed-face .designed-power {position:relative!important;width:auto!important;height:auto!important;padding:3px!important;border-radius:5px!important;background:rgba(0,0,0,.28)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.12)!important;}
