@@ -56,7 +56,7 @@
             try{
                 for(const {saved,audio} of entry.records){
                     if(appState.project.devices[saved.id])continue;
-                    createDevice(saved.type,saved.x,saved.y,saved.id,false,saved.design||null);const dev=appState.project.devices[saved.id];if(!dev)throw new Error('Não foi possível restaurar o equipamento removido.');
+                    createDevice(saved.type,saved.x,saved.y,saved.id);const dev=appState.project.devices[saved.id];if(!dev)throw new Error('Não foi possível restaurar o equipamento removido.');
                     applySavedDevice(dev,saved);dev.fileName=saved.fileName||'';dev.trackTitle=saved.trackTitle||'';dev.demoOffset=Math.max(0,Number(saved.position)||0);
                     if(audio instanceof Blob){try{const bytes=await audio.arrayBuffer(),metadata=dev.type==='streamIntegrated'?readStreamMetadata(bytes):null;dev.audioBuffer=await appState.audio.context.decodeAudioData(bytes);dev.mediaBlob=audio;dev.mediaKey=saved.mediaKey;dev.fileOffset=Math.max(0,Math.min(Number(saved.position)||0,dev.audioBuffer.duration));if(metadata)dev.setStreamMetadata(metadata);}catch{dev.fileMessage='Recarregue o arquivo de áudio para continuar.';}}
                 }
@@ -97,7 +97,7 @@
         document.getElementById('undo-movement').onclick=()=>replayMovement(false);
         document.getElementById('redo-movement').onclick=()=>replayMovement(true);
         document.addEventListener('keydown',event=>{
-            if(!(event.metaKey||event.ctrlKey)||event.altKey||document.querySelector('.equipment-designer-dialog[open]')||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+            if(!(event.metaKey||event.ctrlKey)||event.altKey||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
             const key=event.key.toLowerCase(),redo=(key==='z'&&event.shiftKey)||(key==='y'&&event.ctrlKey&&!event.metaKey);
             if(key!=='z'&&!redo)return;event.preventDefault();replayMovement(redo);
         });
@@ -304,8 +304,7 @@
             const names = DEVICE_NAMES;
             const equipmentName=names[dev.type]||dev.el.querySelector('.device-header > span')?.textContent.trim()||dev.type;
             const branded=!!EquipmentBrands.get(dev.type)&&!EquipmentBrands.unprinted(dev.type);
-            if(dev.design)setInspectorHeading(designDisplayName(dev.design),EquipmentDesigner.BASES[dev.design.base].label);
-            else setInspectorHeading(branded?EquipmentBrands.name(dev.type):equipmentName,branded?equipmentName:'');
+            setInspectorHeading(branded?EquipmentBrands.name(dev.type):equipmentName,branded?equipmentName:'');
             refreshInspectorDeviceState(dev);
 
             const hasPowerControl = !!dev.el.querySelector('.power-btn');
@@ -314,7 +313,6 @@
                 html += `<section class="inspector-power-section"><h3>Energia</h3><button id="inspector-power-toggle" type="button" aria-pressed="${dev.powered}" class="tt-insp-btn w-full ${dev.powered ? 'is-on' : ''}">LIGAR / DESLIGAR</button></section>`;
             }
             if(dev.state.damage)html+='<div class="equipment-damage-notice" role="status">DANIFICADO · Sobrecarga elétrica simulada. Substitua o equipamento por outro do catálogo.</div>';
-            if(dev.design)html+='<section class="inspector-design-sheet"><button type="button" class="tt-insp-btn w-full" data-design-sheet>Ficha técnica</button></section>';
             html+=modelSpecsInspectorHtml(dev);
             html+=amplificationInspectorHtml(dev);
             html+='<div class="inspector-operating-controls" role="group" aria-label="Ajustes">';

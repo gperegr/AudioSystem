@@ -267,8 +267,6 @@
                     foot.dataset.offsetX=String(x-upper.x);foot.dataset.offsetY=String(footTop-upper.y);
                     foot.style.cssText = `position:absolute;display:block;pointer-events:none;margin:0;padding:0;min-width:0;min-height:0;flex:none;visibility:${upper.dev.el.style.visibility==='hidden'?'hidden':'visible'};left:${x}px;top:${footTop}px;width:${width}px;height:${footHeight}px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#131617,#454b4e 45%,#181b1d);border-bottom:3px solid #111;box-sizing:border-box;box-shadow:0 2px 2px #0003;`;
                     foot.style.transformOrigin='50% 0';
-                    // A designed unit's feet keep their chosen style when they hold it above the unit below.
-                    if(upper.dev.design)foot.dataset.footStyle=upper.dev.design.hardware.feet;else delete foot.dataset.footStyle;
                     if(entering&&!reducedFeetMotion){
                         foot.animate([{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.65},{transform:'scaleY(.94)',offset:.82},{transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
                     }

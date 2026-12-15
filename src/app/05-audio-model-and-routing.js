@@ -110,9 +110,8 @@
             // The response contains the filter curve; global trim is excluded from indicators.
             return `<div class="sonic-signature-visuals">${bands}</div>${sonicCurveFigureHtml(dev.listeningProfile,frequencies,response)}`;
         }
-        // Accepts a catalogue type or a profile object (a designed speaker's voicing).
         function listeningProfilePreviewHtml(type){
-            const profile=(typeof type==='string'?LISTENING_PROFILES[type]:type)||{label:'Resposta neutra',bands:[0,0,0]};
+            const profile=LISTENING_PROFILES[type]||{label:'Resposta neutra',bands:[0,0,0]};
             const sampleRate=appState.audio.context?.sampleRate||48000,frequencies=Float32Array.from({length:181},(_,i)=>20*1000**(i/180)),response=new Float64Array(frequencies.length);
             let specs=profile.bassAlignment?floorListeningFilters(profile,sampleRate):profile.filterSpecs;
             if(!profile.bassAlignment&&!profile.filterSpecs){
@@ -209,10 +208,7 @@
             return curve;
         }
         function installAmplificationVoicing(dev){
-            // A designed amplifier's character (valve, transistor, class D) replaces its base unit's voicing.
-            const character=dev.design?EquipmentDesigner.character(dev.design):null;
-            const profile=character?{...character.voicing,warmup:character.warmup}:AMPLIFICATION_VOICINGS[dev.type];if(!profile)return;
-            const warms=dev.type==='powerValve'||!!profile.warmup;
+            const profile=AMPLIFICATION_VOICINGS[dev.type];if(!profile)return;
             if(dev.electricalStages){dev.amplificationProfile=profile;return;}
             const ctx=appState.audio.context,byNode=new Map(),curve=modelSaturationCurve(profile);dev.amplificationProfile=profile;dev.modelAudioNodes||=[];dev.valveWarmGains=[];
             const outputPorts=[...dev.el.querySelectorAll('.port[data-io="out"]')];
@@ -231,7 +227,7 @@
                 const dc=ctx.createBiquadFilter();dc.type='highpass';dc.frequency.value=5;dc.Q.value=.707;append(dc);
                 if(profile.knee!=null){const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=profile.knee;compressor.knee.value=18;compressor.ratio.value=profile.ratio;compressor.attack.value=.015;compressor.release.value=.18;append(compressor);}
                 const trim=ctx.createGain();trim.gain.value=.9;append(trim);
-                if(warms){const warm=ctx.createGain();warm.gain.value=0;append(warm);dev.valveWarmGains.push(warm);}
+                if(dev.type==='powerValve'){const warm=ctx.createGain();warm.gain.value=0;append(warm);dev.valveWarmGains.push(warm);}
                 if(POWER_OUTPUT_TYPES.has(dev.type)&&port.dataset.type==='wire'){
                     const before=ctx.createGain();before.gain.value=.25;append(before);
                     const shaper=ctx.createWaveShaper();shaper.curve=electricalLimitCurve(1.35);shaper.oversample='2x';append(shaper);
@@ -241,7 +237,7 @@
                 }
                 const output=ctx.createGain();append(output);const variants=byNode.get(input)||{};variants[outputKind]=output;byNode.set(input,variants);dev.nodes[key]=output;
             }
-            if(warms){
+            if(dev.type==='powerValve'){
                 dev.syncValvePower=()=>{const t=ctx.currentTime;dev.valveWarmGains.forEach(gain=>{gain.gain.cancelAndHoldAtTime(t);gain.gain.linearRampToValueAtTime(dev.powered?1:0,t+(dev.powered?3:.03));});};dev.syncValvePower();
             }
         }
@@ -272,9 +268,7 @@
             headphoneAmp:{voltsRms:3,currentRms:.065,outputOhms:12},headphoneAmpModern:{voltsRms:4,currentRms:.18,outputOhms:1},headphoneAmp4:{voltsRms:2.5,currentRms:.08,outputOhms:4},
             receiver:{voltsRms:3,currentRms:.04,outputOhms:47},powerAmp:{voltsRms:2.5,currentRms:.07,outputOhms:10},preControl:{voltsRms:2,currentRms:.07,outputOhms:3},preDisplay:{voltsRms:2.5,currentRms:.08,outputOhms:2}
         });
-        // A designed unit can set its own headphone output; otherwise the base type's values apply.
-        const designedHeadphoneSpec=dev=>dev?.design?EquipmentDesigner.phonesSpec(dev.design):null;
-        const headphoneOutputSpec=dev=>designedHeadphoneSpec(dev)||HEADPHONE_OUTPUT_SPECS[dev.type]||{voltsRms:2,currentRms:.06,outputOhms:5};
+        const headphoneOutputSpec=dev=>HEADPHONE_OUTPUT_SPECS[dev.type]||{voltsRms:2,currentRms:.06,outputOhms:5};
         const wattsAtLoad=(rms,ohms)=>Number.isFinite(ohms)&&ohms>0?((rms||0)*ELECTRICAL_MODEL.speakerVoltsPerUnit)**2/ohms:0;
         const peakLimitForWatts=(watts,ohms)=>Math.sqrt(2*watts*ohms)/ELECTRICAL_MODEL.speakerVoltsPerUnit;
         const parallelOhms=values=>{const conductance=values.reduce((sum,value)=>sum+(Number.isFinite(value)&&value>0?1/value:0),0);return conductance>0?1/conductance:Infinity;};
@@ -313,12 +307,6 @@
             speaker:{ohms:8,watts:80},spkPassiveWood:{ohms:8,watts:60},spkPassiveCarbon:{ohms:6,watts:100},spkPassiveGridBlack:{ohms:4,watts:200,recommended:true},spkPassiveGridOrange:{ohms:4,watts:200,recommended:true},
             subwooferPassive:{ohms:4,watts:250},subwooferPassiveVintage:{ohms:8,watts:120}
         });
-        // An amplifier's ratings: a designed unit's own specifications, or its type's fixed ones.
-        function ampSpecOf(target){
-            if(typeof target==='string')return FIXED_AMP_SPECS[target];
-            const fixed=FIXED_AMP_SPECS[target?.type];if(!fixed)return undefined;
-            return (target.design&&EquipmentDesigner.ampSpec(target.design))||fixed;
-        }
         const isRecommendedSpeakerPower=type=>!!(FLOOR_SPEAKERS[type]?.recommended||BOOKSHELF_SPEAKERS[type]?.recommended||FIXED_PASSIVE_SPECS[type]?.recommended);
         function connectPhonoPlayback(dev,gain,destination){
             const ctx=appState.audio.context,before=ctx.createGain(),clip=ctx.createWaveShaper(),after=ctx.createGain();
@@ -327,17 +315,14 @@
             (dev.modelAudioNodes||=[]).push(before,clip,after);
         }
         function fixDeviceElectricalSpecs(dev){
-            const designed=dev.design;
-            const amp=ampSpecOf(dev),reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type];
-            const passive=(designed&&PASSIVE_SPK.has(dev.type)&&EquipmentDesigner.passiveSpec(designed))||reference||FIXED_PASSIVE_SPECS[dev.type];
-            const active=(designed&&(ACTIVE_SPK.has(dev.type)||ACTIVE_SUB_RATINGS[dev.type])&&EquipmentDesigner.activeSpec(designed))||ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
+            const amp=FIXED_AMP_SPECS[dev.type],reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type],passive=reference||FIXED_PASSIVE_SPECS[dev.type],active=ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
             const fixed=amp?{ratedWatts:amp.watts,ratedOhms:8,minOhms:amp.minOhms}:passive?{speakerWatts:passive.watts,speakerOhms:passive.ohms}:active?{activeWatts:active.watts,inputOhms:active.inputOhms}:HEADPHONE_SPECS[dev.type]?{headphoneOhms:HEADPHONE_SPECS[dev.type].ohms}:{};
-            const phones=designedHeadphoneSpec(dev)||HEADPHONE_OUTPUT_SPECS[dev.type];if(phones)Object.assign(fixed,{headphoneMaxVrms:phones.voltsRms,headphoneMaxIrms:phones.currentRms,headphoneOutputOhms:phones.outputOhms});
+            const phones=HEADPHONE_OUTPUT_SPECS[dev.type];if(phones)Object.assign(fixed,{headphoneMaxVrms:phones.voltsRms,headphoneMaxIrms:phones.currentRms,headphoneOutputOhms:phones.outputOhms});
             dev.electricalSpec=Object.freeze({...fixed});
             for(const [key,value]of Object.entries(fixed))if(!Object.getOwnPropertyDescriptor(dev.state,key)?.get)Object.defineProperty(dev.state,key,{enumerable:true,configurable:false,get:()=>value,set:()=>{}});
         }
-        function ampPowerAtLoad(target,load){
-            const spec=ampSpecOf(target);if(!spec||!Number.isFinite(load)||load<=0)return 0;
+        function ampPowerAtLoad(type,load){
+            const spec=FIXED_AMP_SPECS[type];if(!spec||!Number.isFinite(load)||load<=0)return 0;
             const points=Object.entries(spec.powerByOhms).map(([ohms,watts])=>[Number(ohms),watts]).sort((a,b)=>a[0]-b[0]);
             if(load<points[0][0])return points[0][1]*points[0][0]/load;
             for(let i=1;i<points.length;i++)if(load<=points[i][0]){const [r0,p0]=points[i-1],[r1,p1]=points[i],t=Math.log(load/r0)/Math.log(r1/r0);return p0*(p1/p0)**t;}
@@ -349,12 +334,12 @@
             return curve;
         }
         function setAmplifierLoad(dev,channel,ohms){
-            const spec=ampSpecOf(dev);if(!spec)return;
+            const spec=FIXED_AMP_SPECS[dev.type];if(!spec)return;
             dev.channelLoads||={};dev.channelLoads[channel]=ohms;
             dev.electricalStages?.filter(stage=>stage.channel===channel).forEach(stage=>{
                 if(stage.load===ohms)return;stage.load=ohms;
                 const protectedLoad=ohms<spec.minOhms-.01;
-                const referenceLoad=Number.isFinite(ohms)?ohms:8,available=ampPowerAtLoad(dev,referenceLoad),limit=peakLimitForWatts(available,referenceLoad);
+                const referenceLoad=Number.isFinite(ohms)?ohms:8,available=ampPowerAtLoad(dev.type,referenceLoad),limit=peakLimitForWatts(available,referenceLoad);
                 stage.peakLimit=limit;stage.shaper.curve=electricalLimitCurve(limit);stage.gate.gain.setTargetAtTime(protectedLoad?0:1,appState.audio.context.currentTime,.025);
             });
         }
@@ -519,7 +504,7 @@
                     if(!list.length){notes.push('Conecte a uma saída amplificada para calcular a carga.');statusNotes.push({state:'waiting',detail:'Conecte a uma saída amplificada para calcular a carga.'});}
                     list.forEach(route=>{
                         const load=route.amp.channelLoads[route.channel];
-                        const amp=route.amp,available=ampPowerAtLoad(amp,load);
+                        const amp=route.amp,available=ampPowerAtLoad(amp.type,load);
                         const delivered=available*(load/dev.state.speakerOhms);
                         let message=`Carga ${load.toFixed(1)} Ω · até ${Math.round(delivered)} W nominais nesta caixa.`;
                         let statusState='compatible';
@@ -558,7 +543,7 @@
         function listeningInspectorHtml(dev){
             let html='';
             if(isListeningDevice(dev))html+=`<section class="listening-output-controls flex flex-col gap-2 border-t border-gray-700 pt-4"><span class="text-sm text-gray-300">Escuta desta saída</span><div class="flex gap-2"><button id="listening-solo" class="tt-insp-btn flex-1 ${dev.state.solo?'is-on':''}" aria-label="Solo" aria-pressed="${!!dev.state.solo}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18m-5-4V7m10 10V7M3 10v4m18-4v4"/></svg><span>SOLO</span></button><button id="listening-mute" class="tt-insp-btn flex-1 ${dev.state.muted?'is-on':''}" aria-label="Mute" aria-pressed="${!!dev.state.muted}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></svg><span>MUTE</span></button></div></section>`;
-            if(designedHeadphoneSpec(dev)||HEADPHONE_OUTPUT_SPECS[dev.type]){const spec=headphoneOutputSpec(dev);html+=`<section class="headphone-output-specs" aria-label="Saída de fones"><div class="headphone-output-heading"><span>Saída de fones</span><span aria-hidden="true">♫</span></div><dl><div><dt>Tensão máx.</dt><dd>${spec.voltsRms} V RMS</dd></div><div><dt>Corrente · canal</dt><dd>${Math.round(spec.currentRms*1000)} mA RMS</dd></div><div><dt>Resistência saída</dt><dd>${spec.outputOhms} Ω</dd></div></dl></section>`;}
+            if(HEADPHONE_OUTPUT_SPECS[dev.type]){const spec=HEADPHONE_OUTPUT_SPECS[dev.type];html+=`<section class="headphone-output-specs" aria-label="Saída de fones"><div class="headphone-output-heading"><span>Saída de fones</span><span aria-hidden="true">♫</span></div><dl><div><dt>Tensão máx.</dt><dd>${spec.voltsRms} V RMS</dd></div><div><dt>Corrente · canal</dt><dd>${Math.round(spec.currentRms*1000)} mA RMS</dd></div><div><dt>Resistência saída</dt><dd>${spec.outputOhms} Ω</dd></div></dl></section>`;}
             if(HP_TYPES.has(dev.type)&&dev.type!=='hpMax')html+=`<p class="text-sm text-gray-300">Impedância fixa: ${dev.state.headphoneOhms} Ω. A impedância, a resistência de saída e os limites de tensão/corrente do amplificador afetam o sinal.</p>`;
             if(PASSIVE_SUB_TYPES.has(dev.type))html+='<p class="text-xs text-gray-400">Entradas L/R representam bobinas eletricamente isoladas. A potência total soma as duas bobinas; não una saídas de amplificadores entre si.</p>';
             return html;
@@ -566,7 +551,7 @@
         function modelSpecsInspectorHtml(dev){
             const amp=POWER_OUTPUT_TYPES.has(dev.type);
             if(!amp&&!isPassiveLoad(dev))return '';
-            const spec=ampSpecOf(dev),recommended=!dev.design&&isRecommendedSpeakerPower(dev.type);
+            const spec=FIXED_AMP_SPECS[dev.type],recommended=isRecommendedSpeakerPower(dev.type);
             const powerUnit=dev.type==='shelfRadiator'?'W RMS':'W';
             const fields=amp?[
                 ['power','Potência por canal',`${dev.state.ratedWatts} W / 8 Ω`],
@@ -663,7 +648,7 @@
                 dev.nodes.in = appState.audio.context.createGain();
                 dev.nodes.in.connect(dev.powerGain);
             }
-            dev.listeningProfile=(dev.design&&EquipmentDesigner.voicing(dev.design))||LISTENING_PROFILES[dev.type];
+            dev.listeningProfile=LISTENING_PROFILES[dev.type];
             let output=dev.powerGain;
             dev.voicingNodes=[];
             if(dev.listeningProfile){

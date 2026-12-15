@@ -50,8 +50,6 @@ const root=path.resolve(__dirname,'..');
                     document.querySelectorAll('.app-settings-content .settings-group').forEach(group=>group.open=true);
                 });
                 await page.waitForTimeout(500);
-                // Slow runners may still be easing the panel's colours; measure the settled state.
-                await page.evaluate(()=>Promise.all(document.querySelector('.app-settings').getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished.catch(()=>{}))));
                 const controls=await page.evaluate(()=>{
                     const color=el=>getComputedStyle(el);
                     const visible=el=>!!el.getClientRects().length;

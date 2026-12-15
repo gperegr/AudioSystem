@@ -474,10 +474,8 @@
                 drawReferencePreampDisplay(dev);
             };
             const rotor=dev.el.querySelector('[data-pre-rotary]');
-            // A designed unit only turns through the inputs it fits.
-            const inputs=dev.design&&EquipmentDesigner.BASES[dev.design.base].inputs?EquipmentDesigner.fittedInputs(dev.design):[0,1,2,3];
-            const setSource=index=>{dev.el.querySelector(`[data-integrated-source="${inputs[Math.max(0,Math.min(inputs.length-1,index))]}"]`).click();};
-            Hardware.bindKnob(rotor,{get:()=>Math.max(0,inputs.indexOf(dev.state.integratedSource)),set:setSource,min:0,max:inputs.length-1,step:1,format:value=>controlAmpSources(dev.type)[inputs[value]]});
+            const setSource=index=>{dev.el.querySelector(`[data-integrated-source="${Math.max(0,Math.min(3,index))}"]`).click();};
+            Hardware.bindKnob(rotor,{get:()=>dev.state.integratedSource,set:setSource,min:0,max:3,step:1,format:value=>controlAmpSources(dev.type)[value]});
             dev.el.querySelectorAll('[data-pre-toggle]').forEach(button=>button.addEventListener('click',()=>{const key=button.dataset.preToggle;dev.state[key]=!dev.state[key];dev.applyIntegrated();updateCableFlows();if(appState.interface.selectedDeviceId===dev.id)selectDevice(dev.id,true);scheduleProjectSave();}));
             dev.applyIntegrated();
         }

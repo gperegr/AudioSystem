@@ -28,7 +28,7 @@ const root=path.resolve(__dirname,'..');
         await page.locator('#headphone-calibration-skip').click();
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
 
-        const artwork=await page.locator('.catalog-category:not(.designer-catalog) .catalog-item').evaluateAll(cards=>cards.map(card=>{
+        const artwork=await page.locator('.catalog-category .catalog-item').evaluateAll(cards=>cards.map(card=>{
             const icon=card.querySelector(':scope > .catalog-equipment-icon');
             const review=icon.cloneNode(true);
             review.style.cssText='position:fixed;width:56px;height:46px;visibility:hidden';

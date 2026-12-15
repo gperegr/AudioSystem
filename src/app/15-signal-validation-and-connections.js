@@ -13,7 +13,6 @@
         function portSignalsMarkup(dev){
             const groups=new Map();
             dev.el.querySelectorAll('.port').forEach(port=>{
-                if(port.closest('.designed-original'))return; // a designed unit lists only the connections it fits
                 const node=port.dataset.node||'',io=port.dataset.io,signal=getPortSignal(port),format=port.dataset.format||(/^rca/.test(port.dataset.type)?'RCA':({p10:'P10 TRS estéreo',p2:'P2 estéreo',wire:'Bornes +/−'}[port.dataset.type]||port.dataset.type)),base=node.replace(/[LR]$/,'');
                 const key=[io,base,format,signal].join(':');
                 if(!groups.has(key))groups.set(key,{port,io,node:base,signal,format,channels:[]});
@@ -98,7 +97,7 @@
                 const ports=[...amp.el.querySelectorAll('.port[data-io="out"]')].filter(port=>getPortSignal(port)==='amplified'&&portChannel(port)===ch&&isSelectedSwitchOutput(amp,port));
                 const terminals=uniqueTerminalLoads(ports,prospective),ohms=parallelOhms(terminals.map(load=>load.ohms));
                 const previous=parallelOhms(uniqueTerminalLoads(ports).map(load=>load.ohms));
-                if(ohms<ampSpecOf(amp).minOhms-.01&&Math.abs(ohms-previous)>.01)warnings.push((DEVICE_NAMES[amp.type]||'Amplificador')+' · '+ch+': a carga resultará em '+ohms.toFixed(1)+' Ω, abaixo do mínimo de '+amp.state.minOhms+' Ω. A proteção silenciará este canal; não é uma combinação válida para uso.');
+                if(ohms<FIXED_AMP_SPECS[amp.type].minOhms-.01&&Math.abs(ohms-previous)>.01)warnings.push((DEVICE_NAMES[amp.type]||'Amplificador')+' · '+ch+': a carga resultará em '+ohms.toFixed(1)+' Ω, abaixo do mínimo de '+amp.state.minOhms+' Ω. A proteção silenciará este canal; não é uma combinação válida para uso.');
             }
             return warnings;
         }
@@ -134,7 +133,7 @@
             const risk=compatibility?.damageRisk,dev=appState.project.devices[risk?.deviceId];
             if(!dev)return;
             if(dev.state.damage){await showAppDialog({title:'Equipamento danificado',message:'Este equipamento já está danificado. Substitua-o por outro do catálogo.'});return;}
-            const name=dev.design?designDisplayName(dev.design):DEVICE_NAMES[dev.type]||'Equipamento';
+            const name=DEVICE_NAMES[dev.type]||'Equipamento';
             const accepted=await showAppDialog({title:`${name} · risco de dano`,message:`${risk.reason}\n\nCancelar mantém o equipamento intacto. Confirmar simula a ligação energizada e danifica este equipamento no projeto. O cabo incompatível não será instalado.`,acceptLabel:'Simular dano',requireChoice:true});
             if(!accepted)return;
             applyDeviceDamage(dev,'speaker-level-overload');
