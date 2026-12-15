@@ -5,8 +5,10 @@
             headphone:'Amplifica sinal de linha para fones.',speakerActive:'Caixa com amplificador interno; recebe sinal de linha.',
             speakerPassive:'Caixa sem amplificador; precisa de um amplificador.'
         };
-        // Base (type, name and size), then the front is built on a blueprint, then the finish is chosen.
-        const DESIGN_PHASES=['Base','Montar a frente','Acabamento'],BUILD_PHASE=1,FINISH_PHASE=2;
+        // Base (type, name and size), then the front is built on a blueprint, then the specifications are
+        // set, and the finish is chosen last. Parts can be moved and resized while building and finishing.
+        const DESIGN_PHASES=['Base','Montar a frente','Especificações','Acabamento'],BUILD_PHASE=1,SPECS_PHASE=2,FINISH_PHASE=3;
+        const designerArranging=()=>designerPhase===BUILD_PHASE||designerPhase===FINISH_PHASE;
         const designSection=document.createElement('section');designSection.className='mb-6 catalog-category designer-catalog';
         designSection.innerHTML='<h3 class="text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase" aria-level="2">Meus equipamentos</h3><div class="grid grid-cols-2 gap-3"></div>';
         quickCatalog.after(designSection);
@@ -101,7 +103,7 @@
         const designerFrozen=()=>Object.keys(designerDraft.layout).length>0;
         const designerViewMode=()=>designerView||(designerPhase===FINISH_PHASE?'finish':'blueprint');
         const optionGroup=(label,field,options,current,{disabled=new Map(),thumb=null,className=''}={})=>`<fieldset class="designer-field"><legend>${label}</legend><div class="designer-options ${className}">${
-            Object.entries(options).map(([value,text])=>{const reason=disabled.get(String(value));return `<button type="button" class="designer-option" data-field="${field}" data-value="${value}" aria-pressed="${String(String(current)===String(value))}"${reason?` disabled title="${escapeHtml(reason)}"`:''}>${thumb?thumb(value):''}<span>${escapeHtml(text)}</span></button>`;}).join('')}</div></fieldset>`;
+            (Array.isArray(options)?options:Object.entries(options)).map(([value,text])=>{const reason=disabled.get(String(value));return `<button type="button" class="designer-option" data-field="${field}" data-value="${value}" aria-pressed="${String(String(current)===String(value))}"${reason?` disabled title="${escapeHtml(reason)}"`:''}>${thumb?thumb(value):''}<span>${escapeHtml(text)}</span></button>`;}).join('')}</div></fieldset>`;
 
         // History: every committed change can be undone; typing a name counts once per field visit.
         function designerCommit(next,{rerender=true}={}){
@@ -149,16 +151,22 @@
                 const block=shape.blocks.find(item=>item.key===designerSelected);
                 html=block?designerPartInspector(block,shape):`<div class="designer-inspector-intro"><h3>Equipamento</h3><p class="designer-hint">Arraste as peças no canvas para posicioná-las. Clique em uma peça para mudar o tamanho, alinhar ou remover. Adicione peças pela lista.</p></div>`
                     +designerSizeFields(draft)+(speaker?optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers):'');
-            }else{
-                const materials=Object.fromEntries(Object.entries(EquipmentDesigner.materialsFor(draft.base)).map(([key,material])=>[key,material.label]));
-                const fitted=draft.controls.map(key=>spec.controls[key]);
-                html=optionGroup(speaker?'Gabinete':'Acabamento da frente','material',materials,draft.material,{thumb:value=>`<i class="designer-swatch" data-material="${value}"></i>`,className:'is-swatches'});
-                if(fitted.some(control=>control.knob))html+=optionGroup('Estilo dos knobs','knob',EquipmentDesigner.KNOB_STYLES,draft.knob,{thumb:value=>`<i class="designer-knob-thumb" data-knob-style="${value}"></i>`,className:'is-thumbs'});
-                if(fitted.some(control=>control.button))html+=optionGroup('Estilo dos botões','button',EquipmentDesigner.BUTTON_STYLES,draft.button,{thumb:value=>`<i class="designer-key-thumb" data-button-style="${value}"></i>`,className:'is-thumbs'});
-                if(speaker)html+=optionGroup('Tela frontal','grille',EquipmentDesigner.GRILLES,draft.grille,{thumb:value=>`<i class="designer-swatch" data-grille="${value}"></i>`,className:'is-swatches'});
+            }else if(designerPhase===SPECS_PHASE)html=designerSpecsInspector(draft);
+            else{
+                const block=shape.blocks.find(item=>item.key===designerSelected);
+                if(block)html=designerFinishPartInspector(block);
                 else{
-                    html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power,{thumb:value=>`<i class="designer-power-thumb" data-power-style="${value}"></i>`,className:'is-thumbs'});
-                    if(draft.screen.kind!=='none')html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,draft.screen.color,{thumb:value=>`<i class="designer-dot" data-screen-color="${value}"></i>`,className:'is-swatches'});
+                    const materials=Object.fromEntries(Object.entries(EquipmentDesigner.materialsFor(draft.base)).map(([key,material])=>[key,material.label]));
+                    const fitted=draft.controls.map(key=>spec.controls[key]);
+                    html=`<p class="designer-hint">Escolha o acabamento geral. Clique em uma peça no canvas para dar a ela um estilo próprio, mudar o tamanho ou movê-la.</p>`;
+                    html+=optionGroup(speaker?'Gabinete':'Acabamento da frente','material',materials,draft.material,{thumb:value=>`<i class="designer-swatch" data-material="${value}"></i>`,className:'is-swatches'});
+                    if(fitted.some(control=>control.knob))html+=optionGroup('Estilo dos knobs','knob',EquipmentDesigner.KNOB_STYLES,draft.knob,{thumb:knobThumb,className:'is-thumbs'});
+                    if(fitted.some(control=>control.button))html+=optionGroup('Estilo dos botões','button',EquipmentDesigner.BUTTON_STYLES,draft.button,{thumb:buttonThumb,className:'is-thumbs'});
+                    if(speaker)html+=optionGroup('Tela frontal','grille',EquipmentDesigner.GRILLES,draft.grille,{thumb:value=>`<i class="designer-swatch" data-grille="${value}"></i>`,className:'is-swatches'});
+                    else{
+                        html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power,{thumb:powerThumb,className:'is-thumbs'});
+                        if(draft.screen.kind!=='none')html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,draft.screen.color,{thumb:value=>`<i class="designer-dot" data-screen-color="${value}"></i>`,className:'is-swatches'});
+                    }
                 }
             }
             designerForm.innerHTML=html;
@@ -175,25 +183,76 @@
                 +optionGroup('Altura','height',Object.fromEntries(heights.map(value=>[value,`${value} mm`])),draft.height,{disabled:noHeight,className:'is-compact'})
                 +(noWidth.size||noHeight.size?`<p class="designer-hint">Medidas apagadas não comportam as peças escolhidas.</p>`:'');
         }
-        function designerPartInspector(block,shape){
+        const knobThumb=value=>`<i class="designer-knob-thumb" data-knob-style="${value}"></i>`;
+        const buttonThumb=value=>`<i class="designer-key-thumb" data-button-style="${value}"></i>`;
+        const powerThumb=value=>`<i class="designer-power-thumb" data-power-style="${value}"></i>`;
+        const designerScreenKinds=()=>{const screens={...EquipmentDesigner.SCREEN_KINDS};delete screens.none;if(!designerSpec().readout)delete screens.readout;return screens;};
+        function designerSizeControl(block){
+            if(!block.sizable)return '<p class="designer-hint">Esta peça tem tamanho fixo.</p>';
+            const value=designerDraft.sizes[block.key]||100;
+            return `<label class="designer-size">Tamanho <output>${value}%</output><input type="range" data-designer-size="${escapeHtml(block.key)}" min="${EquipmentDesigner.SIZE_MIN}" max="${EquipmentDesigner.SIZE_MAX}" step="${EquipmentDesigner.SIZE_STEP}" value="${value}"></label><p class="designer-hint">Também pela alça no canto da peça.</p>`;
+        }
+        const designerAlignControl=()=>`<fieldset class="designer-field"><legend>Alinhar na frente</legend><div class="designer-align">${[['left','Esquerda'],['center','Centro'],['right','Direita'],['top','Topo'],['middle','Meio'],['bottom','Base']].map(([key,label])=>`<button type="button" data-designer-align="${key}">${label}</button>`).join('')}</div></fieldset>`;
+        const designerPartTitle=block=>`<div class="designer-inspector-intro"><span class="app-confirm-kicker">Peça selecionada</span><h3>${escapeHtml(block.label)}</h3></div>`;
+        function designerPartInspector(block){
             const spec=designerSpec(),control=block.kind==='control'?spec.controls[block.control]:null,port=block.kind==='port'?spec.ports[block.port]:null;
             const required=control?.required||port?.required||['power','nameplate'].includes(block.kind);
-            let html=`<div class="designer-inspector-intro"><span class="app-confirm-kicker">Peça selecionada</span><h3>${escapeHtml(block.label)}</h3></div>`;
-            if(block.sizable){const value=designerDraft.sizes[block.control]||100;
-                html+=`<label class="designer-size">Tamanho <output>${value}%</output><input type="range" data-designer-size="${block.control}" min="${EquipmentDesigner.SIZE_MIN}" max="${EquipmentDesigner.SIZE_MAX}" step="${EquipmentDesigner.SIZE_STEP}" value="${value}"></label><p class="designer-hint">Também pela alça no canto da peça.</p>`;}
-            else html+='<p class="designer-hint">Esta peça tem tamanho fixo.</p>';
-            if(block.kind==='screen'){const screens={...EquipmentDesigner.SCREEN_KINDS};delete screens.none;if(!spec.readout)delete screens.readout;html+=optionGroup('Tipo de tela','screen.kind',screens,designerDraft.screen.kind);}
-            html+=`<fieldset class="designer-field"><legend>Alinhar na frente</legend><div class="designer-align">${[['left','Esquerda'],['center','Centro'],['right','Direita'],['top','Topo'],['middle','Meio'],['bottom','Base']].map(([key,label])=>`<button type="button" data-designer-align="${key}">${label}</button>`).join('')}</div></fieldset>`;
-            html+=`<button type="button" class="designer-remove" data-designer-remove="${block.key}"${required?' disabled':''}>${required?'Peça obrigatória':'Remover peça'}</button>`;
+            let html=designerPartTitle(block)+designerSizeControl(block);
+            if(block.kind==='screen')html+=optionGroup('Tipo de tela','screen.kind',designerScreenKinds(),designerDraft.screen.kind);
+            html+=designerAlignControl();
+            const group=control&&block.key.includes('.')?' (todas as teclas)':'';
+            html+=`<button type="button" class="designer-remove" data-designer-remove="${escapeHtml(block.key)}"${required?' disabled':''}>${required?'Peça obrigatória':'Remover peça'+group}</button>`;
+            return html;
+        }
+        // Finishing a single part: its own style (or the general one), its size and its place.
+        function designerFinishPartInspector(block){
+            const spec=designerSpec(),control=block.kind==='control'?spec.controls[block.control]:null;
+            let html=designerPartTitle(block);
+            if(control?.knob||control?.button){
+                const general=control.knob?designerDraft.knob:designerDraft.button,own=designerDraft.styles[block.key]||'';
+                const options=control.knob?EquipmentDesigner.KNOB_STYLES:EquipmentDesigner.BUTTON_STYLES,label=options[general];
+                html+=optionGroup('Estilo desta peça','part-style',[['',`Geral (${label})`],...Object.entries(options)],own,{thumb:value=>value?(control.knob?knobThumb:buttonThumb)(value):'<i class="designer-general-thumb"></i>',className:'is-thumbs'});
+            }else if(block.kind==='power')html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,designerDraft.power,{thumb:powerThumb,className:'is-thumbs'});
+            else if(block.kind==='screen'){
+                html+=optionGroup('Tipo de tela','screen.kind',designerScreenKinds(),designerDraft.screen.kind);
+                html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,designerDraft.screen.color,{thumb:value=>`<i class="designer-dot" data-screen-color="${value}"></i>`,className:'is-swatches'});
+            }
+            return html+designerSizeControl(block)+designerAlignControl();
+        }
+        // Specifications: each from a bounded list; the simulation uses them for power, loads and sound.
+        const specValueText=(field,value)=>field==='cutoff'&&!value?'Plena':`${String(value).replace('.',',')} ${EquipmentDesigner.SPEC_FIELDS[field].unit}`;
+        function designerSpecsInspector(draft){
+            const fields=Object.keys(draft.specs);
+            if(!fields.length)return `<div class="designer-inspector-intro"><h3>Especificações</h3><p class="designer-hint">Este tipo de equipamento segue as especificações do aparelho de série: não há valores para ajustar.</p></div>`;
+            const phones=draft.ports.some(port=>port==='phones'||port==='aux');
+            let html=`<div class="designer-inspector-intro"><h3>Especificações</h3><p class="designer-hint">Os valores valem na simulação: potência e proteção contra carga baixa, saída de fones e assinatura sonora.</p></div>`;
+            const field=name=>{
+                const rule=EquipmentDesigner.SPEC_FIELDS[name],value=draft.specs[name];
+                if(rule.values)return optionGroup(rule.label,'spec.'+name,rule.values.map(item=>[item,specValueText(name,item)]),value,{className:'is-compact'});
+                return `<label class="designer-size designer-spec-range">${rule.label} <output>${value>0?'+':''}${String(value).replace('.',',')} dB</output><input type="range" data-designer-spec="${name}" min="${rule.min}" max="${rule.max}" step="${rule.step}" value="${value}"></label>`;
+            };
+            const amp=EquipmentDesigner.ampSpec(draft);
+            if(amp){
+                html+=field('watts')+field('minOhms');
+                html+=`<p class="designer-spec-summary">${Object.entries(amp.powerByOhms).sort((a,b)=>b[0]-a[0]).map(([ohms,watts])=>`${watts} W / ${ohms} Ω`).join(' · ')}</p>`;
+            }
+            if(fields.includes('activeWatts'))html+=field('activeWatts');
+            if(fields.includes('ohms'))html+=field('ohms')+field('speakerWatts');
+            if(fields.includes('phonesVolts'))html+=phones?field('phonesVolts')+field('phonesOhms'):'<p class="designer-hint">Adicione uma saída de fones na montagem para ajustar a saída de fones.</p>';
+            if(fields.includes('bass')){
+                html+=`<fieldset class="designer-field"><legend>Assinatura sonora</legend>${field('bass')}${field('mid')}${field('treble')}</fieldset>`+field('cutoff');
+                html+=`<section class="sonic-signature-panel designer-sonic-preview" aria-label="Curva da assinatura">${listeningProfilePreviewHtml(EquipmentDesigner.voicing(draft))}</section>`;
+            }
             return html;
         }
         // Every part the base can fit, grouped; fitted parts are selected from here, others added.
         function renderDesignerParts(shape){
             const draft=designerDraft,spec=designerSpec(),fitted=new Set(shape.blocks.map(block=>block.key));
             const item=(key,label,glyph,{required=false,screen=null}={})=>{
-                const on=screen?draft.screen.kind===screen:fitted.has(key),state=required?'locked':on?'on':'off';
+                const control=EquipmentDesigner.controlOfKey(key),on=screen?draft.screen.kind===screen:control?draft.controls.includes(control):fitted.has(key),state=required?'locked':on?'on':'off';
                 const status=required?'obrigatória':on?'na frente':'adicionar';
-                return `<li class="designer-part-row"><button type="button" class="designer-part" data-part="${key}"${screen?` data-screen="${screen}"`:''} data-state="${state}" aria-pressed="${String(on&&designerSelected===key)}"><i class="designer-glyph is-${glyph}" aria-hidden="true"></i><span>${escapeHtml(label)}</span><small>${status}</small></button>${on&&!required?`<button type="button" class="designer-part-remove" data-designer-remove="${key}" aria-label="Remover ${escapeHtml(label)}" title="Remover">${designerIcon('M6 6l12 12M18 6 6 18')}</button>`:''}</li>`;
+                const selected=control?EquipmentDesigner.controlOfKey(designerSelected)===control:designerSelected===key;
+                return `<li class="designer-part-row"><button type="button" class="designer-part" data-part="${key}"${screen?` data-screen="${screen}"`:''} data-state="${state}" aria-pressed="${String(on&&selected)}"><i class="designer-glyph is-${glyph}" aria-hidden="true"></i><span>${escapeHtml(label)}</span><small>${status}</small></button>${on&&!required?`<button type="button" class="designer-part-remove" data-designer-remove="${key}" aria-label="Remover ${escapeHtml(label)}" title="Remover">${designerIcon('M6 6l12 12M18 6 6 18')}</button>`:''}</li>`;
             };
             const group=(title,items)=>items.length?`<section class="designer-part-group"><h3>${title}</h3><ul>${items.join('')}</ul></section>`:'';
             const controls=Object.entries(spec.controls).map(([key,control])=>item('c:'+key,control.label,control.knob?'knob':control.tray?'tray':'key',{required:control.required}));
@@ -205,7 +264,7 @@
         }
         function updateDesignerChrome(){
             const draft=designerDraft,errors=EquipmentDesigner.validate(draft),shape=designerShape();
-            const text=designerNotice?.text||errors[0]||`Tudo cabe na frente · ${shape.blocks.length} peças`;
+            const text=designerNotice?.text||errors[0]||(shape.blocks.length===1?'Tudo cabe na frente · 1 peça':`Tudo cabe na frente · ${shape.blocks.length} peças`);
             designerStatus.textContent=text;
             designerStatus.dataset.kind=designerNotice?designerNotice.kind:errors.length?'error':'ok';
             $designer('[data-designer-summary]').textContent=`${designerSpec().label} · ${draft.width} × ${draft.height} mm`;
@@ -225,13 +284,13 @@
         // Canvas: the unit at a scale that fills the stage, the blueprint over it, and the part handles.
         const scheduleDesignerPreview=()=>{if(!designerPreviewFrame)designerPreviewFrame=requestAnimationFrame(renderDesignerPreview);};
         function designerFitScale(shape){
-            const room={w:designerPreview.clientWidth-144,h:designerPreview.clientHeight-112};
+            const room={w:designerPreview.clientWidth-144,h:designerPreview.clientHeight-176};
             return Math.max(.15,Math.min(1.6,room.w/shape.widthPx,room.h/shape.heightPx));
         }
         function renderDesignerPreview(){
             designerPreviewFrame=0;
             if(!designerDialog.open||!designerDraft)return;
-            const shape=designerShape(),blueprint=designerViewMode()==='blueprint',building=designerPhase===BUILD_PHASE;
+            const shape=designerShape(),blueprint=designerViewMode()==='blueprint',building=designerArranging();
             const preview=createDevice(designerSpec().type,0,0,null,true,designerDraft);
             if(!preview)return;
             const el=preview.el;el.classList.remove('catalog-placement-preview');el.querySelector('.catalog-placement-label')?.remove();
@@ -281,7 +340,7 @@
                 if(block.kind==='control'){
                     const control=spec.controls[block.control],row=make('blueprint-parts');
                     block.elements.forEach(()=>{const part=make(control.knob?'blueprint-knob':control.tray?'blueprint-tray':'blueprint-key','span');Object.assign(part.style,{width:block.part.w+'px',height:block.part.h+'px'});row.appendChild(part);});
-                    node.append(row,label(control.short||control.label));
+                    node.append(row,label(block.caption||control.short||control.label));
                 }else if(block.kind==='port'){
                     const group=spec.ports[block.port],row=make('blueprint-parts blueprint-ports');
                     group.nodes.forEach(()=>row.appendChild(make(group.wide?'blueprint-socket is-wide':'blueprint-socket','span')));
@@ -340,7 +399,7 @@
         }
         function startDesignerResize(event,key){
             const shape=designerShape(),block=shape.blocks.find(item=>item.key===key);if(!block)return;
-            const start=designerPoint(event),initial=designerDraft.sizes[block.control]||100;let last=null,value=initial;
+            const start=designerPoint(event),initial=designerDraft.sizes[key]||100;let last=null,value=initial;
             designerPreview.classList.add('is-arranging');
             designerDrag={key,move(ev){
                 const p=designerPoint(ev),grow=Math.max(p.x-start.x,p.y-start.y);
@@ -350,16 +409,16 @@
                 if(result.error){result.cell=result.cell||{x:Math.round((block.x-shape.area.x)/shape.grid),y:Math.round((block.y-shape.area.y)/shape.grid)};}
                 result.block=result.shape?.blocks.find(item=>item.key===key);
                 this.state=designerGhost(result,block,shape);if(!result.error)last=result;
-                const output=designerForm.querySelector('.designer-size output');if(output)output.textContent=(result.error?(last?designerDraftSize(last.design,block.control):initial):next)+'%';
+                const output=designerForm.querySelector('.designer-size output');if(output)output.textContent=(result.error?(last?designerDraftSize(last.design,key):initial):next)+'%';
             },finish(commit){
                 designerDrag=null;designerPreview.classList.remove('is-arranging');
                 if(commit&&last){designerCommit(last.design);return;}
                 scheduleDesignerPreview();
             }};
         }
-        const designerDraftSize=(design,control)=>design.sizes?.[control]||100;
+        const designerDraftSize=(design,key)=>design.sizes?.[key]||100;
         designerPreview.addEventListener('pointerdown',event=>{
-            if(event.button!==0||designerPhase!==BUILD_PHASE)return;
+            if(event.button!==0||!designerArranging())return;
             const grip=event.target.closest('[data-resize]'),handle=event.target.closest('.designer-handle');
             if(!handle){if(designerSelected&&!event.target.closest('.designer-canvas-tools')){designerSelected=null;renderDesignerPanels();scheduleDesignerPreview();}return;}
             event.preventDefault();handle.focus({preventScroll:true});designerPreview.setPointerCapture(event.pointerId);
@@ -404,21 +463,25 @@
             if(key.startsWith('c:'))return designerApply({controls:[...draft.controls,key.slice(2)]})&&selectAdded(key);
             if(key.startsWith('p:'))return designerApply({ports:[...draft.ports,key.slice(2)]})&&selectAdded(key);
         }
-        function selectAdded(key){designerSelected=key;designerFocusBlock=key;renderDesignerPanels();return true;}
+        // The block a parts-list entry stands for: a control with several elements selects its first one.
+        const designerBlockFor=key=>{const control=EquipmentDesigner.controlOfKey(key);return control?designerShape().blocks.find(block=>block.control===control)?.key||key:key;};
+        function selectAdded(key){key=designerBlockFor(key);designerSelected=key;designerFocusBlock=key;renderDesignerPanels();return true;}
         function withPart(design,button){
             const key=button.dataset.part,screen=button.dataset.screen;
             if(screen)return {...design,screen:{...design.screen,kind:screen}};
             if(key.startsWith('c:'))return {...design,controls:[...design.controls,key.slice(2)]};
             return {...design,ports:[...design.ports,key.slice(2)]};
         }
+        // Removing one element of a multi-part control (an input key) removes the whole control.
         function removeDesignerPart(key){
-            const spec=designerSpec(),draft=designerDraft;
-            const required=key.startsWith('c:')?spec.controls[key.slice(2)]?.required:key.startsWith('p:')?spec.ports[key.slice(2)]?.required:key!=='screen';
+            const spec=designerSpec(),draft=designerDraft,control=EquipmentDesigner.controlOfKey(key);
+            const required=control?spec.controls[control]?.required:key.startsWith('p:')?spec.ports[key.slice(2)]?.required:key!=='screen';
             if(required){noticeDesigner('Esta peça é obrigatória para o tipo de equipamento.');return;}
-            const layout={...draft.layout};delete layout[key];
-            if(designerSelected===key)designerSelected=null;
-            if(key==='screen')designerCommit({...draft,screen:{...draft.screen,kind:'none'},layout});
-            else if(key.startsWith('c:'))designerCommit({...draft,controls:draft.controls.filter(item=>item!==key.slice(2)),layout});
+            const layout={...draft.layout},sizes={...draft.sizes},styles={...draft.styles};
+            for(const store of [layout,sizes,styles])for(const name of Object.keys(store))if(name===key||(control&&EquipmentDesigner.controlOfKey(name)===control))delete store[name];
+            if(designerSelected&&(designerSelected===key||(control&&EquipmentDesigner.controlOfKey(designerSelected)===control)))designerSelected=null;
+            if(key==='screen')designerCommit({...draft,screen:{...draft.screen,kind:'none'},layout,sizes});
+            else if(control)designerCommit({...draft,controls:draft.controls.filter(item=>item!==control),layout,sizes,styles});
             else designerCommit({...draft,ports:draft.ports.filter(item=>item!==key.slice(2)),layout});
             designerPreview.querySelector('.designer-handle')?.focus({preventScroll:true});
         }
@@ -427,7 +490,8 @@
             const remove=event.target.closest('[data-designer-remove]');if(remove){removeDesignerPart(remove.dataset.designerRemove);return;}
             const button=event.target.closest('.designer-part');if(!button||button.dataset.dragged)return;
             if(button.dataset.state==='off'){addDesignerPart(button);return;}
-            designerSelected=button.dataset.part;designerFocusBlock=button.dataset.part;renderDesignerPanels();scheduleDesignerPreview();
+            const key=designerBlockFor(button.dataset.screen?'screen':button.dataset.part);
+            designerSelected=key;designerFocusBlock=key;renderDesignerPanels();scheduleDesignerPreview();
         });
         designerParts.addEventListener('pointerdown',event=>{
             const button=event.target.closest('.designer-part[data-state="off"]');if(!button||event.button!==0)return;
@@ -439,7 +503,9 @@
                     const candidate=EquipmentDesigner.normalize(withPart({...designerDraft,layout:designerFrozen()?designerDraft.layout:EquipmentDesigner.freeze(designerDraft)},button));
                     if(!EquipmentDesigner.layout(candidate).fits){noticeDesigner('Não há espaço na frente para mais esta peça. Aumente a frente ou remova outra.','error');cleanup();return;}
                     base=candidate;button.dataset.dragged='1';
-                    const key=button.dataset.screen?'screen':button.dataset.part,block=EquipmentDesigner.layout(base).blocks.find(item=>item.key===key);
+                    const part=button.dataset.screen?'screen':button.dataset.part,control=EquipmentDesigner.controlOfKey(part);
+                    const block=EquipmentDesigner.layout(base).blocks.find(item=>control?item.control===control:item.key===part),key=block?.key;
+                    if(!block){cleanup();return;}
                     startDesignerDrag(ev,key,{base,adding:true,offset:{x:block.w/2,y:block.h/2}});
                 }
                 designerDrag?.move(ev);
@@ -469,6 +535,13 @@
                 next.brand=previous.brand;if(previous.name!==designerSpec().label)next.name=previous.name;
                 designerSelected=null;designerCommit(next);return;
             }
+            if(field==='part-style'){
+                const result=EquipmentDesigner.restyleBlock(designerDraft,designerSelected,value||null);
+                if(result.error)noticeDesigner('Não há espaço na frente para este estilo aqui. Libere espaço ao redor da peça.','error');
+                else{designerFocusBlock=designerSelected;designerCommit(result.design);}
+                return;
+            }
+            if(field.startsWith('spec.')){designerApply({specs:{...designerDraft.specs,[field.slice(5)]:Number(value)}});return;}
             if(field.startsWith('screen.'))designerApply({screen:{...designerDraft.screen,[field.slice(7)]:value}});
             else if(['width','height'].includes(field))designerApply({[field]:Number(value)});
             else designerApply({[field]:field==='drivers'?Number(value):value});
@@ -481,9 +554,16 @@
                 if(!designerDraft.layout||!EquipmentDesigner.layout(designerDraft).fits)designerDraft={...designerDraft,layout:{}};
                 updateDesignerChrome();scheduleDesignerPreview();return;
             }
+            const tone=event.target.closest('input[data-designer-spec]');
+            if(tone){
+                const value=Number(tone.value);tone.previousElementSibling.textContent=`${value>0?'+':''}${String(value).replace('.',',')} dB`;
+                designerCommit({...designerDraft,specs:{...designerDraft.specs,[tone.dataset.designerSpec]:value}},{rerender:false});
+                const preview=designerForm.querySelector('.designer-sonic-preview');if(preview)preview.innerHTML=listeningProfilePreviewHtml(EquipmentDesigner.voicing(designerDraft));
+                return;
+            }
             const range=event.target.closest('input[data-designer-size]');if(!range)return;
-            const key='c:'+range.dataset.designerSize,result=EquipmentDesigner.resizeBlock(designerDraft,key,Number(range.value));
-            if(result.error){range.value=String(designerDraftSize(designerDraft,range.dataset.designerSize));noticeDesigner('Não há espaço na frente para esta peça maior. Libere espaço ou aumente a frente.','error');return;}
+            const key=range.dataset.designerSize,result=EquipmentDesigner.resizeBlock(designerDraft,key,Number(range.value));
+            if(result.error){range.value=String(designerDraftSize(designerDraft,key));noticeDesigner('Não há espaço na frente para esta peça maior. Libere espaço ou aumente a frente.','error');return;}
             range.previousElementSibling.textContent=range.value+'%';
             designerCommit(result.design,{rerender:false});
         });

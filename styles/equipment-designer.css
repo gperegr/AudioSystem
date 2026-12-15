@@ -30,7 +30,7 @@
 .equipment-designer-dialog .designer-topbar-actions .is-danger {color:#ff9b8f!important;}
 .equipment-designer-dialog button:disabled {opacity:.45;cursor:not-allowed;}
 .designer-workbench {display:grid;grid-template-columns:288px minmax(0,1fr) 320px;min-height:0;}
-.equipment-designer-dialog[data-phase="0"] .designer-workbench,.equipment-designer-dialog[data-phase="2"] .designer-workbench {grid-template-columns:minmax(0,1fr) 380px;}
+.equipment-designer-dialog:not([data-phase="1"]) .designer-workbench {grid-template-columns:minmax(0,1fr) 380px;}
 .designer-parts,.designer-inspector {min-height:0;overflow:auto;padding:var(--ui-space-lg);box-sizing:border-box;}
 .designer-parts {border-right:1px solid color-mix(in srgb,var(--ui-border) 50%,transparent);}
 .designer-inspector {display:flex;flex-direction:column;gap:var(--ui-space-lg);border-left:1px solid color-mix(in srgb,var(--ui-border) 50%,transparent);}
@@ -134,6 +134,29 @@
 .designer-power-thumb {width:14px;height:22px;border-radius:3px;background:linear-gradient(180deg,#3a3d42 0 50%,#16181b 50%);box-shadow:0 0 0 2px #6c7075;}
 .designer-power-thumb[data-power-style="powerHorizontal"] {width:22px;height:14px;background:linear-gradient(90deg,#3a3d42 0 50%,#16181b 50%);}
 .designer-power-thumb[data-power-style="chromeLever"] {width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fdfdfd,#8d9196 70%);}
+.designer-knob-thumb[data-knob-style="rubber"] {background:repeating-conic-gradient(#2f3a38 0 12deg,#1b2422 12deg 24deg);}
+.designer-knob-thumb[data-knob-style="rubber"]::after,.designer-knob-thumb[data-knob-style="inputDial"]::after,.designer-knob-thumb[data-knob-style="plainPlastic"]::after {background:#e8e8e0;}
+.designer-knob-thumb[data-knob-style="pointer"] {background:radial-gradient(circle,#3a3d33 0 56%,#a79e85 58% 64%,#2b2d25 66%);}
+.designer-knob-thumb[data-knob-style="pointer"]::after {top:1px;height:12px;background:#ece2c3;}
+.designer-knob-thumb[data-knob-style="flywheel"] {background:radial-gradient(circle,#3e4b4d 0 20%,#b3bfbc 22% 30%,#3e4b4d 32% 70%,#b3bfbc 72%);}
+.designer-knob-thumb[data-knob-style="plainPlastic"] {background:radial-gradient(circle at 40% 35%,#4a5048,#22271f 70%);}
+.designer-knob-thumb[data-knob-style="monitorDial"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,transparent 1px 3px),radial-gradient(circle at 40% 35%,#d6dad4,#8c918b 70%);}
+.designer-knob-thumb[data-knob-style="inputDial"] {background:repeating-conic-gradient(#3b3c41 0 8deg,#26272b 8deg 16deg);}
+.designer-key-thumb[data-button-style="roundCap"] {width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 42% 35%,#4c5057,#16171a 70%);}
+.designer-key-thumb[data-button-style="chromeDome"] {width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff,#c4c9cf 38%,#6d737a 80%);}
+.designer-key-thumb[data-button-style="rubberPad"] {border-radius:6px;background:linear-gradient(180deg,#3d4045,#24262a);}
+.designer-key-thumb[data-button-style="ledKey"] {background:radial-gradient(circle at 6px 50%,#ffb341 0 2px,transparent 2.5px),linear-gradient(180deg,#d9dce0,#a8adb3);}
+.designer-key-thumb[data-button-style="toggleLever"] {width:16px;height:22px;border-radius:50% 50% 40% 40%;background:linear-gradient(90deg,#80868c,#f3f4f5,#80868c);}
+.designer-power-thumb[data-power-style="batToggle"] {width:10px;height:20px;border-radius:45% 45% 25% 25%;background:linear-gradient(90deg,#8a9096,#f5f6f7,#8a9096);}
+.designer-power-thumb[data-power-style="pushRing"] {width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 45% 38%,#55595f,#1c1e21 62%);box-shadow:0 0 0 2px #ffb341;}
+.designer-power-thumb[data-power-style="pushSquare"] {width:20px;height:18px;background:radial-gradient(circle at 50% 5px,#ff4b3a 0 2px,transparent 2.5px),linear-gradient(180deg,#e3e6e9,#a9aeb4);}
+.designer-power-thumb[data-power-style="slideSwitch"] {width:26px;height:12px;background:linear-gradient(90deg,#0d0e10 0 50%,#c2c6ca 50%);}
+.designer-general-thumb {flex:none;display:block;width:24px;height:16px;border:1.5px dashed currentColor;border-radius:4px;opacity:.6;}
+.designer-spec-summary {margin:0;padding:8px 10px;border-radius:8px;background:var(--ui-control);color:var(--ui-secondary);font-size:12px;font-variant-numeric:tabular-nums;}
+.designer-spec-range output {font-variant-numeric:tabular-nums;}
+.designer-sonic-preview {margin:0;}
+.designer-sonic-preview .sonic-curve-figure {margin:0;}
+.designer-sonic-preview svg {width:100%;height:auto;}
 
 /* Canvas: scrolls when zoomed in; the unit sits centred on a sheet with room for measurements. */
 .designer-stage {position:relative;min-width:0;min-height:0;display:flex;}
@@ -142,6 +165,11 @@
 .designer-frame {position:relative;}
 .designer-sheet-inner {position:absolute;left:0;top:0;transform-origin:0 0;}
 .designer-sheet-inner > .device-node {pointer-events:none;transition:none;}
+/* The unit paints its own layers (lights, shadows, controls); handles and ghosts always sit above it. */
+.designer-sheet-inner {isolation:isolate;}
+.designer-sheet-inner > .device-node {z-index:0!important;}
+.designer-sheet-inner > .designer-blueprint {z-index:1;}
+.designer-sheet-inner > .designer-handles {z-index:2;}
 .designer-view-switch {position:absolute;z-index:3;top:var(--ui-space-md);left:50%;display:flex;padding:3px;border-radius:999px;transform:translateX(-50%);background:color-mix(in srgb,var(--ui-panel) 88%,transparent);box-shadow:0 2px 10px var(--ui-shadow);}
 .equipment-designer-dialog .designer-view-switch button {min-height:30px;padding:0 var(--ui-space-md);border:0;border-radius:999px;background:transparent!important;font:600 12px var(--font-ui,"Inter",sans-serif);cursor:pointer;}
 .equipment-designer-dialog .designer-view-switch button[aria-pressed="true"] {background:var(--ui-active)!important;box-shadow:inset 0 0 0 1px var(--ui-accent);}

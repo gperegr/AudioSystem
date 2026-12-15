@@ -110,10 +110,15 @@ test('resizing grows around the centre, pushes neighbours and refuses what canno
     const design=E.normalize(E.defaults('integrated'));
     const grown=E.resizeBlock(design,'c:bass',150);
     assert.equal(grown.error,undefined);
-    assert.equal(grown.design.sizes.bass,150);
+    assert.equal(grown.design.sizes['c:bass'],150);
     assertClear(E.layout(E.normalize(grown.design)),'grown bass');
     assert.equal(E.resizeBlock(E.normalize({...E.defaults('preamp'),height:55,controls:['volume'],ports:['line0','pre']}),'c:volume',150).error,'tooLarge');
-    assert.equal(E.resizeBlock(design,'c:bass',100).design.sizes.bass,undefined,'100% is the default size');
+    assert.equal(E.resizeBlock(design,'c:bass',100).design.sizes['c:bass'],undefined,'100% is the default size');
+    const power=E.resizeBlock(design,'power',130),screen=E.resizeBlock(design,'screen',80);
+    assert.equal(power.design.sizes.power,130,'the power switch has its own size');
+    assert(E.layout(E.normalize(power.design)).blocks.find(block=>block.key==='power').w>E.layout(design).blocks.find(block=>block.key==='power').w);
+    assert.equal(screen.design.sizes.screen,80,'so does the screen');
+    assert(E.layout(E.normalize(screen.design)).blocks.find(block=>block.key==='screen').w<E.layout(design).blocks.find(block=>block.key==='screen').w);
 });
 test('free cells mark where a part fits without pushing anything',()=>{
     const design=E.normalize(E.defaults('integrated')),shape=E.layout(design),map=E.freeCells(design,'p:phones');
@@ -125,7 +130,7 @@ test('free cells mark where a part fits without pushing anything',()=>{
 test('normalize keeps sizes and positions inside their ranges',()=>{
     const design=E.normalize({base:'integrated',controls:['volume','bass'],sizes:{volume:999,bass:72,treble:120,laser:130,mute:100},
         layout:{'c:volume':{x:3,y:2},'c:bass':{x:2.6,y:1},'c:treble':{x:1,y:1},screen:{x:'a',y:1},power:{x:3,y:400},nameplate:{x:-1,y:0}}});
-    assert.deepEqual(design.sizes,{volume:E.SIZE_MAX,bass:70},'clamped, stepped, only for fitted controls; 100% is the default');
+    assert.deepEqual(design.sizes,{'c:volume':E.SIZE_MAX,'c:bass':70},'clamped, stepped, only for fitted controls; 100% is the default; older designs named the control');
     assert.deepEqual(Object.keys(design.layout),['c:volume']);
     assert.deepEqual(design.layout['c:volume'],{x:3,y:2},'whole, in-range cells of fitted parts only');
 });
@@ -142,12 +147,38 @@ test('the library survives blocked or corrupt storage and drops duplicates',()=>
 test('input keys follow the fitted inputs',()=>{
     for(const base of ['preamp','integrated']){
         const design=E.normalize({...E.defaults(base),controls:['volume','sources'],ports:base==='preamp'?['line0','phono','pre']:['line0','phono','speaker']});
-        const keys=E.layout(design).blocks.find(block=>block.key==='c:sources');
-        assert.deepEqual(keys.elements,[0,3],`${base}: LINE 1 and PHONO only`);
-        const all=E.layout(E.normalize({...design,ports:[...design.ports,'line1','line2']})).blocks.find(block=>block.key==='c:sources');
-        assert.deepEqual(all.elements,[0,1,2,3]);assert(all.w>keys.w,'fewer keys take less room');
+        const keys=E.layout(design).blocks.filter(block=>block.control==='sources');
+        assert.deepEqual(keys.map(block=>block.key),['c:sources.0','c:sources.3'],`${base}: LINE 1 and PHONO only, one part each`);
+        assert.deepEqual(keys.map(block=>block.caption),['Linha 1','Phono']);
+        const all=E.layout(E.normalize({...design,ports:[...design.ports,'line1','line2']})).blocks.filter(block=>block.control==='sources');
+        assert.deepEqual(all.map(block=>block.element),[0,1,2,3]);
     }
-    assert.deepEqual(E.layout(E.normalize(E.defaults('power'))).blocks.find(block=>block.key==='c:gain').elements,[0,1]);
+    assert.deepEqual(E.layout(E.normalize(E.defaults('power'))).blocks.filter(block=>block.control==='gain').map(block=>block.caption),['Ganho L','Ganho R']);
     assert.deepEqual(E.fittedInputs(E.normalize({...E.defaults('preamp'),ports:['line0','line2','pre']})),[0,2],'the rotary selector turns through the same inputs');
     assert.deepEqual(E.fittedInputs(E.normalize(E.defaults('power'))),[]);
+});
+test('each button and knob can take its own size and style',()=>{
+    const design=E.normalize({...E.defaults('integrated'),sizes:{sources:120},styles:{'c:sources.1':'roundCap','c:volume':'pointer','c:bass':'laser','c:treble':'machined'}});
+    assert.equal(design.sizes['c:sources.0'],120,'an older group size applies to every key');
+    assert.deepEqual(design.styles,{'c:sources.1':'roundCap','c:volume':'pointer'},'unknown styles and the general style itself are dropped');
+    const blocks=E.blockList(design),round=blocks.find(block=>block.key==='c:sources.1');
+    assert.equal(round.part.w,round.part.h,'a round key is square');
+    assert.equal(E.styleOf(design,'c:sources.0'),design.button);
+    const restyled=E.restyleBlock(design,'c:sources.0','toggleLever');
+    assert.equal(restyled.design.styles['c:sources.0'],'toggleLever');
+    assertClear(E.layout(E.normalize(restyled.design)),'restyled key');
+    assert.equal(E.restyleBlock(restyled.design,'c:sources.0',null).design.styles['c:sources.0'],undefined,'back to the general style');
+    for(const kind of Object.keys(E.SCREEN_KINDS).filter(kind=>kind!=='none'&&kind!=='readout'))assert.equal(E.layout(E.normalize({...E.defaults('integrated'),screen:{kind,color:'blue'}})).fits,true,kind);
+});
+test('specifications stay in range and drive the simulation values',()=>{
+    const amp=E.normalize({...E.defaults('integrated'),specs:{watts:150,minOhms:2,phonesVolts:99,laser:1}});
+    assert.deepEqual(amp.specs,{watts:150,minOhms:2,phonesVolts:2,phonesOhms:5});
+    assert.deepEqual(E.ampSpec(amp),{watts:150,minOhms:2,powerByOhms:{8:150,4:240,2:360}});
+    assert.equal(E.ampSpec(E.normalize({...E.defaults('power'),specs:{minOhms:8}})).powerByOhms[4],undefined,'no 4 Ω rating below the minimum load');
+    assert.equal(E.phonesSpec(E.normalize({...E.defaults('integrated'),ports:['line0','speaker']})),null,'no headphone output without the socket');
+    const speaker=E.normalize({...E.defaults('speakerPassive'),specs:{ohms:4,speakerWatts:150,bass:3.3,treble:-9,cutoff:55}});
+    assert.deepEqual(E.passiveSpec(speaker),{ohms:4,watts:150});
+    assert.deepEqual(E.voicing(speaker),{label:'Assinatura personalizada',bands:[3.5,2.5,-4],highpass:55});
+    assert.equal(E.ampSpec(E.normalize(E.defaults('source'))),null);
+    assert.deepEqual(E.normalize(E.defaults('source')).specs,{});
 });

@@ -19,9 +19,13 @@
             renderDesignCatalog();
         }
         const designVuTicks=[-48,-24,0,24,48].map(angle=>{const r=Math.PI*(angle-90)/180,x=50+Math.cos(r)*40,y=58+Math.sin(r)*40,x2=50+Math.cos(r)*35,y2=58+Math.sin(r)*35;return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;}).join('');
+        const designVuFace=(text,needles)=>`<svg viewBox="0 0 100 64" aria-hidden="true"><path class="designed-vu-arc" d="M15.4 38A40 40 0 0 1 84.6 38"/><path class="designed-vu-red" d="M72.7 25.5A40 40 0 0 1 84.6 38"/><g class="designed-vu-ticks">${designVuTicks}</g><text x="50" y="46">${text}</text>${needles.map(index=>`<line class="designed-vu-needle${needles.length>1&&index?' is-second':''}" data-designed-needle="${index}" x1="50" y1="58" x2="50" y2="16" transform="rotate(-48 50 58)"/>`).join('')}<circle cx="50" cy="58" r="3.2"/></svg>`;
+        // Generic screens read the unit's level meters: needle meters and LED ladders in several layouts.
         function designedScreenMarkup(kind){
-            if(kind==='vu')return ['L','R'].map((channel,index)=>`<svg viewBox="0 0 100 64" aria-hidden="true"><path class="designed-vu-arc" d="M15.4 38A40 40 0 0 1 84.6 38"/><path class="designed-vu-red" d="M72.7 25.5A40 40 0 0 1 84.6 38"/><g class="designed-vu-ticks">${designVuTicks}</g><text x="50" y="46">VU ${channel}</text><line class="designed-vu-needle" data-designed-needle="${index}" x1="50" y1="58" x2="50" y2="16" transform="rotate(-48 50 58)"/><circle cx="50" cy="58" r="3.2"/></svg>`).join('');
-            return ['L','R'].map((channel,index)=>`<div class="designed-led-row" data-designed-led="${index}"><b>${channel}</b>${'<i></i>'.repeat(12)}</div>`).join('');
+            if(kind==='vu')return ['L','R'].map((channel,index)=>designVuFace(`VU ${channel}`,[index])).join('');
+            if(kind==='vuSingle')return designVuFace('L · R',[0,1]);
+            const segments=kind==='ledDots'?10:12;
+            return ['L','R'].map((channel,index)=>`<div class="designed-led-row" data-designed-led="${index}"><b>${channel}</b>${'<i></i>'.repeat(segments)}</div>`).join('');
         }
         function applyEquipmentDesign(el,design){
             const spec=EquipmentDesigner.BASES[design.base],shape=EquipmentDesigner.layout(design);
@@ -48,20 +52,24 @@
                 Object.assign(node.style,{left:block.x+'px',top:block.y+'px',width:block.w+'px',height:block.h+'px'});
                 node.append(...content);face.appendChild(node);return node;
             };
+            // Every element of each control, indexed before any of them moves into the new front.
+            const controlNodes=new Map(Object.entries(spec.controls).map(([key,control])=>[key,[...el.querySelectorAll(control.selector)].map((node,index)=>({node,index:node.dataset.integratedSource!==undefined?Number(node.dataset.integratedSource):index}))]));
             for(const block of shape.blocks){
                 if(block.kind==='control'){
-                    // The real elements move, keeping their bindings; the design sets their model and size.
-                    const control=spec.controls[block.control];
+                    // The real elements move, keeping their bindings; the design sets their model, style and size.
                     // Only the fitted elements move; input keys for inputs the design leaves out stay hidden with the base.
-                    const nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node)).filter((node,index)=>block.elements.includes(node.dataset.integratedSource!==undefined?Number(node.dataset.integratedSource):index));
+                    const control=spec.controls[block.control];
+                    const nodes=controlNodes.get(block.control).filter(item=>block.elements.includes(item.index)).map(item=>item.node);
                     if(!nodes.length)continue;
                     const parts=make('designed-control-parts');
                     nodes.forEach(node=>{
-                        if(control.knob)node.dataset.interfaceKnob=design.knob;
-                        else if(!control.tray)node.dataset.buttonModel=design.button;
+                        if(control.knob)node.dataset.interfaceKnob=block.style;
+                        else if(!control.tray){node.dataset.buttonModel=EquipmentDesigner.BUTTON_HARDWARE[block.style]||block.style;node.dataset.designButton=block.style;}
                         sized(node,block.part.w,block.part.h);parts.appendChild(node);
                     });
-                    blockNode(block,[parts,caption(control.short||control.label)]).dataset.control=block.control;
+                    const node=blockNode(block,[parts,caption(block.caption)]);node.dataset.control=block.control;if(block.style)node.dataset.partStyle=block.style;
+                    // A key that shows its own legend needs no caption under it; round keys and levers keep it.
+                    if(control.button&&!EquipmentDesigner.BUTTON_SHAPES[block.style]&&nodes.every(item=>item.textContent.trim()))node.classList.add('has-own-label');
                 }else if(block.kind==='port'){
                     const group=spec.ports[block.port],sockets=group.nodes.map(node=>el.querySelector(`.port[data-node="${node}"]`)).filter(Boolean);
                     if(!sockets.length)continue;
@@ -70,7 +78,7 @@
                     const node=blockNode(block,[row,caption(group.short||group.label)]);node.dataset.portGroup=block.port;node.title=group.label;
                 }else if(block.kind==='power'){
                     const power=el.querySelector('.power-control-panel');if(!power)continue;
-                    const button=power.querySelector('.power-btn');if(button)sized(button,block.switch.w,block.switch.h);
+                    const button=power.querySelector('.power-btn');if(button){sized(button,block.switch.w,block.switch.h);if(button.dataset.rockerAxis)button.dataset.rockerAxis=design.power==='powerHorizontal'?'horizontal':'vertical';}
                     power.classList.add('designed-power');blockNode(block,[power]);
                 }else if(block.kind==='nameplate'){
                     const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
@@ -79,7 +87,12 @@
                     let screen=null;
                     if(design.screen.kind==='readout'){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}
                     else{screen=make(`designed-screen designed-${design.screen.kind}`);screen.innerHTML=designedScreenMarkup(design.screen.kind);screen.setAttribute('aria-hidden','true');}
-                    if(screen)blockNode(block,[screen]);
+                    if(!screen)continue;
+                    // A screen is drawn at its natural size and scaled with the part.
+                    const scaler=make('designed-screen-scale');
+                    Object.assign(scaler.style,{width:block.screen.w+'px',height:block.screen.h+'px',transform:`scale(${block.screen.scale})`});
+                    screen.style.setProperty('width',block.screen.w+'px','important');screen.style.setProperty('height',block.screen.h+'px','important');
+                    scaler.appendChild(screen);blockNode(block,[scaler]).classList.add('is-scaled');
                 }
             }
             if(spec.kind==='speaker'){
@@ -107,15 +120,15 @@
         function updateDesignedScreens(now){
             for(const dev of Object.values(appState.project.devices)){
                 const kind=dev.design?.screen.kind;
-                if(kind!=='vu'&&kind!=='led')continue;
+                if(!kind||kind==='none'||kind==='readout')continue;
                 const levels=dev.powered&&dev.meters?.visible!==false?dev.meters?.levels||[0,0]:[0,0];
                 const fraction=index=>Math.max(0,Math.min(1,(audioDb(levels[index]||0)+48)/48));
-                if(kind==='vu')dev.el.querySelectorAll('[data-designed-needle]').forEach(needle=>{
+                if(kind==='vu'||kind==='vuSingle')dev.el.querySelectorAll('[data-designed-needle]').forEach(needle=>{
                     const angle=dampedNeedle(needle,-48+fraction(Number(needle.dataset.designedNeedle))*96,now,-48);
                     setAttributeIfChanged(needle,'transform',`rotate(${angle.toFixed(2)} 50 58)`);
                 });
                 else dev.el.querySelectorAll('[data-designed-led]').forEach(row=>{
-                    const lit=String(Math.round(fraction(Number(row.dataset.designedLed))*12));
+                    const lit=String(Math.round(fraction(Number(row.dataset.designedLed))*row.querySelectorAll('i').length));
                     if(row.dataset.lit===lit)return;row.dataset.lit=lit;
                     [...row.querySelectorAll('i')].forEach((segment,index)=>segment.classList.toggle('is-lit',index<Number(lit)));
                 });

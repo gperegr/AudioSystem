@@ -60,15 +60,16 @@ const root=path.resolve(__dirname,'..');
         await dialog.locator('.designer-part[data-screen="led"]').click();
         await settle();
         const blueprint=await page.evaluate(()=>{const stage=document.querySelector('.equipment-designer-preview');return {blueprint:stage.classList.contains('is-blueprint'),hidden:getComputedStyle(stage.querySelector('.device-node')).visibility,drawn:stage.querySelectorAll('.designer-blueprint .blueprint-block').length,
-            keys:stage.querySelectorAll('.device-node [data-block="c:sources"] [data-integrated-source]').length,drawnKeys:stage.querySelectorAll('.designer-blueprint [data-block="c:sources"] .blueprint-key').length,led:!!stage.querySelector('.device-node .designed-led')};});
-        assert.deepEqual(blueprint,{blueprint:true,hidden:'hidden',drawn:8,keys:2,drawnKeys:2,led:true},'the build step shows a blueprint; input keys follow the fitted inputs');
+            keys:stage.querySelectorAll('.device-node [data-block^="c:sources."] [data-integrated-source]').length,drawnKeys:stage.querySelectorAll('.designer-blueprint [data-block^="c:sources."] .blueprint-key').length,led:!!stage.querySelector('.device-node .designed-led'),
+            captions:[...stage.querySelectorAll('.designer-blueprint [data-block^="c:sources."] .blueprint-caption')].map(node=>node.textContent)};});
+        assert.deepEqual(blueprint,{blueprint:true,hidden:'hidden',drawn:9,keys:2,drawnKeys:2,led:true,captions:['LINHA 1','LINHA 2'].map(text=>text.charAt(0)+text.slice(1).toLowerCase())},'the build step shows a blueprint; each input key is its own part');
         assert.equal(await dialog.locator('.designer-part[data-part="c:volume"]').getAttribute('data-state'),'locked','required parts cannot be removed');
         await dialog.locator('.designer-part[data-part="p:line2"]').click();await settle();
-        assert.equal(await page.locator('.designer-blueprint [data-block="c:sources"] .blueprint-key').count(),3,'adding an input adds its key');
+        assert.equal(await page.locator('.designer-blueprint [data-block^="c:sources."] .blueprint-key').count(),3,'adding an input adds its key');
         await page.keyboard.press('Control+z');await settle();
-        assert.equal(await page.locator('.designer-blueprint [data-block="c:sources"] .blueprint-key').count(),2,'undo removes it again');
+        assert.equal(await page.locator('.designer-blueprint [data-block^="c:sources."] .blueprint-key').count(),2,'undo removes it again');
         await page.keyboard.press('Control+Shift+z');await settle();
-        assert.equal(await page.locator('.designer-blueprint [data-block="c:sources"] .blueprint-key').count(),3,'redo brings it back');
+        assert.equal(await page.locator('.designer-blueprint [data-block^="c:sources."] .blueprint-key').count(),3,'redo brings it back');
         await page.keyboard.press('Control+z');await settle();
         await assertNoOverlap('default');
 
@@ -90,7 +91,7 @@ const root=path.resolve(__dirname,'..');
         await page.mouse.up();await settle();
         let state=await draft();
         assert.deepEqual(state.layout[free.key],free.cell,'the part lands on its grid cell');
-        assert.equal(Object.keys(state.layout).length,8,'every part keeps its cell once one is moved');
+        assert.equal(Object.keys(state.layout).length,9,'every part keeps its cell once one is moved');
         await assertNoOverlap('after a free move');
 
         // Dropping on another part pushes it (amber ghost plus where the others go), or refuses (red).
@@ -122,13 +123,17 @@ const root=path.resolve(__dirname,'..');
         assert.match(await status.textContent(),/obrigatória/);
 
         // Free size: the inspector's range or the grip at the part's corner.
-        await handle('c:sources').click();await settle();
-        const size=dialog.locator('input[data-designer-size="sources"]');
+        await handle('c:sources.1').click();await settle();
+        const size=dialog.locator('input[data-designer-size="c:sources.1"]');
         assert.equal(await size.getAttribute('min'),'70');assert.equal(await size.getAttribute('max'),'150');
-        const before=(await handle('c:sources').boundingBox()).width;
-        await size.fill('120');await settle();
-        assert((await handle('c:sources').boundingBox()).width>before,'a larger size grows the keys');
-        assert.equal(await handle('c:sources').locator('.designer-resize').count(),1,'the selected part has a resize grip');
+        const before=(await handle('c:sources.1').boundingBox()).height,other=(await handle('c:sources.0').boundingBox()).height;
+        await size.fill('140');await settle();
+        assert((await handle('c:sources.1').boundingBox()).height>before,'a larger size grows that key');
+        assert.equal((await handle('c:sources.0').boundingBox()).height,other,'and only that key');
+        assert.equal(await handle('c:sources.1').locator('.designer-resize').count(),1,'the selected part has a resize grip');
+        await handle('power').click();await settle();
+        await dialog.locator('input[data-designer-size="power"]').fill('130');await settle();
+        assert.equal((await draft()).sizes.power,130,'the power switch can be resized too');
         await assertNoOverlap('after resizing');
 
         // Dragging an absent part from the list onto the front adds it where it is dropped.
@@ -145,13 +150,42 @@ const root=path.resolve(__dirname,'..');
         assert.deepEqual((await draft()).layout,{},'Auto-organizar returns every part to the automatic arrangement');
         for(const key of ['p:phono','p:line2'])if(await dialog.locator(`.designer-parts [data-designer-remove="${key}"]`).count())await dialog.locator(`.designer-parts [data-designer-remove="${key}"]`).click();
 
-        // 3. Finish: the real unit, with samples for materials and styles.
+        // 3. Specifications: this preamp has no headphone socket, so there is nothing to set yet.
+        await dialog.locator('[data-designer-next]').click();
+        assert.equal(await page.evaluate(()=>__signal.designerState().phase),2);
+        assert.match(await dialog.locator('[data-designer-form]').textContent(),/Adicione uma saída de fones/);
+        assert.equal(await page.locator('.designer-handle').count(),0,'parts are not moved while setting specifications');
+
+        // 4. Finish: the real unit, with samples for materials and styles.
         await dialog.locator('[data-designer-next]').click();
         await dialog.locator('.designer-option[data-field="material"][data-value="champagne"]').click();
         await dialog.locator('.designer-option[data-field="screen.color"][data-value="green"]').click();
         await page.waitForFunction(()=>{const stage=document.querySelector('.equipment-designer-preview');const node=stage.querySelector('.device-node');return !stage.classList.contains('is-blueprint')&&node?.dataset.designMaterial==='champagne'&&node.dataset.screenColor==='green';},null,{timeout:5000});
         const finish=await page.evaluate(()=>{const el=document.querySelector('.equipment-designer-preview .device-node');return {design:el.dataset.designMaterial,screen:!!el.querySelector('.designed-led'),color:el.dataset.screenColor,visible:getComputedStyle(el).visibility,swatch:!!document.querySelector('.designer-option[data-value="champagne"] .designer-swatch')};});
         assert.deepEqual(finish,{design:'champagne',screen:true,color:'green',visible:'visible',swatch:true},'the finish step shows the real unit with every choice');
+        // Parts can still be selected, styled one by one and moved over the real finish.
+        const onTop=await page.evaluate(()=>{const handle=document.querySelector('.designer-handle[data-block="c:sources.1"]'),r=handle.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.designer-handle')===handle;});
+        assert.equal(onTop,true,'handles sit above the finished unit');
+        await handle('c:sources.1').click();await settle();
+        await dialog.locator('.designer-option[data-field="part-style"][data-value="roundCap"]').click();
+        await page.waitForFunction(()=>document.querySelector('.equipment-designer-preview .device-node [data-block="c:sources.1"] [data-design-button="roundCap"]'),null,{timeout:5000});
+        assert.deepEqual((await draft()).styles,{'c:sources.1':'roundCap'},'one key takes its own style');
+        assert.notEqual(await page.locator('.equipment-designer-preview .device-node [data-block="c:sources.0"] button').getAttribute('data-design-button'),'roundCap','the other keys keep the general style');
+        const finishMove=await page.evaluate(()=>{
+            const {draft}=__signal.designerState(),shape=EquipmentDesigner.layout(draft);
+            for(const block of shape.blocks){
+                const own={x:Math.round((block.x-shape.area.x)/shape.grid),y:Math.round((block.y-shape.area.y)/shape.grid)},map=EquipmentDesigner.freeCells(draft,block.key);
+                for(let y=0;y<map.rows;y++)for(let x=0;x<map.columns;x++)if(map.mask[y*map.columns+x]&&Math.hypot(x-own.x,y-own.y)>2)return {key:block.key,cell:{x,y}};
+            }
+            return null;
+        });
+        assert(finishMove,'some part has free room');
+        from=await centre(finishMove.key);to=await cellPoint(finishMove.key,finishMove.cell);
+        await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});
+        assert.equal(await page.locator('.designer-ghost.is-free').count(),1,'dragging works in the finish step');
+        await page.mouse.up();await settle();
+        assert.deepEqual((await draft()).layout[finishMove.key],finishMove.cell,'the part moves in the finish step');
+        await assertNoOverlap('after a move in the finish step');
         await dialog.locator('[data-designer-view="blueprint"]').click();await settle();
         assert.equal(await page.locator('.equipment-designer-preview.is-blueprint').count(),1,'the blueprint can be viewed at any step');
         await dialog.locator('[data-designer-view="finish"]').click();
@@ -213,7 +247,7 @@ const root=path.resolve(__dirname,'..');
         await page.locator(`.catalog-item[data-template="design:${id}"] .designer-tile-edit`).click();
         await dialog.waitFor({state:'visible'});
         assert.equal(await dialog.locator('#equipment-designer-title').textContent(),'Editar Orbe Prisma P1');
-        await dialog.locator('[data-designer-step="2"]').click();
+        await dialog.locator('[data-designer-step="3"]').click();
         await dialog.locator('.designer-option[data-field="material"][data-value="graphite"]').click();
         await dialog.locator('[data-designer-save]').click();
         await page.locator('#app-confirm-dialog').waitFor({state:'visible'});
@@ -230,6 +264,16 @@ const root=path.resolve(__dirname,'..');
         await dialog.waitFor({state:'hidden'});
         assert.equal(await page.locator(`.catalog-item[data-template="design:${id}"]`).count(),0);
         assert.equal(await page.evaluate(()=>Object.values(__signal.appState.project.devices).some(dev=>dev.design)),true);
+        // Specifications reach the simulation: power, minimum load and speaker impedance follow the design.
+        const specs=await page.evaluate(()=>{
+            const E=EquipmentDesigner;
+            const amp=__signal.createDevice('integratedBlue',80,600,'spec-amp',false,{...E.defaults('integrated'),specs:{watts:200,minOhms:8,phonesVolts:4,phonesOhms:33}});
+            const speaker=__signal.createDevice('spkPassiveWood',900,600,'spec-spk',false,{...E.defaults('speakerPassive'),specs:{ohms:4,speakerWatts:150,bass:3,mid:0,treble:1,cutoff:55}});
+            __signal.selectDevice('spec-amp');
+            const text=document.querySelector('.model-specs')?.textContent||'';
+            return {watts:amp.state.ratedWatts,min:amp.state.minOhms,phones:amp.state.headphoneOutputOhms,ohms:speaker.state.speakerOhms,load:speaker.state.speakerWatts,shown:/200 W/.test(text)&&!/320 W/.test(text)};
+        });
+        assert.deepEqual(specs,{watts:200,min:8,phones:33,ohms:4,load:150,shown:true});
         assert.deepEqual(errors,[]);
         console.log('Equipment designer: workbench, blueprint, grid placement with pushing and limits, undo, finish, library, wiring, restore, update and deletion passed.');
     }finally{await browser.close();}

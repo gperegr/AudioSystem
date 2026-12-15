@@ -9,6 +9,9 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Equipment designer: a full-screen workbench in three phases (**Base**, **Montar a frente**, **Acabamento**). The parts list on the left adds, removes or drags parts onto the front; the canvas has zoom, undo and redo (Ctrl+Z, Ctrl+Shift+Z), **Auto-organizar** and a Planta/Acabamento view switch; the inspector on the right sizes (70–150 %), aligns or removes the selected part. Finishes, knob, key and switch styles and screen colours are chosen from visual samples. The front is drawn as a blueprint with its measurements until the finish phase.
 - Equipment designer: while a part is dragged, the usable area is outlined and a ghost shows the drop before it happens: green **Solte aqui** for a free spot, amber **Empurra N peças** with dashed outlines where the pushed parts will go, red **Sem espaço aqui** when there is no room. The part never leaves the usable area. Arrow keys move the selected part with the same pushing (Shift moves further) and Delete removes it.
 - Equipment designer: saving a model that is already placed in the project offers to update those units; connections that still exist are kept. Closing with unsaved changes asks first, and **Duplicar** starts a copy of a saved model.
+- Equipment designer: a **Especificações** phase sets the values the simulation uses: power per channel and minimum load for amplifiers (with the power at each load), headphone output voltage and impedance, nominal impedance and power handling for passive speakers, the built-in amplifier for active speakers, and a voicing (bass, mids, treble and bass extension) with its response curve.
+- Equipment designer: input keys and L/R gain knobs are individual parts, each placed, sized and styled on its own. The power switch and screens can be resized too.
+- Equipment designer: more looks: six new knob styles, five new button styles (round, chrome dome, soft rubber, key with LED, lever), four new power switches (metal toggle, ring push button, key with LED, slide switch) and three new meters (single VU with two needles, vertical bars, LED dots). In **Acabamento** a selected part can take its own style instead of the general one.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.
@@ -29,6 +32,9 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Equipment designer: input selector keys now match the fitted inputs instead of always showing four, and the rotary input selector steps only through the fitted inputs.
 - Model and brand names typed in the designer are no longer translated when the interface is in English.
 - Ctrl+Z inside the designer no longer also undoes a move on the studio canvas.
+- Equipment designer: parts can be moved and resized in the **Acabamento** phase too; the handles and drop preview now sit above the finished unit.
+- Equipment designer: the power switch styles other than the rocker now show; the hardware rocker had been drawn over them.
+- Equipment designer: keys that show their own legend no longer repeat it in a caption.
 
 ## [1.1.0] - 2026-12-14
 

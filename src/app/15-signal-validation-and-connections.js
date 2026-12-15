@@ -98,7 +98,7 @@
                 const ports=[...amp.el.querySelectorAll('.port[data-io="out"]')].filter(port=>getPortSignal(port)==='amplified'&&portChannel(port)===ch&&isSelectedSwitchOutput(amp,port));
                 const terminals=uniqueTerminalLoads(ports,prospective),ohms=parallelOhms(terminals.map(load=>load.ohms));
                 const previous=parallelOhms(uniqueTerminalLoads(ports).map(load=>load.ohms));
-                if(ohms<FIXED_AMP_SPECS[amp.type].minOhms-.01&&Math.abs(ohms-previous)>.01)warnings.push((DEVICE_NAMES[amp.type]||'Amplificador')+' · '+ch+': a carga resultará em '+ohms.toFixed(1)+' Ω, abaixo do mínimo de '+amp.state.minOhms+' Ω. A proteção silenciará este canal; não é uma combinação válida para uso.');
+                if(ohms<ampSpecOf(amp).minOhms-.01&&Math.abs(ohms-previous)>.01)warnings.push((DEVICE_NAMES[amp.type]||'Amplificador')+' · '+ch+': a carga resultará em '+ohms.toFixed(1)+' Ω, abaixo do mínimo de '+amp.state.minOhms+' Ω. A proteção silenciará este canal; não é uma combinação válida para uso.');
             }
             return warnings;
         }
