@@ -261,3 +261,26 @@ test('an amplifier character sets its voicing, valve warm-up and a suggested loo
         assert.equal(E.layout(E.normalize({...design,...E.suggestedLook(design)})).fits,true,`${base} ${key}`);
     }
 });
+test('equalizer, tape deck, turntable and subwoofer bases map to real units with their own parts',()=>{
+    assert.deepEqual(['equalizer','tape','turntable','subwoofer'].map(base=>E.BASES[base].type),['eqStudio','tapeDeck','turntable','subwoofer']);
+    // Fixed-shape parts scale whole; the fader bank keeps its 472 × 124 drawing.
+    const eq=E.normalize({...E.defaults('equalizer'),sizes:{'c:bands':80}}),bank=E.blockList(eq).find(block=>block.key==='c:bands');
+    assert.deepEqual(bank.part,{w:378,h:99,ring:0,box:{w:472,h:124,scale:.8}});
+    // The deck sits above the panel; the parts never enter it.
+    for(const base of ['tape','turntable']){
+        const shape=E.layout(E.defaults(base));
+        assert(shape.deck&&shape.area.y>=shape.deck.y+shape.deck.h,`${base} parts stay under the deck`);
+        assert(shape.tidy,`${base} default is tidy`);
+    }
+    assert.deepEqual(E.layout(E.defaults('turntable')).deck,{x:16,y:8,w:728,h:120,scale:1});
+    // Each base offers only the sizes its mechanism allows.
+    assert.equal(E.normalize({...E.defaults('turntable'),width:215}).width,430);
+    assert.equal(E.normalize({...E.defaults('tape'),height:100}).height,270);
+    assert.deepEqual(E.heightsFor('tape'),[250,270,300]);
+    // A subwoofer has one woofer and a crossover that becomes a low-pass filter.
+    const sub=E.normalize({...E.defaults('subwoofer'),drivers:3,specs:{activeWatts:300,crossover:80}});
+    assert.equal(sub.drivers,1);assert.deepEqual(E.driverKinds(sub),['woofer']);
+    assert.deepEqual(E.activeSpec(sub),{watts:300,inputOhms:10000});
+    assert.deepEqual(E.voicing(sub).filterSpecs,[{type:'lowpass',frequency:80,Q:Math.SQRT1_2}]);
+    assert.equal(E.normalize({...sub,specs:{crossover:95}}).specs.crossover,120);
+});

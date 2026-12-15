@@ -3511,7 +3511,7 @@ const Hardware = (() => {
             const designed=dev.design;
             const amp=ampSpecOf(dev),reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type];
             const passive=(designed&&PASSIVE_SPK.has(dev.type)&&EquipmentDesigner.passiveSpec(designed))||reference||FIXED_PASSIVE_SPECS[dev.type];
-            const active=(designed&&ACTIVE_SPK.has(dev.type)&&EquipmentDesigner.activeSpec(designed))||ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
+            const active=(designed&&(ACTIVE_SPK.has(dev.type)||ACTIVE_SUB_RATINGS[dev.type])&&EquipmentDesigner.activeSpec(designed))||ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
             const fixed=amp?{ratedWatts:amp.watts,ratedOhms:8,minOhms:amp.minOhms}:passive?{speakerWatts:passive.watts,speakerOhms:passive.ohms}:active?{activeWatts:active.watts,inputOhms:active.inputOhms}:HEADPHONE_SPECS[dev.type]?{headphoneOhms:HEADPHONE_SPECS[dev.type].ohms}:{};
             const phones=designedHeadphoneSpec(dev)||HEADPHONE_OUTPUT_SPECS[dev.type];if(phones)Object.assign(fixed,{headphoneMaxVrms:phones.voltsRms,headphoneMaxIrms:phones.currentRms,headphoneOutputOhms:phones.outputOhms});
             dev.electricalSpec=Object.freeze({...fixed});
@@ -11832,6 +11832,13 @@ const Hardware = (() => {
                     nodes.forEach(node=>{
                         if(control.knob)node.dataset.interfaceKnob=block.style;
                         else if(!control.tray){node.dataset.buttonModel=EquipmentDesigner.BUTTON_HARDWARE[block.style]||block.style;node.dataset.designButton=block.style;}
+                        // A fixed-shape part keeps its own drawing at natural size, scaled with the part.
+                        if(block.part.box){
+                            const holder=make('designed-box'),scaler=make('designed-screen-scale');
+                            Object.assign(holder.style,{width:block.part.w+'px',height:block.part.h+'px'});
+                            Object.assign(scaler.style,{width:block.part.box.w+'px',height:block.part.box.h+'px',transform:`scale(${block.part.box.scale})`});
+                            sized(node,block.part.box.w,block.part.box.h);scaler.appendChild(node);holder.appendChild(scaler);parts.appendChild(holder);return;
+                        }
                         sized(node,block.part.w,block.part.h);parts.appendChild(node);
                     });
                     const node=blockNode(block,[parts,caption(block.caption)]);node.dataset.control=block.control;if(block.style)node.dataset.partStyle=block.style;
@@ -11884,14 +11891,20 @@ const Hardware = (() => {
                 // The baffle fills the cabinet above the nameplate and the connection panel.
                 const baffle=make('designed-baffle'),drivers=make('designed-drivers'),plateTop=shape.panelTop-34;
                 baffle.style.height=Math.max(40,plateTop-18)+'px';
-                const kinds=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
-                kinds.forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
+                EquipmentDesigner.driverKinds(design).forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
                 baffle.appendChild(drivers);
                 if(design.grille!=='none'){const grille=make('designed-grille','span');grille.setAttribute('aria-hidden','true');baffle.appendChild(grille);}
                 const plate=make('designed-nameplate designed-speaker-plate');plate.setAttribute('translate','no');plate.style.top=plateTop+'px';
                 const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;plate.append(brand,model);
                 const panel=make('designed-panel');Object.assign(panel.style,{top:shape.panelTop+'px'});
                 face.prepend(baffle,plate,panel);
+            }
+            // The mechanism (reels and head, or platter, arm and lid) moves whole above the panel.
+            if(shape.deck){
+                const deck=make('designed-deck'),scaler=make('designed-screen-scale');
+                Object.assign(deck.style,{left:shape.deck.x+'px',top:shape.deck.y+'px',width:shape.deck.w+'px',height:shape.deck.h+'px'});
+                Object.assign(scaler.style,{width:spec.deck.w+'px',height:spec.deck.h+'px',transform:`scale(${shape.deck.scale})`});
+                scaler.append(...el.querySelectorAll(spec.deck.selector));deck.appendChild(scaler);face.prepend(deck);
             }
             // A part's own LED colour (screens, keys with LEDs, rings and the power light).
             for(const [key,color] of Object.entries(design.lighting.leds))face.querySelector(`.designed-block[data-block="${CSS.escape(key)}"]`)?.setAttribute('data-screen-color',color);
@@ -11938,7 +11951,9 @@ const Hardware = (() => {
             source:'Toca CDs e envia sinal de linha.',preamp:'Seleciona fontes e controla o volume antes da potência.',
             integrated:'Pré e potência no mesmo chassi; liga direto nas caixas passivas.',power:'Recebe sinal de linha e alimenta caixas passivas.',
             headphone:'Amplifica sinal de linha para fones.',speakerActive:'Caixa com amplificador interno; recebe sinal de linha.',
-            speakerPassive:'Caixa sem amplificador; precisa de um amplificador.'
+            speakerPassive:'Caixa sem amplificador; precisa de um amplificador.',
+            equalizer:'Sete bandas de ajuste entre a fonte e o amplificador.',tape:'Rolos de fita aparentes, transporte e saída de linha.',
+            turntable:'Prato, braço e tampa, com controles e saída RCA.',subwoofer:'Um woofer grande com amplificador e corte de graves.'
         };
         // Base (type, name and size), then the front is built on a blueprint, then the specifications are
         // set, and the finish is chosen last. Parts can be moved and resized while building and finishing.
@@ -12089,7 +12104,7 @@ const Hardware = (() => {
             }else if(designerPhase===BUILD_PHASE){
                 const block=shape.blocks.find(item=>item.key===designerSelected),decor=designerDecorOf(designerSelected);
                 html=decor?designerDecorInspector(decor):block?designerPartInspector(block,shape):`<div class="designer-inspector-intro"><h3>Equipamento</h3><p class="designer-hint">Arraste as peças no canvas para posicioná-las. Clique em uma peça para mudar o tamanho, alinhar ou remover. Adicione peças pela lista.</p></div>`
-                    +designerSizeFields(draft)+(speaker?optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers):'');
+                    +designerSizeFields(draft)+(speaker&&!spec.drivers?optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers):'');
             }else if(designerPhase===SPECS_PHASE)html=designerSpecsInspector(draft);
             else{
                 const block=shape.blocks.find(item=>item.key===designerSelected),decor=designerDecorOf(designerSelected);
@@ -12234,6 +12249,10 @@ const Hardware = (() => {
                 html+=`<p class="designer-spec-summary">${Object.entries(amp.powerByOhms).sort((a,b)=>b[0]-a[0]).map(([ohms,watts])=>`${watts} W / ${ohms} Ω`).join(' · ')}</p>`;
             }
             if(fields.includes('activeWatts'))html+=field('activeWatts');
+            if(fields.includes('crossover')){
+                html+=field('crossover')+'<p class="designer-hint">Só os graves abaixo do corte saem pelo subwoofer.</p>';
+                html+=`<section class="sonic-signature-panel designer-sonic-preview" aria-label="Curva da assinatura">${listeningProfilePreviewHtml(EquipmentDesigner.voicing(draft))}</section>`;
+            }
             if(fields.includes('ohms'))html+=field('ohms')+field('speakerWatts');
             if(fields.includes('phonesVolts'))html+=phones?field('phonesVolts')+field('phonesOhms'):'<p class="designer-hint">Adicione uma saída de fones na montagem para ajustar a saída de fones.</p>';
             if(fields.includes('bass')){
@@ -12339,12 +12358,13 @@ const Hardware = (() => {
             measure('x',`${design.width} mm`);measure('y',`${design.height} mm`);
             if(spec.kind==='speaker'){
                 const plateTop=shape.panelTop-34,baffle=box(make('blueprint-baffle'),12,12,shape.widthPx-24,Math.max(40,plateTop-18));
-                const ratio={full:.7,woofer:.66,mid:.44,tweeter:.22},kinds=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
+                const ratio={full:.7,woofer:.66,mid:.44,tweeter:.22},kinds=EquipmentDesigner.driverKinds(design);
                 const limit=(Math.max(40,plateTop-18)-16)*.46;
                 kinds.forEach(kind=>{const size=Math.min(shape.widthPx*ratio[kind],limit);const driver=make('blueprint-driver','span');Object.assign(driver.style,{width:size+'px',height:size+'px'});baffle.appendChild(driver);});
                 const plate=box(make('blueprint-zone blueprint-plate'),12,plateTop,shape.widthPx-24,28);plate.setAttribute('translate','no');plate.append(label(design.brand),label(design.name));
                 root.append(baffle,plate,box(make('blueprint-zone'),8,shape.panelTop,shape.widthPx-16,shape.heightPx-8-shape.panelTop));
             }
+            if(shape.deck){const deck=box(make('blueprint-zone blueprint-deck'),shape.deck.x,shape.deck.y,shape.deck.w,shape.deck.h);deck.append(label(spec.deck.label));root.appendChild(deck);}
             for(const item of design.decor){
                 const node=box(make(`blueprint-decor is-${item.kind}`),item.x,item.y,item.w,item.h);node.dataset.block='d:'+item.id;
                 if(item.kind==='text'){node.textContent=item.text;node.dataset.size=item.size;node.setAttribute('translate','no');}
@@ -12354,7 +12374,7 @@ const Hardware = (() => {
                 const node=box(make('blueprint-block blueprint-block-'+block.kind),block.x,block.y,block.w,block.h);node.dataset.block=block.key;
                 if(block.kind==='control'){
                     const control=spec.controls[block.control],row=make('blueprint-parts');
-                    block.elements.forEach(()=>{const part=make(control.knob?'blueprint-knob':control.tray?'blueprint-tray':'blueprint-key','span');Object.assign(part.style,{width:block.part.w+'px',height:block.part.h+'px'});row.appendChild(part);});
+                    block.elements.forEach(()=>{const part=make(control.knob?'blueprint-knob':control.tray?'blueprint-tray':control.box?'blueprint-box':'blueprint-key','span');Object.assign(part.style,{width:block.part.w+'px',height:block.part.h+'px'});row.appendChild(part);});
                     node.append(row,label(block.caption||control.short||control.label));
                 }else if(block.kind==='port'){
                     const group=spec.ports[block.port],row=make('blueprint-parts blueprint-ports');
@@ -12790,6 +12810,7 @@ const Hardware = (() => {
             if(amp){rows.push(['Potência',Object.entries(amp.powerByOhms).sort((a,b)=>b[0]-a[0]).map(([ohms,watts])=>`${watts} W / ${ohms} Ω`).join(' · ')]);rows.push(['Carga mínima',`${amp.minOhms} Ω`]);}
             const phones=EquipmentDesigner.phonesSpec(design);if(phones)rows.push(['Saída de fones',`${String(phones.voltsRms).replace('.',',')} V RMS · ${phones.outputOhms} Ω`]);
             if(Number.isFinite(specs.activeWatts))rows.push(['Amplificador interno',`${specs.activeWatts} W`]);
+            if(Number.isFinite(specs.crossover))rows.push(['Corte do subwoofer',`${specs.crossover} Hz`]);
             if(Number.isFinite(specs.ohms))rows.push(['Impedância',`${specs.ohms} Ω`],['Potência suportada',`${specs.speakerWatts} W`]);
             if(Number.isFinite(specs.bass)){
                 const db=value=>`${value>0?'+':''}${String(value).replace('.',',')} dB`;

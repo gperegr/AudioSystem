@@ -253,6 +253,8 @@
 .blueprint-baffle {display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:8px 0;border:1px dashed var(--blueprint-soft);border-radius:4px;}
 .blueprint-driver {display:block;flex:none;border:1.25px solid var(--blueprint-line);border-radius:50%;box-shadow:inset 0 0 0 6px var(--blueprint-paper),inset 0 0 0 7.25px var(--blueprint-soft);}
 .blueprint-zone {border:1px dashed var(--blueprint-soft);border-radius:4px;}
+.blueprint-box {border-radius:3px;background:repeating-linear-gradient(90deg,transparent 0 9px,var(--blueprint-faint) 9px 10px);}
+.blueprint-deck {display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--blueprint-faint) 7px 8px);}
 /* Measurements outside the front, like a drawing's dimension lines. */
 .blueprint-measure {position:absolute;display:flex;align-items:center;justify-content:center;color:var(--blueprint-soft);}
 .blueprint-measure::before {content:"";position:absolute;border:0 solid var(--blueprint-soft);}

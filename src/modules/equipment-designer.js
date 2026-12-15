@@ -85,7 +85,7 @@
     const SPEC_FIELDS={
         watts:{label:'Potência por canal (8 Ω)',unit:'W',values:[10,20,30,40,50,60,80,100,120,150,200,250,300]},
         minOhms:{label:'Carga mínima',unit:'Ω',values:[2,4,8]},
-        activeWatts:{label:'Amplificador interno',unit:'W',values:[10,20,36,50,80,120,200]},
+        activeWatts:{label:'Amplificador interno',unit:'W',values:[10,20,36,50,80,120,150,200,300]},
         ohms:{label:'Impedância nominal',unit:'Ω',values:[4,6,8,16]},
         speakerWatts:{label:'Potência suportada',unit:'W',values:[20,30,40,60,80,100,150,200,300]},
         phonesVolts:{label:'Tensão máxima nos fones',unit:'V RMS',values:[1,1.5,2,2.5,3,4,6],phones:true},
@@ -94,6 +94,7 @@
         mid:{label:'Médios',unit:'dB',min:-4,max:4,step:.5,tone:true},
         treble:{label:'Agudos',unit:'dB',min:-4,max:4,step:.5,tone:true},
         cutoff:{label:'Extensão de graves',unit:'Hz',values:[0,40,55,70,90],tone:true},
+        crossover:{label:'Corte do subwoofer',unit:'Hz',values:[80,100,120,150],tone:true},
         character:{label:'Caráter do amplificador',options:{valve:'Valvulado',transistor:'Transistor',classD:'Classe D'}}
     };
     // An amplifier's character changes its sound (saturation and even harmonics, from the same model the
@@ -183,7 +184,42 @@
             }},
         speakerPassive:{type:'spkPassiveWood',noPower:true,label:'Caixa passiva',kind:'speaker',defaultWidth:200,defaultHeight:320,specs:{ohms:8,speakerWatts:60,bass:1,mid:2.5,treble:-1.5,cutoff:0},
             controls:{},
-            ports:{input:{label:'Borne para fio de caixa',short:'Bornes',nodes:['in'],required:true,wide:true}}}
+            ports:{input:{label:'Borne para fio de caixa',short:'Bornes',nodes:['in'],required:true,wide:true}}},
+        // A part with a fixed shape (box: natural width and height) moves whole and is scaled with its size.
+        equalizer:{type:'eqStudio',label:'Equalizador gráfico',kind:'rack',defaultWidth:430,defaultHeight:135,defaultScreen:'none',
+            controls:{
+                bands:{label:'Faders de 7 bandas',short:'Equalizador',selector:'.graphic-eq-bank',box:[472,124],required:true},
+                level:{label:'Nível de saída',short:'Nível',selector:'.graphic-eq-level',size:44,knob:true}
+            },
+            ports:{
+                input:{label:'Entrada RCA L/R',short:'Entrada',nodes:['inL','inR'],required:true},
+                inStereo:{label:'Entrada P10 estéreo',short:'P10 in',nodes:['inStereo']},
+                output:{label:'Saída RCA L/R',short:'Saída',nodes:['outL','outR'],required:true},
+                outStereo:{label:'Saída P10 estéreo',short:'P10 out',nodes:['outStereo']}
+            }},
+        // A deck is the unit's mechanism (reels, platter and arm): it keeps its place above the panel.
+        tape:{type:'tapeDeck',label:'Tape deck de rolo',kind:'rack',widths:[330,430],heights:[250,270,300],defaultWidth:330,defaultHeight:270,readout:'.tape-readout',
+            deck:{selector:'.tape-threading,.tape-reels',w:480,h:274,label:'Rolos e cabeçote'},
+            controls:{
+                back:{label:'Retroceder',short:'REW',selector:'[data-tape-back]',size:40,button:true},
+                play:{label:'Play/Pause',short:'Play',selector:'[data-source-play]',size:40,required:true,button:true},
+                stop:{label:'Parar',short:'Stop',selector:'[data-tape-stop]',size:40,button:true},
+                forward:{label:'Avançar',short:'FF',selector:'[data-tape-forward]',size:40,button:true},
+                level:{label:'Nível de saída',short:'Nível',selector:'[data-tape-level]',size:44,knob:true}
+            },
+            ports:{out:{label:'Saída RCA L/R',short:'Saída',nodes:['outL','outR'],required:true}}},
+        turntable:{type:'turntable',label:'Toca-discos',kind:'rack',widths:[430],heights:[110,125,140],defaultWidth:430,defaultHeight:125,defaultScreen:'none',
+            deck:{selector:'.at-deck',w:728,h:120,label:'Prato, braço e tampa'},
+            controls:{
+                startstop:{label:'Start/Stop',short:'Start/Stop',selector:'[data-tt="startstop"]',size:48,required:true,button:true},
+                output:{label:'Saída LINE/PHONO',short:'Saída',selector:'[data-tt="output"]',box:[112,26]},
+                pitch:{label:'Ajuste de pitch',short:'Pitch',selector:'[data-tt="pitch"]',box:[54,52]}
+            },
+            ports:{out:{label:'Saída RCA L/R',short:'Saída',nodes:['outL','outR'],required:true}}},
+        subwoofer:{type:'subwoofer',label:'Subwoofer ativo',kind:'speaker',widths:[260,320,380],heights:[260,320,380],defaultWidth:320,defaultHeight:320,drivers:['woofer'],defaultGrille:'none',
+            specs:{activeWatts:120,crossover:120},
+            controls:{volume:{label:'Volume',selector:'[data-sp="vol"]',size:40,knob:true}},
+            ports:{input:{label:'Entrada LFE (RCA)',short:'LFE',nodes:['in'],required:true}}}
     };
     // Every part of a front is a block with a known footprint. Sizes are measured from rendered
     // fronts and include the part's caption; blocks never overlap and keep MARGIN px between them.
@@ -200,15 +236,17 @@
     const pickNumber=(value,list,fallback)=>list.includes(Number(value))?Number(value):fallback;
     const cleanText=(value,max)=>String(value??'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max).trim();
     const materialsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_MATERIALS:RACK_MATERIALS;
-    const widthsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_WIDTHS:RACK_WIDTHS;
-    const heightsFor=base=>BASES[base]?.kind==='speaker'?SPEAKER_HEIGHTS:RACK_HEIGHTS;
+    const widthsFor=base=>BASES[base]?.widths||(BASES[base]?.kind==='speaker'?SPEAKER_WIDTHS:RACK_WIDTHS);
+    const heightsFor=base=>BASES[base]?.heights||(BASES[base]?.kind==='speaker'?SPEAKER_HEIGHTS:RACK_HEIGHTS);
+    // The drivers a speaker shows: a subwoofer always has its single woofer.
+    const driverKinds=design=>BASES[design.base]?.drivers||(design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer']);
 
     function defaults(base='integrated'){
         const spec=BASES[base]||BASES.integrated;base=BASES[base]?base:'integrated';
         return {version:2,id:'',base,name:spec.label,brand:'',width:spec.defaultWidth,height:spec.defaultHeight,
             material:spec.kind==='speaker'?'walnut':'brushedSilver',knob:'machined',button:'modernGraphite',power:'power',
             screen:{kind:spec.kind==='speaker'?'none':spec.defaultScreen||(spec.readout?'readout':'vu'),color:'amber'},
-            controls:spec.defaultControls||Object.keys(spec.controls),ports:spec.defaultPorts||Object.keys(spec.ports),drivers:2,grille:'fabricBlack',specs:{...spec.specs},
+            controls:spec.defaultControls||Object.keys(spec.controls),ports:spec.defaultPorts||Object.keys(spec.ports),drivers:2,grille:spec.defaultGrille||'fabricBlack',specs:{...spec.specs},
             logo:{font:'sans',style:'printed'},captions:{},decor:[],colors:{paint:'',ink:'',ring:''},
             lighting:{backlight:true,rings:[],leds:{}},hardware:{feet:'round',handles:false,screws:false}};
     }
@@ -237,7 +275,7 @@
             screen:{kind:screenKind,color:pick(raw.screen?.color,SCREEN_COLORS,fallback.screen.color)},
             controls:Object.keys(spec.controls).filter(key=>controls.has(key)),
             ports:Object.keys(spec.ports).filter(key=>ports.has(key)),
-            drivers:Math.max(1,Math.min(3,Math.round(Number(raw.drivers))||fallback.drivers)),
+            drivers:spec.drivers?spec.drivers.length:Math.max(1,Math.min(3,Math.round(Number(raw.drivers))||fallback.drivers)),
             grille:pick(raw.grille,GRILLES,fallback.grille),
             logo:{font:pick(raw.logo?.font,LOGO_FONTS,'sans'),style:pick(raw.logo?.style,LOGO_STYLES,'printed')},
             colors:{paint:pick(raw.colors?.paint,PAINT_COLORS,''),ink:pick(raw.colors?.ink,INK_COLORS,''),ring:pick(raw.colors?.ring,RING_COLORS,'')},
@@ -342,6 +380,7 @@
     function controlPart(control,scale,style){
         if(control.knob){const size=Math.round(control.size*scale);return {w:size,h:size,ring:Math.round(size*(control.ring||KNOB_RING))};}
         if(control.tray)return {w:Math.round(control.size*scale),h:Math.round(14*scale),ring:0};
+        if(control.box)return {w:Math.round(control.box[0]*scale),h:Math.round(control.box[1]*scale),ring:0,box:{w:control.box[0],h:control.box[1],scale}};
         const shape=BUTTON_SHAPES[style];
         if(shape)return {w:Math.round(shape[0]*scale),h:Math.round(shape[1]*scale),ring:0};
         return {w:Math.round(control.size*scale),h:Math.round(22*scale),ring:0};
@@ -421,7 +460,7 @@
     // every other block takes its place in the flow, or the nearest free spot. Nothing overlaps.
     function layout(design,options={}){
         const spec=BASES[design.base],widthPx=mm(design.width),heightPx=mm(design.height),blocks=blockList(design);
-        let area,panelTop=null,fits=true;
+        let area,panelTop=null,deck=null,fits=true;
         if(spec.kind==='speaker'){
             const probe=flow(blocks,{x:0,y:0,w:widthPx-24,h:10000},false),panel=(probe?probe.total:0)+12;
             if(!probe||panel>heightPx*.45)fits=false;
@@ -429,7 +468,13 @@
             area={x:12,y:panelTop+6,w:widthPx-24,h:heightPx-12-panelTop-12};
         }else{
             const side=PAD_X+(RACK_MATERIALS[design.material]?.sides?SIDE_PANELS:0)+(design.hardware?.handles?RACK_HANDLE_W:0);
-            area={x:side,y:PAD_Y,w:widthPx-2*side,h:heightPx-2*PAD_Y};
+            // The deck (reels, platter) sits centred at the top; the parts use the panel under it.
+            if(spec.deck){
+                const scale=Math.min(1,(widthPx-2*(side-PAD_X+8))/spec.deck.w),w=Math.round(spec.deck.w*scale),h=Math.round(spec.deck.h*scale);
+                deck={x:Math.round((widthPx-w)/2),y:PAD_Y,w,h,scale};
+            }
+            const top=deck?deck.y+deck.h+4:PAD_Y;
+            area={x:side,y:top,w:widthPx-2*side,h:heightPx-top-PAD_Y};
         }
         const inside=rect=>rect.x>=area.x&&rect.y>=area.y&&rect.x+rect.w<=area.x+area.w&&rect.y+rect.h<=area.y+area.h;
         const placed=[],clear=rect=>placed.every(other=>separated(rect,other));
@@ -460,7 +505,7 @@
         const order=new Map(blocks.map((block,index)=>[block.key,index]));
         placed.sort((a,b)=>order.get(a.key)-order.get(b.key));
         // Tidy: every part sits in the automatic rows (no part had to search for a free spot).
-        return {widthPx,heightPx,area,panelTop,grid:GRID,margin:MARGIN,blocks:placed,fits,tidy:!!preferred};
+        return {widthPx,heightPx,area,panelTop,deck,grid:GRID,margin:MARGIN,blocks:placed,fits,tidy:!!preferred};
     }
     const fine=value=>Math.round(value*FINE)/FINE,fineFloor=value=>Math.floor(value*FINE+1e-9)/FINE;
     const cellOf=(shape,block)=>({x:fine((block.x-shape.area.x)/GRID),y:fine((block.y-shape.area.y)/GRID)});
@@ -602,7 +647,9 @@
     }
     // A speaker's voicing: three tone bands and an optional bass roll-off, as the catalogue's simpler profiles.
     function voicing(design){
-        const specs=design?.specs;if(!Number.isFinite(specs?.bass))return null;
+        const specs=design?.specs;
+        if(Number.isFinite(specs?.crossover))return {label:`Subwoofer · corte em ${specs.crossover} Hz`,curveMinDb:-36,filterSpecs:[{type:'lowpass',frequency:specs.crossover,Q:Math.SQRT1_2}]};
+        if(!Number.isFinite(specs?.bass))return null;
         return {label:'Assinatura personalizada',bands:[specs.bass,specs.mid,specs.treble],...(specs.cutoff?{highpass:specs.cutoff}:{})};
     }
     // The narrowest width that holds the chosen parts, for the editor to grey out the rest.
@@ -629,7 +676,7 @@
     }
 
     const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,CHARACTERS,PAINT_COLORS,INK_COLORS,RING_COLORS,FEET,LED_RING_LIMIT,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
-        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,relabelBlock,addDecor,updateDecor,removeDecor,freeCells,fittedInputs,fittingWidths,validate,
+        GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,driverKinds,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,relabelBlock,addDecor,updateDecor,removeDecor,freeCells,fittedInputs,fittingWidths,validate,
         ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,character,suggestedLook,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
 })(globalThis);

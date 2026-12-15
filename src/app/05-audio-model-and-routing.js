@@ -330,7 +330,7 @@
             const designed=dev.design;
             const amp=ampSpecOf(dev),reference=FLOOR_SPEAKERS[dev.type]||BOOKSHELF_SPEAKERS[dev.type];
             const passive=(designed&&PASSIVE_SPK.has(dev.type)&&EquipmentDesigner.passiveSpec(designed))||reference||FIXED_PASSIVE_SPECS[dev.type];
-            const active=(designed&&ACTIVE_SPK.has(dev.type)&&EquipmentDesigner.activeSpec(designed))||ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
+            const active=(designed&&(ACTIVE_SPK.has(dev.type)||ACTIVE_SUB_RATINGS[dev.type])&&EquipmentDesigner.activeSpec(designed))||ACTIVE_SPEAKER_RATINGS[dev.type]||ACTIVE_SUB_RATINGS[dev.type];
             const fixed=amp?{ratedWatts:amp.watts,ratedOhms:8,minOhms:amp.minOhms}:passive?{speakerWatts:passive.watts,speakerOhms:passive.ohms}:active?{activeWatts:active.watts,inputOhms:active.inputOhms}:HEADPHONE_SPECS[dev.type]?{headphoneOhms:HEADPHONE_SPECS[dev.type].ohms}:{};
             const phones=designedHeadphoneSpec(dev)||HEADPHONE_OUTPUT_SPECS[dev.type];if(phones)Object.assign(fixed,{headphoneMaxVrms:phones.voltsRms,headphoneMaxIrms:phones.currentRms,headphoneOutputOhms:phones.outputOhms});
             dev.electricalSpec=Object.freeze({...fixed});

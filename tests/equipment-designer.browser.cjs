@@ -343,6 +343,21 @@ const root=path.resolve(__dirname,'..');
         assert.match(await sheet.textContent(),/40 W \/ 8 Ω · 64 W \/ 4 Ω/);
         assert.equal(await sheet.locator('.design-sheet-photo .designed-device').count(),1,'the sheet shows a picture of the unit');
         await sheet.locator('[data-sheet-close]').click();await sheet.waitFor({state:'hidden'});
+        // New types keep the real unit's mechanism and controls: faders, reels, platter and the sub's crossover.
+        const types=await page.evaluate(async()=>{
+            const E=EquipmentDesigner,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+            const make=(base,id,x,y,patch={})=>__signal.createDevice(E.BASES[base].type,x,y,id,false,E.normalize({...E.defaults(base),...patch}));
+            const eq=make('equalizer','d-eq',80,1200),tape=make('tape','d-tape',80,1500),tt=make('turntable','d-tt',900,1200),sub=make('subwoofer','d-sub',900,1500,{specs:{activeWatts:200,crossover:80}});
+            const fader=eq.el.querySelector('.designed-face .designed-box .graphic-eq-fader[data-band="2"]');
+            fader.value=fader.max;fader.dispatchEvent(new Event('input',{bubbles:true}));
+            tape.audioBuffer=__signal.appState.audio.context?.createBuffer(2,8000,8000);tape.fileOffset=0;
+            tape.el.querySelector('.designed-face [data-source-play]').click();
+            tt.el.querySelector('.designed-face [data-tt="startstop"]').click();await wait(200);
+            return {band:eq.state.eq[2],reels:tape.el.querySelectorAll('.designed-deck .tape-reel').length,tape:tape.state.playing,
+                record:!!tt.el.querySelector('.designed-deck .at-deck .at-record'),spinning:tt.state.tt.running,
+                woofers:sub.el.querySelectorAll('.designed-driver').length,sub:sub.state.activeWatts};
+        });
+        assert.deepEqual(types,{band:12,reels:2,tape:true,record:true,spinning:true,woofers:1,sub:200});
         assert.deepEqual(errors,[]);
         console.log('Equipment designer: workbench, blueprint, grid placement with pushing and limits, undo, finish, library, wiring, restore, update and deletion passed.');
     }finally{await browser.close();}

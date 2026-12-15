@@ -98,6 +98,13 @@
                     nodes.forEach(node=>{
                         if(control.knob)node.dataset.interfaceKnob=block.style;
                         else if(!control.tray){node.dataset.buttonModel=EquipmentDesigner.BUTTON_HARDWARE[block.style]||block.style;node.dataset.designButton=block.style;}
+                        // A fixed-shape part keeps its own drawing at natural size, scaled with the part.
+                        if(block.part.box){
+                            const holder=make('designed-box'),scaler=make('designed-screen-scale');
+                            Object.assign(holder.style,{width:block.part.w+'px',height:block.part.h+'px'});
+                            Object.assign(scaler.style,{width:block.part.box.w+'px',height:block.part.box.h+'px',transform:`scale(${block.part.box.scale})`});
+                            sized(node,block.part.box.w,block.part.box.h);scaler.appendChild(node);holder.appendChild(scaler);parts.appendChild(holder);return;
+                        }
                         sized(node,block.part.w,block.part.h);parts.appendChild(node);
                     });
                     const node=blockNode(block,[parts,caption(block.caption)]);node.dataset.control=block.control;if(block.style)node.dataset.partStyle=block.style;
@@ -150,14 +157,20 @@
                 // The baffle fills the cabinet above the nameplate and the connection panel.
                 const baffle=make('designed-baffle'),drivers=make('designed-drivers'),plateTop=shape.panelTop-34;
                 baffle.style.height=Math.max(40,plateTop-18)+'px';
-                const kinds=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
-                kinds.forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
+                EquipmentDesigner.driverKinds(design).forEach(kind=>{const driver=make(`designed-driver designed-driver-${kind}`,'span');driver.setAttribute('aria-hidden','true');drivers.appendChild(driver);});
                 baffle.appendChild(drivers);
                 if(design.grille!=='none'){const grille=make('designed-grille','span');grille.setAttribute('aria-hidden','true');baffle.appendChild(grille);}
                 const plate=make('designed-nameplate designed-speaker-plate');plate.setAttribute('translate','no');plate.style.top=plateTop+'px';
                 const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;plate.append(brand,model);
                 const panel=make('designed-panel');Object.assign(panel.style,{top:shape.panelTop+'px'});
                 face.prepend(baffle,plate,panel);
+            }
+            // The mechanism (reels and head, or platter, arm and lid) moves whole above the panel.
+            if(shape.deck){
+                const deck=make('designed-deck'),scaler=make('designed-screen-scale');
+                Object.assign(deck.style,{left:shape.deck.x+'px',top:shape.deck.y+'px',width:shape.deck.w+'px',height:shape.deck.h+'px'});
+                Object.assign(scaler.style,{width:spec.deck.w+'px',height:spec.deck.h+'px',transform:`scale(${shape.deck.scale})`});
+                scaler.append(...el.querySelectorAll(spec.deck.selector));deck.appendChild(scaler);face.prepend(deck);
             }
             // A part's own LED colour (screens, keys with LEDs, rings and the power light).
             for(const [key,color] of Object.entries(design.lighting.leds))face.querySelector(`.designed-block[data-block="${CSS.escape(key)}"]`)?.setAttribute('data-screen-color',color);
