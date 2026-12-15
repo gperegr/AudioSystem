@@ -51,7 +51,9 @@
             for(const block of shape.blocks){
                 if(block.kind==='control'){
                     // The real elements move, keeping their bindings; the design sets their model and size.
-                    const control=spec.controls[block.control],nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node));
+                    const control=spec.controls[block.control];
+                    // Only the fitted elements move; input keys for inputs the design leaves out stay hidden with the base.
+                    const nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node)).filter((node,index)=>block.elements.includes(node.dataset.integratedSource!==undefined?Number(node.dataset.integratedSource):index));
                     if(!nodes.length)continue;
                     const parts=make('designed-control-parts');
                     nodes.forEach(node=>{

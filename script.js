@@ -11765,7 +11765,9 @@ const Hardware = (() => {
             for(const block of shape.blocks){
                 if(block.kind==='control'){
                     // The real elements move, keeping their bindings; the design sets their model and size.
-                    const control=spec.controls[block.control],nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node));
+                    const control=spec.controls[block.control];
+                    // Only the fitted elements move; input keys for inputs the design leaves out stay hidden with the base.
+                    const nodes=[...el.querySelectorAll(control.selector)].filter(node=>!face.contains(node)).filter((node,index)=>block.elements.includes(node.dataset.integratedSource!==undefined?Number(node.dataset.integratedSource):index));
                     if(!nodes.length)continue;
                     const parts=make('designed-control-parts');
                     nodes.forEach(node=>{
@@ -11839,7 +11841,9 @@ const Hardware = (() => {
             headphone:'Amplifica sinal de linha para fones.',speakerActive:'Caixa com amplificador interno; recebe sinal de linha.',
             speakerPassive:'Caixa sem amplificador; precisa de um amplificador.'
         };
-        const DESIGN_STEPS=['Tipo','Dimensões e acabamento','Controles e telas','Entradas e saídas'];
+        const DESIGN_STEPS=['Tipo','Dimensões','Controles e telas','Entradas e saídas','Acabamento'];
+        // Until the finish step the preview is a blueprint: structure first, materials and styles last.
+        const FINISH_STEP=DESIGN_STEPS.length-1;
         const designSection=document.createElement('section');designSection.className='mb-6 catalog-category designer-catalog';
         designSection.innerHTML='<h3 class="text-[10px] font-bold text-gray-400 mb-3 tracking-wider uppercase" aria-level="2">Meus equipamentos</h3><div class="grid grid-cols-2 gap-3"></div>';
         quickCatalog.after(designSection);
@@ -11922,23 +11926,28 @@ const Hardware = (() => {
                 const fitting=new Set(EquipmentDesigner.fittingWidths(draft).map(String));
                 const widths=Object.fromEntries(EquipmentDesigner.widthsFor(draft.base).map(width=>[width,`${width} mm`]));
                 const heights=Object.fromEntries(EquipmentDesigner.heightsFor(draft.base).map(height=>[height,`${height} mm`]));
-                const materials=Object.fromEntries(Object.entries(EquipmentDesigner.materialsFor(draft.base)).map(([key,material])=>[key,material.label]));
                 html=optionGroup('Largura','width',widths,draft.width,new Set(Object.keys(widths).filter(width=>!fitting.has(width))))
-                    +optionGroup('Altura','height',heights,draft.height)+optionGroup(speaker?'Gabinete':'Acabamento da frente','material',materials,draft.material);
+                    +optionGroup('Altura','height',heights,draft.height);
             }else if(designerStep===2){
                 if(Object.keys(spec.controls).length)html+=checkGroup('Controles','controls',spec.controls,draft.controls);
-                if(Object.values(spec.controls).some(control=>control.knob))html+=optionGroup('Estilo dos knobs','knob',EquipmentDesigner.KNOB_STYLES,draft.knob);
-                if(Object.values(spec.controls).some(control=>control.button))html+=optionGroup('Estilo dos botões','button',EquipmentDesigner.BUTTON_STYLES,draft.button);
-                if(speaker){
-                    html+=optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers)+optionGroup('Tela frontal','grille',EquipmentDesigner.GRILLES,draft.grille);
-                }else{
-                    html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power);
+                if(speaker)html+=optionGroup('Alto-falantes','drivers',{1:'1 via',2:'2 vias',3:'3 vias'},draft.drivers);
+                else{
                     const screens={...EquipmentDesigner.SCREEN_KINDS};if(!spec.readout)delete screens.readout;
                     html+=optionGroup('Tela','screen.kind',screens,draft.screen.kind);
+                }
+            }else if(designerStep===3){
+                html=checkGroup('Entradas e saídas','ports',spec.ports,draft.ports)+'<p class="designer-hint">As conexões seguem as regras de sinal do tipo escolhido: os cabos aceitos são os mesmos de um aparelho de série. As teclas de entrada acompanham as entradas marcadas.</p>';
+            }else{
+                const materials=Object.fromEntries(Object.entries(EquipmentDesigner.materialsFor(draft.base)).map(([key,material])=>[key,material.label]));
+                const fitted=draft.controls.map(key=>spec.controls[key]);
+                html=optionGroup(speaker?'Gabinete':'Acabamento da frente','material',materials,draft.material);
+                if(fitted.some(control=>control.knob))html+=optionGroup('Estilo dos knobs','knob',EquipmentDesigner.KNOB_STYLES,draft.knob);
+                if(fitted.some(control=>control.button))html+=optionGroup('Estilo dos botões','button',EquipmentDesigner.BUTTON_STYLES,draft.button);
+                if(speaker)html+=optionGroup('Tela frontal','grille',EquipmentDesigner.GRILLES,draft.grille);
+                else{
+                    html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power);
                     if(draft.screen.kind!=='none')html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,draft.screen.color);
                 }
-            }else{
-                html=checkGroup('Entradas e saídas','ports',spec.ports,draft.ports)+'<p class="designer-hint">As conexões seguem as regras de sinal do tipo escolhido: os cabos aceitos são os mesmos de um aparelho de série.</p>';
             }
             designerForm.innerHTML=html;
             designerDialog.querySelectorAll('[data-designer-step]').forEach(button=>button.setAttribute('aria-current',String(Number(button.dataset.designerStep)===designerStep)));
@@ -11946,6 +11955,7 @@ const Hardware = (() => {
             designerDialog.querySelector('[data-designer-next]').hidden=designerStep===DESIGN_STEPS.length-1;
             AudioSystemLanguage.translateTree?.(designerDialog);
             updateDesignerStatus();
+            if(designerPreview.classList.contains('is-blueprint')!==(designerStep<FINISH_STEP))scheduleDesignerPreview();
         }
         function updateDesignerStatus(){
             const errors=EquipmentDesigner.validate(designerDraft),shape=EquipmentDesigner.layout(designerDraft);
@@ -11954,13 +11964,48 @@ const Hardware = (() => {
             designerDialog.querySelector('[data-designer-save]').disabled=errors.length>0;
         }
         let designerScale=1;
+        // A line drawing of the front, built from the same blocks the device uses, with its measurements.
+        function designBlueprint(design,shape){
+            const spec=EquipmentDesigner.BASES[design.base],make=(className,tag='div')=>{const node=document.createElement(tag);node.className=className;return node;};
+            const box=(node,x,y,w,h)=>{Object.assign(node.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});return node;};
+            const label=text=>{const node=make('blueprint-caption','span');node.textContent=text;return node;};
+            const root=box(make('designer-blueprint'),0,0,shape.widthPx,shape.heightPx);root.setAttribute('aria-hidden','true');
+            root.appendChild(box(make('blueprint-outline'),0,0,shape.widthPx,shape.heightPx));
+            const measure=(axis,text)=>{const node=make('blueprint-measure blueprint-measure-'+axis);const value=make('blueprint-measure-value','span');value.textContent=text;node.appendChild(value);root.appendChild(node);};
+            measure('x',`${design.width} mm`);measure('y',`${design.height} mm`);
+            if(spec.kind==='speaker'){
+                const plateTop=shape.panelTop-34,baffle=box(make('blueprint-baffle'),12,12,shape.widthPx-24,Math.max(40,plateTop-18));
+                const ratio={full:.7,woofer:.66,mid:.44,tweeter:.22},kinds=design.drivers===1?['full']:design.drivers===2?['tweeter','woofer']:['tweeter','mid','woofer'];
+                const limit=(Math.max(40,plateTop-18)-16)*.46;
+                kinds.forEach(kind=>{const size=Math.min(shape.widthPx*ratio[kind],limit);const driver=make('blueprint-driver','span');Object.assign(driver.style,{width:size+'px',height:size+'px'});baffle.appendChild(driver);});
+                root.append(baffle,box(make('blueprint-zone'),12,plateTop,shape.widthPx-24,28),box(make('blueprint-zone'),8,shape.panelTop,shape.widthPx-16,shape.heightPx-8-shape.panelTop));
+            }
+            for(const block of shape.blocks){
+                const node=box(make('blueprint-block blueprint-block-'+block.kind),block.x,block.y,block.w,block.h);node.dataset.block=block.key;
+                if(block.kind==='control'){
+                    const control=spec.controls[block.control],row=make('blueprint-parts');
+                    block.elements.forEach(()=>{const part=make(control.knob?'blueprint-knob':control.tray?'blueprint-tray':'blueprint-key','span');Object.assign(part.style,{width:block.part.w+'px',height:block.part.h+'px'});row.appendChild(part);});
+                    node.append(row,label(control.short||control.label));
+                }else if(block.kind==='port'){
+                    const group=spec.ports[block.port],row=make('blueprint-parts blueprint-ports');
+                    group.nodes.forEach(()=>row.appendChild(make(group.wide?'blueprint-socket is-wide':'blueprint-socket','span')));
+                    node.append(row,label(group.short||group.label));
+                }else if(block.kind==='power'){
+                    const part=make('blueprint-key','span');Object.assign(part.style,{width:block.switch.w+'px',height:block.switch.h+'px'});node.appendChild(part);
+                }else if(block.kind==='nameplate')node.append(label(design.brand||'Marca'),label(design.name));
+                else if(block.kind==='screen')node.append(label(EquipmentDesigner.SCREEN_KINDS[design.screen.kind]));
+                root.appendChild(node);
+            }
+            return root;
+        }
         function renderDesignerPreview(){
             designerPreviewFrame=0;
             const preview=createDevice(EquipmentDesigner.BASES[designerDraft.base].type,0,0,null,true,designerDraft);
             if(!preview)return;
             const el=preview.el;el.classList.remove('catalog-placement-preview');el.querySelector('.catalog-placement-label')?.remove();
             el.hidden=false;el.style.left='50%';el.style.top='50%';el.style.position='absolute';
-            designerScale=Math.max(.2,Math.min(1,(designerPreview.clientWidth-32)/(el.offsetWidth||1),(designerPreview.clientHeight-32)/(el.offsetHeight||1)));
+            const pad=designerStep<FINISH_STEP?96:32;// room for the blueprint's measurements
+            designerScale=Math.max(.2,Math.min(1,(designerPreview.clientWidth-pad)/(el.offsetWidth||1),(designerPreview.clientHeight-pad)/(el.offsetHeight||1)));
             const transform=`translate(-50%,-50%) scale(${designerScale.toFixed(3)})`;el.style.transform=transform;
             // Handles sit over each part, in the device's own coordinates, so they can be moved on the grid.
             const shape=EquipmentDesigner.layout(designerDraft),overlay=document.createElement('div');overlay.className='designer-handles';
@@ -11975,9 +12020,12 @@ const Hardware = (() => {
                 handle.setAttribute('aria-pressed',String(designerSelected===block.key));
                 overlay.appendChild(handle);
             }
+            const blueprint=designerStep<FINISH_STEP;
+            designerPreview.classList.toggle('is-blueprint',blueprint);
+            if(blueprint)overlay.prepend(designBlueprint(designerDraft,shape));
             designerPreview.replaceChildren(el,overlay);
             AudioSystemLanguage.translateTree?.(overlay);
-            if(designerFocusBlock){overlay.querySelector(`[data-block="${designerFocusBlock}"]`)?.focus({preventScroll:true});designerFocusBlock=null;}
+            if(designerFocusBlock){overlay.querySelector(`.designer-handle[data-block="${CSS.escape(designerFocusBlock)}"]`)?.focus({preventScroll:true});designerFocusBlock=null;}
             if(designerSelected&&!shape.blocks.some(block=>block.key===designerSelected))designerSelected=null;
             // Leave the size slider alone while it is being dragged; it refreshes on release.
             if(!document.activeElement?.matches('[data-designer-size]'))renderDesignerTools(shape);
@@ -12011,7 +12059,7 @@ const Hardware = (() => {
             const handle=event.target.closest('.designer-handle');if(!handle||event.button!==0)return;
             event.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(event.pointerId);
             const key=handle.dataset.block,shape=EquipmentDesigner.layout(designerDraft),block=shape.blocks.find(item=>item.key===key);
-            const part=designerPreview.querySelector(`.device-node [data-block="${CSS.escape(key)}"]`);
+            const parts=designerPreview.querySelectorAll(`.device-node [data-block="${CSS.escape(key)}"],.designer-blueprint [data-block="${CSS.escape(key)}"]`);
             const start={x:event.clientX,y:event.clientY};let cell=null,moved=false,valid=true;
             designerPreview.classList.add('is-arranging');handle.classList.add('is-dragging');
             const move=ev=>{
@@ -12020,7 +12068,7 @@ const Hardware = (() => {
                 cell=designCell(shape,block,block.x+dx,block.y+dy);
                 const x=shape.area.x+cell.x*shape.grid,y=shape.area.y+cell.y*shape.grid;
                 valid=EquipmentDesigner.canPlace(designerDraft,key,cell);
-                handle.style.left=part.style.left=x+'px';handle.style.top=part.style.top=y+'px';
+                for(const node of [handle,...parts]){node.style.left=x+'px';node.style.top=y+'px';}
                 handle.classList.toggle('is-invalid',!valid);
             };
             const up=ev=>{

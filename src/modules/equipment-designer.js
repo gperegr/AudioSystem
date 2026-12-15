@@ -51,7 +51,7 @@
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true,ring:.2},
                 selector:{label:'Seletor de entradas',short:'Entrada',selector:'[data-pre-rotary]',size:72,knob:true},
-                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,count:4,button:true},
+                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,sourcePorts:['line0','line1','line2','phono'],button:true},
                 bass:{label:'Graves',selector:'[data-integrated-knob="bass"]',size:44,knob:true},
                 treble:{label:'Agudos',selector:'[data-integrated-knob="treble"]',size:44,knob:true},
                 balance:{label:'Balanço',selector:'[data-integrated-knob="balance"]',size:44,knob:true},
@@ -70,7 +70,7 @@
         integrated:{type:'integratedBlue',label:'Amplificador integrado',kind:'rack',defaultWidth:430,defaultHeight:100,defaultPorts:['line0','line1','phono','speaker','phones'],
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true},
-                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,count:4,button:true},
+                sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,sourcePorts:['line0','line1','line2','phono'],button:true},
                 bass:{label:'Graves',selector:'[data-integrated-knob="bass"]',size:44,knob:true},
                 treble:{label:'Agudos',selector:'[data-integrated-knob="treble"]',size:44,knob:true},
                 balance:{label:'Balanço',selector:'[data-integrated-knob="balance"]',size:44,knob:true},
@@ -183,6 +183,11 @@
         if(control.tray)return {w:Math.round(control.size*scale),h:Math.round(14*scale),ring:0};
         return {w:Math.round(control.size*scale),h:Math.round(22*scale),ring:0};
     }
+    // Which of a control's elements are fitted: input keys follow the inputs the design has.
+    function controlElements(design,control){
+        const all=control.sourcePorts?control.sourcePorts.map((_,index)=>index):Array.from({length:control.count||1},(_,index)=>index);
+        return control.sourcePorts?all.filter(index=>design.ports.includes(control.sourcePorts[index])):all;
+    }
     // The blocks a design fits, in their natural reading order.
     function blockList(design){
         const spec=BASES[design.base],blocks=[],power=()=>{const [w,h]=POWER_SWITCH[spec.kind==='rack'?design.power:'power'];return {key:'power',kind:'power',label:'Energia',w:w+16,h:h+8,switch:{w,h}};};
@@ -193,8 +198,8 @@
         }
         const order=[...design.controls.filter(key=>!spec.controls[key].button),...design.controls.filter(key=>spec.controls[key].button)];
         for(const key of order){
-            const control=spec.controls[key],part=controlPart(control,sizeOf(design,key)),count=control.count||1;
-            blocks.push({key:'c:'+key,kind:'control',control:key,label:control.label,part,sizable:true,
+            const control=spec.controls[key],part=controlPart(control,sizeOf(design,key)),elements=controlElements(design,control),count=elements.length;
+            blocks.push({key:'c:'+key,kind:'control',control:key,label:control.label,part,elements,sizable:true,
                 w:Math.max(count*part.w+(count-1)*6+2*part.ring,captionWidth(control.short||control.label)),h:part.h+2*part.ring+CAPTION_H});
         }
         for(const key of design.ports){

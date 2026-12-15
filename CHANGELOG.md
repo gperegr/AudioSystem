@@ -7,6 +7,7 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 ### Added
 - Equipment designer: build your own unit from seven types (CD source, preamplifier, integrated, power and headphone amplifiers, active and passive speakers). In four steps with a live preview, choose its size from real front widths and heights, the finish, which controls and screens it has and how they look (knobs, keys, power switch, needle VU, LED bars or display in five colours; drivers and grille for speakers), and which inputs and outputs it fits. Options that would not fit the front are unavailable. Designs keep the signal rules of their type, are kept in **My equipment** in the catalog for every project, and travel inside exported project files.
 - Equipment designer: drag any knob, key, screen, nameplate or connector group across the front, snapping to an 8 px grid (or move it with Tab and the arrow keys). A spot that is taken or outside the front is refused, so parts never overlap. Knobs and keys can be resized from 70% to 150%, and **Reorganizar tudo** returns every part to its automatic place.
+- Equipment designer: the structure steps (type, dimensions, controls and screens, inputs and outputs) show the front as a blueprint with its measurements; materials, knob, key and power switch styles, screen colour and grille are chosen in a final **Acabamento** step on the real finish.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.
@@ -23,6 +24,8 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Changing the time of day cross-fades the light over about two seconds instead of switching at once.
 - Zoom, fit, undo and the other canvas tools float in a pill over the canvas, leaving the top bar to the brand and project actions.
 - Analogue meter needles fall back more slowly (fast attack, slow release).
+### Fixed
+- Equipment designer: input selector keys now match the fitted inputs instead of always showing four.
 
 ## [1.1.0] - 2026-12-14
 

@@ -101,3 +101,13 @@ test('the library survives blocked or corrupt storage and drops duplicates',()=>
     assert.equal(E.writeLibrary({setItem(){throw Error('quota');}},[a]),false);
     assert.match(E.newId(),/^design_[a-z0-9]{6,24}$/);
 });
+test('input keys follow the fitted inputs',()=>{
+    for(const base of ['preamp','integrated']){
+        const design=E.normalize({...E.defaults(base),controls:['volume','sources'],ports:base==='preamp'?['line0','phono','pre']:['line0','phono','speaker']});
+        const keys=E.layout(design).blocks.find(block=>block.key==='c:sources');
+        assert.deepEqual(keys.elements,[0,3],`${base}: LINE 1 and PHONO only`);
+        const all=E.layout(E.normalize({...design,ports:[...design.ports,'line1','line2']})).blocks.find(block=>block.key==='c:sources');
+        assert.deepEqual(all.elements,[0,1,2,3]);assert(all.w>keys.w,'fewer keys take less room');
+    }
+    assert.deepEqual(E.layout(E.normalize(E.defaults('power'))).blocks.find(block=>block.key==='c:gain').elements,[0,1]);
+});
