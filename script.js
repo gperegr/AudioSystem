@@ -3017,6 +3017,8 @@ const Hardware = (() => {
                     foot.dataset.offsetX=String(x-upper.x);foot.dataset.offsetY=String(footTop-upper.y);
                     foot.style.cssText = `position:absolute;display:block;pointer-events:none;margin:0;padding:0;min-width:0;min-height:0;flex:none;visibility:${upper.dev.el.style.visibility==='hidden'?'hidden':'visible'};left:${x}px;top:${footTop}px;width:${width}px;height:${footHeight}px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,#131617,#454b4e 45%,#181b1d);border-bottom:3px solid #111;box-sizing:border-box;box-shadow:0 2px 2px #0003;`;
                     foot.style.transformOrigin='50% 0';
+                    // A designed unit's feet keep their chosen style when they hold it above the unit below.
+                    if(upper.dev.design)foot.dataset.footStyle=upper.dev.design.hardware.feet;else delete foot.dataset.footStyle;
                     if(entering&&!reducedFeetMotion){
                         foot.animate([{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.65},{transform:'scaleY(.94)',offset:.82},{transform:'scaleY(1)'}],{duration:240,easing:'ease-out'});
                     }
@@ -11763,7 +11765,13 @@ const Hardware = (() => {
             const spec=EquipmentDesigner.BASES[design.base],shape=EquipmentDesigner.layout(design);
             const material=EquipmentDesigner.materialsFor(design.base)[design.material];
             el.classList.add('designed-device','designed-'+spec.kind);
-            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:material.tone,screenColor:design.screen.color,designGrille:design.grille,logoFont:design.logo.font,logoStyle:design.logo.style});
+            const paint=EquipmentDesigner.PAINT_COLORS[design.colors.paint],ink=EquipmentDesigner.INK_COLORS[design.colors.ink],ring=EquipmentDesigner.RING_COLORS[design.colors.ring];
+            Object.assign(el.dataset,{designButton:design.button,designPower:spec.kind==='rack'?design.power:'power',design:design.id||'draft',designBase:design.base,designMaterial:design.material,designTone:paint?.tone||material.tone,screenColor:design.screen.color,designGrille:design.grille,
+                logoFont:design.logo.font,logoStyle:design.logo.style,designBacklight:design.lighting.backlight?'on':'off',designFeet:design.hardware.feet});
+            // Palette colours: paint over the finish's texture, printing ink and the knobs' ring.
+            if(paint){el.dataset.designPaint=design.colors.paint;el.style.setProperty('--designed-paint',paint.hex);}
+            if(ink){el.dataset.designInk=design.colors.ink;el.style.setProperty('--designed-ink-color',ink.hex);}
+            if(ring){el.dataset.designRing=design.colors.ring;el.style.setProperty('--designed-ring',ring.hex);}
             // Hardware.layout pins the base chassis size inline; the design replaces it there.
             for(const [name,value] of [['width',shape.widthPx],['height',shape.heightPx]]){
                 el.style.setProperty('--designed-'+name,value+'px');el.style.setProperty('--chassis-'+name,value+'px');
@@ -11784,6 +11792,18 @@ const Hardware = (() => {
                 Object.assign(node.style,{left:block.x+'px',top:block.y+'px',width:block.w+'px',height:block.h+'px'});
                 node.append(...content);face.appendChild(node);return node;
             };
+            // Wood side panels, rack handles and visible screws frame the front.
+            const sides=EquipmentDesigner.RACK_MATERIALS[design.material]?.sides;
+            if(spec.kind==='rack'&&sides){const node=make('designed-sides');node.dataset.sides=sides;node.setAttribute('aria-hidden','true');node.append(make('designed-side is-left','i'),make('designed-side is-right','i'));face.appendChild(node);}
+            if(spec.kind==='rack'&&design.hardware.handles){
+                const inset=sides?18:0;
+                for(const side of ['left','right']){const handle=make(`designed-rack-handle is-${side}`,'i');handle.style[side]=inset+'px';handle.setAttribute('aria-hidden','true');face.appendChild(handle);}
+            }
+            if(design.hardware.screws){
+                const inset=spec.kind==='rack'&&sides?18:0,handles=spec.kind==='rack'&&design.hardware.handles;
+                const xs=handles?[inset+7-2.5,shape.widthPx-inset-7-2.5]:[5,shape.widthPx-10],ys=[5,shape.heightPx-10];
+                for(const x of xs)for(const y of ys){const screw=make('designed-screw','i');Object.assign(screw.style,{left:x+'px',top:y+'px'});screw.setAttribute('aria-hidden','true');face.appendChild(screw);}
+            }
             // Decoration sits behind the parts: recessed panels, grooves, printed lines and free text.
             if(design.decor.length){
                 const decor=make('designed-decor');decor.setAttribute('aria-hidden','true');
@@ -11811,6 +11831,14 @@ const Hardware = (() => {
                         sized(node,block.part.w,block.part.h);parts.appendChild(node);
                     });
                     const node=blockNode(block,[parts,caption(block.caption)]);node.dataset.control=block.control;if(block.style)node.dataset.partStyle=block.style;
+                    // An LED ring around a knob shows its position with lit dots.
+                    if(control.knob&&design.lighting.rings.includes(block.key)){
+                        const size=block.part.w+2*block.part.ring,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+                        svg.classList.add('designed-led-ring');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');
+                        Object.assign(svg.style,{width:size+'px',height:size+'px'});
+                        svg.innerHTML=Array.from({length:15},(_,index)=>{const angle=(-135+index*270/14)*Math.PI/180;return `<circle cx="${(50+Math.sin(angle)*46).toFixed(2)}" cy="${(50-Math.cos(angle)*46).toFixed(2)}" r="3.4"/>`;}).join('');
+                        parts.appendChild(svg);parts.classList.add('has-led-ring');
+                    }
                     // A key that shows its own legend needs no caption under it; round keys and levers keep it.
                     if(control.button&&!EquipmentDesigner.BUTTON_SHAPES[block.style]&&nodes.every(item=>item.textContent.trim())){
                         node.classList.add('has-own-label');
@@ -11855,6 +11883,10 @@ const Hardware = (() => {
                 const panel=make('designed-panel');Object.assign(panel.style,{top:shape.panelTop+'px'});
                 face.prepend(baffle,plate,panel);
             }
+            // A part's own LED colour (screens, keys with LEDs, rings and the power light).
+            for(const [key,color] of Object.entries(design.lighting.leds))face.querySelector(`.designed-block[data-block="${CSS.escape(key)}"]`)?.setAttribute('data-screen-color',color);
+            // Feet under the unit (in the studio the stacking supports take this style).
+            const feet=make('designed-feet');feet.setAttribute('aria-hidden','true');feet.append(make('designed-foot','i'),make('designed-foot','i'));face.appendChild(feet);
             originals.forEach(child=>child.classList.add('designed-original'));
             el.prepend(face);
         }
@@ -11866,6 +11898,7 @@ const Hardware = (() => {
         // Generic VU and LED screens read the same level meters every unit already has.
         function updateDesignedScreens(now){
             for(const dev of Object.values(appState.project.devices)){
+                if(dev.design?.lighting.rings.length)updateDesignedRings(dev);
                 const kind=dev.design?.screen.kind;
                 if(!kind||kind==='none'||kind==='readout')continue;
                 const levels=dev.powered&&dev.meters?.visible!==false?dev.meters?.levels||[0,0]:[0,0];
@@ -11880,6 +11913,16 @@ const Hardware = (() => {
                     [...row.querySelectorAll('i')].forEach((segment,index)=>segment.classList.toggle('is-lit',index<Number(lit)));
                 });
             }
+        }
+        // LED rings follow their knob's value; unlit while the unit is off.
+        function updateDesignedRings(dev){
+            dev.el.querySelectorAll('.has-led-ring').forEach(parts=>{
+                const knob=parts.querySelector('[aria-valuenow]'),min=Number(knob?.getAttribute('aria-valuemin')),max=Number(knob?.getAttribute('aria-valuemax')),value=Number(knob?.getAttribute('aria-valuenow'));
+                const dots=parts.querySelectorAll('.designed-led-ring circle'),fraction=Number.isFinite(value)&&max>min?(value-min)/(max-min):0;
+                const lit=String(dev.powered?Math.round(fraction*(dots.length-1))+1:0);
+                if(parts.dataset.lit===lit)return;parts.dataset.lit=lit;
+                dots.forEach((dot,index)=>dot.classList.toggle('is-lit',index<Number(lit)));
+            });
         }
         const DESIGN_BASE_NOTES={
             source:'Toca CDs e envia sinal de linha.',preamp:'Seleciona fontes e controla o volume antes da potência.',
@@ -12053,7 +12096,7 @@ const Hardware = (() => {
                         html+=optionGroup('Chave de energia','power',EquipmentDesigner.POWER_STYLES,draft.power,{thumb:powerThumb,className:'is-thumbs'});
                         if(draft.screen.kind!=='none')html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,draft.screen.color,{thumb:value=>`<i class="designer-dot" data-screen-color="${value}"></i>`,className:'is-swatches'});
                     }
-                    html+=designerLogoFields(draft);
+                    html+=designerLogoFields(draft)+designerColorFields(draft,fitted.some(control=>control.knob))+designerDetailFields(draft,speaker);
                 }
             }
             designerForm.innerHTML=html;
@@ -12084,6 +12127,38 @@ const Hardware = (() => {
         const designerCaptionField=block=>block.kind==='control'||block.kind==='port'?`<label class="designer-caption-field">Legenda<input type="text" data-designer-caption="${escapeHtml(block.key)}" maxlength="${EquipmentDesigner.CAPTION_MAX}" value="${escapeHtml(block.caption)}" placeholder="${escapeHtml(block.natural)}" autocomplete="off" spellcheck="false" translate="no"></label><p class="designer-hint">Até ${EquipmentDesigner.CAPTION_MAX} letras. Apague para voltar a “${escapeHtml(block.natural)}”.</p>`:'';
         const designerLogoFields=draft=>optionGroup('Fonte da marca','logo.font',EquipmentDesigner.LOGO_FONTS,draft.logo.font,{thumb:value=>`<i class="designer-logo-thumb" data-logo-font="${value}">Aa</i>`,className:'is-thumbs'})
             +optionGroup('Aplicação da marca','logo.style',EquipmentDesigner.LOGO_STYLES,draft.logo.style,{thumb:value=>`<i class="designer-logo-thumb" data-logo-style="${value}">A</i>`,className:'is-thumbs'});
+        // Colours from curated palettes; empty keeps what the finish brings.
+        const colorThumb=palette=>value=>value?`<i class="designer-color-dot" style="background:${palette[value].hex}"></i>`:'<i class="designer-general-thumb"></i>';
+        const paletteOptions=(palette,empty)=>[['',empty],...Object.entries(palette).map(([key,color])=>[key,color.label])];
+        function designerColorFields(draft,knobs){
+            let html=optionGroup('Cor da pintura','colors.paint',paletteOptions(EquipmentDesigner.PAINT_COLORS,'Do acabamento'),draft.colors.paint,{thumb:colorThumb(EquipmentDesigner.PAINT_COLORS),className:'is-swatches'});
+            html+=optionGroup('Cor da serigrafia','colors.ink',paletteOptions(EquipmentDesigner.INK_COLORS,'Automática'),draft.colors.ink,{thumb:colorThumb(EquipmentDesigner.INK_COLORS),className:'is-swatches'});
+            if(knobs)html+=optionGroup('Aro dos knobs','colors.ring',paletteOptions(EquipmentDesigner.RING_COLORS,'Do modelo'),draft.colors.ring,{thumb:colorThumb(EquipmentDesigner.RING_COLORS),className:'is-swatches'});
+            return html;
+        }
+        // Lighting and small hardware: meter backlight, feet, rack handles and visible screws.
+        function designerDetailFields(draft,speaker){
+            let html='';
+            if(['vu','vuSingle'].includes(draft.screen.kind))html+=optionGroup('Luz de fundo do VU','lighting.backlight',[['on','Acesa'],['off','Apagada']],draft.lighting.backlight?'on':'off',{className:'is-compact'});
+            html+=optionGroup('Pés','hardware.feet',EquipmentDesigner.FEET,draft.hardware.feet,{thumb:value=>`<i class="designer-feet-thumb" data-feet="${value}"></i>`,className:'is-thumbs'});
+            if(!speaker)html+=optionGroup('Alças de rack','hardware.handles',[['0','Sem alças'],['1','Com alças']],draft.hardware.handles?'1':'0',{className:'is-compact'});
+            html+=optionGroup('Parafusos','hardware.screws',[['0','Ocultos'],['1','Aparentes']],draft.hardware.screws?'1':'0',{className:'is-compact'});
+            return html;
+        }
+        // A part's own lighting: an LED ring around a knob and the colour of its LEDs.
+        function designerPartLighting(block,control){
+            const draft=designerDraft,ledParts=control?.knob?draft.lighting.rings.includes(block.key):['ledKey','illuminatedBar'].includes(block.style)||block.kind==='power'||block.kind==='screen';
+            let html='';
+            if(control?.knob){
+                const full=!draft.lighting.rings.includes(block.key)&&draft.lighting.rings.length>=EquipmentDesigner.LED_RING_LIMIT;
+                html+=optionGroup('Anel de LED','part-ring',[['0','Sem anel'],['1','Com anel']],draft.lighting.rings.includes(block.key)?'1':'0',{disabled:full?new Map([['1',`Até ${EquipmentDesigner.LED_RING_LIMIT} anéis por aparelho.`]]):new Map(),className:'is-compact'});
+            }
+            if(ledParts&&block.kind!=='screen'){
+                const general=EquipmentDesigner.SCREEN_COLORS[draft.screen.color];
+                html+=optionGroup('Cor dos LEDs desta peça','part-led',[['',`Geral (${general})`],...Object.entries(EquipmentDesigner.SCREEN_COLORS)],draft.lighting.leds[block.key]||'',{thumb:value=>value?`<i class="designer-dot" data-screen-color="${value}"></i>`:'<i class="designer-general-thumb"></i>',className:'is-swatches'});
+            }
+            return html;
+        }
         function designerDecorInspector(item){
             let html=`<div class="designer-inspector-intro"><span class="app-confirm-kicker">Decoração selecionada</span><h3>${escapeHtml(EquipmentDesigner.DECOR_KINDS[item.kind])}</h3></div>`;
             if(item.kind==='text'){
@@ -12120,7 +12195,7 @@ const Hardware = (() => {
                 html+=optionGroup('Tipo de tela','screen.kind',designerScreenKinds(),designerDraft.screen.kind);
                 html+=optionGroup('Cor da tela','screen.color',EquipmentDesigner.SCREEN_COLORS,designerDraft.screen.color,{thumb:value=>`<i class="designer-dot" data-screen-color="${value}"></i>`,className:'is-swatches'});
             }
-            return html+designerCaptionField(block)+designerSizeControl(block)+designerAlignControl();
+            return html+designerPartLighting(block,control)+designerCaptionField(block)+designerSizeControl(block)+designerAlignControl();
         }
         // Specifications: each from a bounded list; the simulation uses them for power, loads and sound.
         const specValueText=(field,value)=>field==='cutoff'&&!value?'Plena':`${String(value).replace('.',',')} ${EquipmentDesigner.SPEC_FIELDS[field].unit}`;
@@ -12529,6 +12604,20 @@ const Hardware = (() => {
                 if(result.error)noticeDesigner('Não há espaço na frente para este estilo aqui. Libere espaço ao redor da peça.','error');
                 else{designerFocusBlock=designerSelected;designerCommit(result.design);}
                 return;
+            }
+            if(field.startsWith('colors.')){designerApply({colors:{...designerDraft.colors,[field.slice(7)]:value}});return;}
+            if(field==='lighting.backlight'){designerApply({lighting:{...designerDraft.lighting,backlight:value==='on'}});return;}
+            if(field.startsWith('hardware.')){
+                const name=field.slice(9);
+                designerApply({hardware:{...designerDraft.hardware,[name]:name==='feet'?value:value==='1'}},{refusal:'Com as alças não sobra espaço para as peças. Aumente a frente ou remova uma peça.'});return;
+            }
+            if(field==='part-ring'){
+                const rings=designerDraft.lighting.rings.filter(key=>key!==designerSelected);if(value==='1')rings.push(designerSelected);
+                designerFocusBlock=designerSelected;designerApply({lighting:{...designerDraft.lighting,rings}});return;
+            }
+            if(field==='part-led'){
+                const leds={...designerDraft.lighting.leds};if(value)leds[designerSelected]=value;else delete leds[designerSelected];
+                designerFocusBlock=designerSelected;designerApply({lighting:{...designerDraft.lighting,leds}});return;
             }
             if(field.startsWith('logo.')){designerApply({logo:{...designerDraft.logo,[field.slice(5)]:value}},{refusal:'A marca com este estilo não cabe na frente. Libere espaço ao redor da placa.'});return;}
             if(field.startsWith('decor.')){

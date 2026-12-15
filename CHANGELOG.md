@@ -16,6 +16,10 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Equipment designer: editable legends. Rename any key, knob or socket (for example **Linha 1** to **TUNER**, **CD** or **TAPE**); a key that shows its own legend shows the new one.
 - Equipment designer: decoration on the front: recessed panels, grooves, printed lines and free text (such as INPUT, STEREO or MADE IN…) in three sizes, behind the parts and placed anywhere by the pixel with the same alignment guides.
 - Equipment designer: brand logo in five typefaces (modern, serif, script, technical, extended), printed, engraved, embossed or on a metal plate.
+- Equipment designer: colours inside curated palettes: paint over the finish (keeping its texture), printing colour and the knobs' ring.
+- Equipment designer: more finishes: silver, black or champagne fronts with oak, cherry or rosewood sides, smoked and white acrylic, blue, red and olive anodized aluminium; cherry, rosewood and ebony cabinets for speakers.
+- Equipment designer: lighting: needle meters with or without backlight, LED rings around chosen knobs that follow their position, and an LED colour per part (keys with LEDs, power switch, rings).
+- Equipment designer: small hardware: four styles of feet (also used by the stacking supports in the studio), rack handles at the sides of the front and visible screws.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.

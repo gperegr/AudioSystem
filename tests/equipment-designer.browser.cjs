@@ -199,6 +199,18 @@ const root=path.resolve(__dirname,'..');
         await page.waitForFunction(()=>{const stage=document.querySelector('.equipment-designer-preview');const node=stage.querySelector('.device-node');return !stage.classList.contains('is-blueprint')&&node?.dataset.designMaterial==='champagne'&&node.dataset.screenColor==='green';},null,{timeout:5000});
         const finish=await page.evaluate(()=>{const el=document.querySelector('.equipment-designer-preview .device-node');return {design:el.dataset.designMaterial,screen:!!el.querySelector('.designed-led'),color:el.dataset.screenColor,visible:getComputedStyle(el).visibility,swatch:!!document.querySelector('.designer-option[data-value="champagne"] .designer-swatch')};});
         assert.deepEqual(finish,{design:'champagne',screen:true,color:'green',visible:'visible',swatch:true},'the finish step shows the real unit with every choice');
+        // Palette colours, hardware and a knob's LED ring reach the real unit.
+        await dialog.locator('.designer-option[data-field="colors.ring"][data-value="gold"]').click();
+        await dialog.locator('.designer-option[data-field="hardware.handles"][data-value="1"]').click();
+        await dialog.locator('.designer-option[data-field="hardware.screws"][data-value="1"]').click();
+        await page.waitForFunction(()=>document.querySelectorAll('.equipment-designer-preview .device-node .designed-rack-handle').length===2&&document.querySelectorAll('.equipment-designer-preview .device-node .designed-screw').length===4,null,{timeout:5000});
+        assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.equipment-designer-preview .device-node')).getPropertyValue('--designed-ring').trim()),'#caa64c','the knob ring colour is applied');
+        await handle('c:volume').click();await settle();
+        await dialog.locator('.designer-option[data-field="part-ring"][data-value="1"]').click();
+        await dialog.locator('.designer-option[data-field="part-led"][data-value="blue"]').click();
+        await page.waitForFunction(()=>document.querySelector('.equipment-designer-preview .device-node [data-block="c:volume"][data-screen-color="blue"] .designed-led-ring'),null,{timeout:5000});
+        assert.deepEqual((await draft()).lighting,{backlight:true,rings:['c:volume'],leds:{'c:volume':'blue'}});
+        await page.keyboard.press('Escape');await settle();
         // Parts can still be selected, styled one by one and moved over the real finish.
         const onTop=await page.evaluate(()=>{const handle=document.querySelector('.designer-handle[data-block="c:sources.1"]'),r=handle.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('.designer-handle')===handle;});
         assert.equal(onTop,true,'handles sit above the finished unit');

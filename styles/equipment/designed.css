@@ -16,7 +16,7 @@
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="brushedBlack"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),linear-gradient(180deg,#2d3034,#141517)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="champagne"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eee3c9,#cbb994)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="graphite"] {background:linear-gradient(180deg,#3b3f45,#25282c)!important;}
-:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="walnutSides"] {background:linear-gradient(90deg,#5b3720 0 16px,#7a4c2d 16px 18px,transparent 18px calc(100% - 18px),#7a4c2d calc(100% - 18px) calc(100% - 16px),#5b3720 calc(100% - 16px)),repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eef0f2,#c3c8cd)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device:is([data-design-material="walnutSides"],[data-design-material="oakSides"]) {background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eef0f2,#c3c8cd)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="glassBlack"] {background:linear-gradient(165deg,rgba(255,255,255,.12),transparent 38%),linear-gradient(180deg,#121417,#050607)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="creamEnamel"] {background:linear-gradient(180deg,#f3ebd8,#dccfb3)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="walnut"] {background:repeating-linear-gradient(94deg,rgba(0,0,0,.08) 0 2px,transparent 2px 9px),linear-gradient(180deg,#7b4a2a,#4c2b17)!important;}
@@ -24,11 +24,12 @@
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="blackLacquer"] {background:linear-gradient(160deg,rgba(255,255,255,.14),transparent 30%),linear-gradient(180deg,#1a1b1d,#08090a)!important;}
 :is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="whiteLacquer"] {background:linear-gradient(160deg,rgba(255,255,255,.7),transparent 35%),linear-gradient(180deg,#f4f4f2,#d9dad6)!important;}
 
-/* Screen colours */
-:is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="blue"] {--designed-screen:#6fc8ff;--designed-screen-dim:rgba(111,200,255,.14);}
-:is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="green"] {--designed-screen:#6dff98;--designed-screen-dim:rgba(109,255,152,.13);}
-:is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="white"] {--designed-screen:#e8f2ff;--designed-screen-dim:rgba(232,242,255,.12);}
-:is(#audio-world,.equipment-preview-world) .designed-device[data-screen-color="red"] {--designed-screen:#ff6b5c;--designed-screen-dim:rgba(255,107,92,.14);}
+/* Screen colours (a part can take its own) */
+:is(#audio-world,.equipment-preview-world) .designed-block[data-screen-color="amber"] {--designed-screen:#ffb648;--designed-screen-dim:rgba(255,182,72,.14);}
+:is(#audio-world,.equipment-preview-world) :is(.designed-device,.designed-block)[data-screen-color="blue"] {--designed-screen:#6fc8ff;--designed-screen-dim:rgba(111,200,255,.14);}
+:is(#audio-world,.equipment-preview-world) :is(.designed-device,.designed-block)[data-screen-color="green"] {--designed-screen:#6dff98;--designed-screen-dim:rgba(109,255,152,.13);}
+:is(#audio-world,.equipment-preview-world) :is(.designed-device,.designed-block)[data-screen-color="white"] {--designed-screen:#e8f2ff;--designed-screen-dim:rgba(232,242,255,.12);}
+:is(#audio-world,.equipment-preview-world) :is(.designed-device,.designed-block)[data-screen-color="red"] {--designed-screen:#ff6b5c;--designed-screen-dim:rgba(255,107,92,.14);}
 
 /* Front layout: every part is an absolutely placed block (EquipmentDesigner.layout); blocks never overlap. */
 .designed-face {position:absolute;inset:0;z-index:1;border-radius:inherit;color:var(--designed-ink);font-family:Inter,system-ui,sans-serif;}
@@ -185,3 +186,58 @@
 .designed-device[data-logo-style="plate"] :is(.designed-block-nameplate,.designed-speaker-plate) .designed-brand {color:#1d1f22;}
 .designed-device[data-logo-style="plate"] :is(.designed-block-nameplate,.designed-speaker-plate) .designed-model {color:rgba(29,31,34,.72);}
 .designed-device[data-logo-style="plate"] .designed-speaker-plate {left:22%;right:22%;}
+
+/* More finishes: wood sides, acrylic and coloured anodizing. */
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="cherrySides"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),linear-gradient(180deg,#2d3034,#141517)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="rosewoodSides"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eee3c9,#cbb994)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="acrylicSmoke"] {background:linear-gradient(168deg,rgba(255,255,255,.2),transparent 32%),linear-gradient(180deg,#2b2e33,#0d0e10)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.35),0 2px 0 rgba(0,0,0,.3)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="acrylicWhite"] {background:linear-gradient(168deg,rgba(255,255,255,.85),transparent 36%),linear-gradient(180deg,#f8f8f6,#dfe0de)!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset 0 1px 0 #fff,0 2px 0 rgba(0,0,0,.2)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="anodizedBlue"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),linear-gradient(180deg,#3a6aad,#1d3d6d)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="anodizedRed"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),linear-gradient(180deg,#a8383a,#6a1d1f)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="anodizedOlive"] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),linear-gradient(180deg,#71754a,#45482b)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="cherry"] {background:repeating-linear-gradient(94deg,rgba(0,0,0,.09) 0 2px,transparent 2px 8px),linear-gradient(180deg,#93432a,#5c2516)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="rosewood"] {background:repeating-linear-gradient(93deg,rgba(0,0,0,.16) 0 1px,transparent 1px 5px,rgba(0,0,0,.08) 5px 7px,transparent 7px 12px),linear-gradient(180deg,#5c2c1d,#321710)!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-material="ebony"] {background:repeating-linear-gradient(92deg,rgba(255,235,210,.05) 0 1px,transparent 1px 6px),linear-gradient(180deg,#2c2420,#100c0a)!important;}
+.designed-sides {position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;overflow:hidden;}
+.designed-side {position:absolute;top:0;bottom:0;width:18px;--wood-a:#5b3720;--wood-b:#7a4c2d;background:repeating-linear-gradient(180deg,rgba(0,0,0,.1) 0 2px,transparent 2px 9px),linear-gradient(90deg,var(--wood-a),var(--wood-b) 70%,var(--wood-a));}
+.designed-side.is-left {left:0;box-shadow:inset -2px 0 0 rgba(0,0,0,.25);}
+.designed-side.is-right {right:0;box-shadow:inset 2px 0 0 rgba(0,0,0,.25);}
+.designed-sides[data-sides="oak"] .designed-side {--wood-a:#b08a55;--wood-b:#d6b582;}
+.designed-sides[data-sides="cherry"] .designed-side {--wood-a:#6e2a17;--wood-b:#9a4529;}
+.designed-sides[data-sides="rosewood"] .designed-side {--wood-a:#3a1a11;--wood-b:#5f2d1c;}
+
+/* Paint from the palette keeps the finish's light and texture. */
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-paint][data-design-paint] {background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),linear-gradient(180deg,color-mix(in srgb,var(--designed-paint) 86%,#fff),color-mix(in srgb,var(--designed-paint) 78%,#000))!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-paint]:is([data-design-material="glassBlack"],[data-design-material^="acrylic"],[data-design-material$="Lacquer"]) {background:linear-gradient(165deg,rgba(255,255,255,.24),transparent 34%),linear-gradient(180deg,color-mix(in srgb,var(--designed-paint) 90%,#fff),color-mix(in srgb,var(--designed-paint) 72%,#000))!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-paint]:is([data-design-material="walnut"],[data-design-material="oak"],[data-design-material="cherry"],[data-design-material="rosewood"],[data-design-material="ebony"]) {background:repeating-linear-gradient(94deg,rgba(0,0,0,.1) 0 2px,transparent 2px 9px),linear-gradient(180deg,color-mix(in srgb,var(--designed-paint) 90%,#fff),color-mix(in srgb,var(--designed-paint) 76%,#000))!important;}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-ink] {--designed-ink:var(--designed-ink-color);--designed-ink-soft:color-mix(in srgb,var(--designed-ink-color) 78%,transparent);}
+:is(#audio-world,.equipment-preview-world) .designed-device[data-design-ring] .designed-face .hw-knob {--hw-knob-rim:var(--designed-ring)!important;border-color:var(--designed-ring)!important;background:linear-gradient(145deg,color-mix(in srgb,var(--designed-ring) 70%,#fff),var(--designed-ring) 45%,color-mix(in srgb,var(--designed-ring) 55%,#000))!important;box-shadow:0 0 0 2px var(--designed-ring),0 0 0 2.5px rgba(0,0,0,.35),0 2px 4px #0008!important;}
+
+/* Rack handles, screws and feet. */
+.designed-rack-handle {position:absolute;top:6%;bottom:6%;z-index:2;width:14px;box-sizing:border-box;border-radius:4px;background:linear-gradient(90deg,#8d9399,#eef0f2 40%,#b7bcc1 70%,#7a8086);box-shadow:0 1px 2px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.18);pointer-events:none;}
+.designed-rack-handle::before {content:"";position:absolute;left:4px;right:4px;top:18%;bottom:18%;border-radius:3px;background:rgba(0,0,0,.22);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);}
+.designed-screw {position:absolute;z-index:3;width:5px;height:5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4f5f6,#8d9399 70%,#5f656b);box-shadow:0 .5px 1px rgba(0,0,0,.5);pointer-events:none;}
+.designed-screw::after {content:"";position:absolute;left:1px;right:1px;top:2px;height:1px;background:rgba(0,0,0,.55);transform:rotate(35deg);}
+.designed-feet {position:absolute;left:0;right:0;top:100%;height:7px;pointer-events:none;}
+#audio-world .designed-feet {display:none;}
+.designed-foot {position:absolute;top:0;width:24px;height:5px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#131617,#454b4e 45%,#181b1d);}
+.designed-foot:first-child {left:10%;}
+.designed-foot:last-child {right:10%;}
+.designed-device[data-design-feet="cone"] .designed-foot {width:14px;height:7px;border-radius:0;clip-path:polygon(0 0,100% 0,55% 100%,45% 100%);background:linear-gradient(90deg,#9aa0a6,#f1f2f3 45%,#7d838a);}
+.designed-device[data-design-feet="tall"] .designed-foot {width:18px;height:7px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,#8f959b,#eceef0 45%,#80868c);}
+.designed-device[data-design-feet="flat"] .designed-foot {width:auto;left:3%!important;right:3%!important;height:3px;border-radius:0 0 2px 2px;background:#15171a;}
+.designed-device[data-design-feet="flat"] .designed-foot:last-child {display:none;}
+#stack-feet .auto-stack-foot[data-foot-style="cone"] {background:linear-gradient(90deg,#9aa0a6,#f1f2f3 45%,#7d838a)!important;clip-path:polygon(15% 0,85% 0,55% 100%,45% 100%);border-bottom:0!important;}
+#stack-feet .auto-stack-foot[data-foot-style="tall"] {background:linear-gradient(90deg,#8f959b,#eceef0 45%,#80868c)!important;border-bottom-color:#5c6166!important;}
+#stack-feet .auto-stack-foot[data-foot-style="flat"] {background:#15171a!important;border-radius:0!important;}
+
+/* Lighting: needle meters without backlight, LED rings around knobs. */
+.designed-device[data-design-backlight="off"] :is(.designed-vu,.designed-vuSingle) svg {background:linear-gradient(180deg,#f1ead6,#d9cfb4)!important;}
+.designed-device[data-design-backlight="on"]:not(.power-off) :is(.designed-vu,.designed-vuSingle) svg {box-shadow:0 0 8px color-mix(in srgb,var(--designed-screen) 45%,transparent);}
+.designed-device.power-off :is(.designed-vu,.designed-vuSingle) svg {filter:brightness(.62) saturate(.6);}
+.designed-control-parts.has-led-ring {position:relative;}
+.designed-face .designed-control-parts > svg.designed-led-ring {position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);pointer-events:none;overflow:visible;}
+.designed-led-ring circle {fill:var(--designed-screen-dim);}
+.designed-led-ring circle.is-lit {fill:var(--designed-screen);filter:drop-shadow(0 0 1.5px var(--designed-screen));}
+.equipment-preview-world .designed-led-ring circle:nth-child(-n+9) {fill:var(--designed-screen);}
+:root[data-visual-quality="low"] .designed-led-ring circle.is-lit {filter:none;}

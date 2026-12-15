@@ -229,3 +229,18 @@ test('captions, decoration and the logo stay in range',()=>{
     assert(plate({font:'wide',style:'plate'})>plate({font:'sans',style:'printed'}));
     assert.deepEqual(E.normalize({...design,logo:{font:'comic',style:'neon'}}).logo,{font:'sans',style:'printed'});
 });
+test('colours, lighting and hardware come from their palettes and lists',()=>{
+    const base=E.normalize(E.defaults('integrated'));
+    const design=E.normalize({...base,colors:{paint:'navy',ink:'gold',ring:'neon'},hardware:{feet:'cone',handles:true,screws:'yes'},
+        lighting:{backlight:false,rings:['c:volume','c:volume','c:sources.0','c:bass'],leds:{'c:volume':'blue',power:'red',screen:'amber','c:laser':'red',nameplate:'green'}}});
+    assert.deepEqual(design.colors,{paint:'navy',ink:'gold',ring:''});
+    assert.deepEqual(design.hardware,{feet:'cone',handles:true,screws:false});
+    assert.deepEqual(design.lighting,{backlight:false,rings:['c:volume','c:bass'],leds:{'c:volume':'blue',power:'red'}},'rings only on knobs; LED colours only on lit parts and different from the general one');
+    // Rack handles and wooden sides take room from the usable area.
+    const area=d=>E.layout(d).area.w;
+    assert(area(design)<area(base),'handles narrow the usable area');
+    assert(area(E.normalize({...base,material:'cherrySides'}))<area(base),'wood sides narrow the usable area');
+    assert.equal(E.normalize({...E.defaults('speakerPassive'),hardware:{handles:true}}).hardware.handles,false,'speakers have no rack handles');
+    for(const material of ['acrylicSmoke','anodizedOlive','rosewoodSides'])assert.equal(E.normalize({...base,material}).material,material);
+    assert.equal(E.normalize({...E.defaults('speakerPassive'),material:'ebony'}).material,'ebony');
+});

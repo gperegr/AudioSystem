@@ -20,8 +20,16 @@
         brushedBlack:{label:'Alumínio escovado preto',tone:'dark'},
         champagne:{label:'Alumínio champanhe',tone:'light'},
         graphite:{label:'Grafite fosco',tone:'dark'},
-        walnutSides:{label:'Prata com laterais de nogueira',tone:'light'},
+        walnutSides:{label:'Prata com laterais de nogueira',tone:'light',sides:'walnut'},
+        oakSides:{label:'Prata com laterais de carvalho',tone:'light',sides:'oak'},
+        cherrySides:{label:'Preto com laterais de cerejeira',tone:'dark',sides:'cherry'},
+        rosewoodSides:{label:'Champanhe com laterais de jacarandá',tone:'light',sides:'rosewood'},
         glassBlack:{label:'Vidro preto',tone:'dark'},
+        acrylicSmoke:{label:'Acrílico fumê',tone:'dark'},
+        acrylicWhite:{label:'Acrílico branco',tone:'light'},
+        anodizedBlue:{label:'Anodizado azul',tone:'dark'},
+        anodizedRed:{label:'Anodizado vermelho',tone:'dark'},
+        anodizedOlive:{label:'Anodizado verde-oliva',tone:'dark'},
         creamEnamel:{label:'Esmalte creme',tone:'light'}
     };
     const SPEAKER_MATERIALS={
@@ -29,8 +37,26 @@
         oak:{label:'Carvalho claro',tone:'light'},
         blackLacquer:{label:'Laca preta',tone:'dark'},
         whiteLacquer:{label:'Laca branca',tone:'light'},
-        graphite:{label:'Grafite fosco',tone:'dark'}
+        graphite:{label:'Grafite fosco',tone:'dark'},
+        cherry:{label:'Cerejeira',tone:'dark'},
+        rosewood:{label:'Jacarandá',tone:'dark'},
+        ebony:{label:'Ébano',tone:'dark'}
     };
+    // Free colours inside curated palettes: the paint over the chassis (keeping its texture), the
+    // printing on the front and the ring of the knobs. Empty keeps what the finish brings.
+    const PAINT_COLORS={
+        black:{label:'Preto',hex:'#18191c',tone:'dark'},graphite:{label:'Grafite',hex:'#34373c',tone:'dark'},silver:{label:'Prata',hex:'#cdd1d5',tone:'light'},
+        champagne:{label:'Champanhe',hex:'#dccaa2',tone:'light'},cream:{label:'Creme',hex:'#ece1c6',tone:'light'},white:{label:'Branco',hex:'#efefeb',tone:'light'},
+        navy:{label:'Azul-marinho',hex:'#1f2d4d',tone:'dark'},oxblood:{label:'Vinho',hex:'#5c1f24',tone:'dark'},forest:{label:'Verde-floresta',hex:'#2b4032',tone:'dark'},
+        orange:{label:'Laranja',hex:'#c4602b',tone:'dark'},sky:{label:'Azul-claro',hex:'#a9c6dc',tone:'light'}
+    };
+    const INK_COLORS={white:{label:'Branco',hex:'#f3f3ef'},black:{label:'Preto',hex:'#1c1d20'},gold:{label:'Dourado',hex:'#c9a54a'},
+        red:{label:'Vermelho',hex:'#c8372d'},blue:{label:'Azul',hex:'#5aa9e6'},orange:{label:'Laranja',hex:'#f08a3a'},green:{label:'Verde',hex:'#5fbf7a'}};
+    const RING_COLORS={silver:{label:'Prata',hex:'#cfd2d6'},black:{label:'Preto',hex:'#1b1b1d'},gold:{label:'Dourado',hex:'#caa64c'},
+        copper:{label:'Cobre',hex:'#b26b3c'},red:{label:'Vermelho',hex:'#c0392b'},blue:{label:'Azul',hex:'#3d7fd1'}};
+    // Small hardware: feet under the unit, rack handles at the sides of the front and visible screws.
+    const FEET={round:'Borracha redonda',cone:'Cone metálico',tall:'Cilindro alto',flat:'Base plana'};
+    const RACK_HANDLE_W=14,LED_RING_LIMIT=6;
     // Knob styles are models of the shared hardware library (Hardware knobs), so they turn and sound alike.
     const KNOB_STYLES={machined:'Alumínio usinado',skirted:'Saia cromada',touchDisc:'Disco minimalista',faceted:'Hexagonal',silverFluted:'Alumínio canelado',blackAlloy:'Preto com aro prata',bakelite:'Baquelite',ivory:'Marfim',haloDisc:'Disco com halo',recessed:'Cilindro rebaixado',
         rubber:'Borracha técnica',pointer:'Ponteiro de instrumento',flywheel:'Volante de sintonia',plainPlastic:'Plástico com ponteiro',monitorDial:'Alumínio de estúdio',inputDial:'Borracha canelada'};
@@ -168,7 +194,8 @@
             material:spec.kind==='speaker'?'walnut':'brushedSilver',knob:'machined',button:'modernGraphite',power:'power',
             screen:{kind:spec.kind==='speaker'?'none':spec.defaultScreen||(spec.readout?'readout':'vu'),color:'amber'},
             controls:spec.defaultControls||Object.keys(spec.controls),ports:spec.defaultPorts||Object.keys(spec.ports),drivers:2,grille:'fabricBlack',specs:{...spec.specs},
-            logo:{font:'sans',style:'printed'},captions:{},decor:[]};
+            logo:{font:'sans',style:'printed'},captions:{},decor:[],colors:{paint:'',ink:'',ring:''},
+            lighting:{backlight:true,rings:[],leds:{}},hardware:{feet:'round',handles:false,screws:false}};
     }
     // Every value is forced into its range, so a stored or imported design can never leave it.
     function normalize(input){
@@ -198,6 +225,8 @@
             drivers:Math.max(1,Math.min(3,Math.round(Number(raw.drivers))||fallback.drivers)),
             grille:pick(raw.grille,GRILLES,fallback.grille),
             logo:{font:pick(raw.logo?.font,LOGO_FONTS,'sans'),style:pick(raw.logo?.style,LOGO_STYLES,'printed')},
+            colors:{paint:pick(raw.colors?.paint,PAINT_COLORS,''),ink:pick(raw.colors?.ink,INK_COLORS,''),ring:pick(raw.colors?.ring,RING_COLORS,'')},
+            hardware:{feet:pick(raw.hardware?.feet,FEET,'round'),handles:spec.kind==='rack'&&raw.hardware?.handles===true,screws:raw.hardware?.screws===true},
             specs:{},sizes:{},styles:{},captions:{}
         };
         for(const [field,value] of Object.entries(spec.specs||{})){
@@ -233,6 +262,11 @@
             if(keys.has(key)&&Number.isInteger(x*FINE)&&Number.isInteger(y*FINE)&&x>=0&&y>=0&&x<200&&y<200)design.layout[key]={x,y};
         }
         design.decor=normalizeDecor(raw.decor,design);
+        // Lighting: needle meters lit from behind (or not), LED rings around chosen knobs and an LED colour per part.
+        const blocks2=blockList(design),knobs=new Set(blocks2.filter(block=>block.kind==='control'&&spec.controls[block.control].knob).map(block=>block.key));
+        const lit=new Set(blocks2.filter(block=>block.kind==='screen'||block.kind==='power'||knobs.has(block.key)||(block.kind==='control'&&spec.controls[block.control].button)).map(block=>block.key));
+        const leds={};for(const [key,color] of Object.entries(raw.lighting?.leds&&typeof raw.lighting.leds==='object'?raw.lighting.leds:{}))if(lit.has(key)&&Object.hasOwn(SCREEN_COLORS,color)&&color!==design.screen.color)leds[key]=color;
+        design.lighting={backlight:raw.lighting?.backlight!==false,rings:[...new Set(Array.isArray(raw.lighting?.rings)?raw.lighting.rings:[])].filter(key=>knobs.has(key)).slice(0,LED_RING_LIMIT),leds};
         return design;
     }
     // Decoration items stay on the front: a stored item off the edge is moved back inside.
@@ -370,7 +404,7 @@
             panelTop=heightPx-12-Math.min(panel,Math.round(heightPx*.45));
             area={x:12,y:panelTop+6,w:widthPx-24,h:heightPx-12-panelTop-12};
         }else{
-            const side=PAD_X+(design.material==='walnutSides'?SIDE_PANELS:0);
+            const side=PAD_X+(RACK_MATERIALS[design.material]?.sides?SIDE_PANELS:0)+(design.hardware?.handles?RACK_HANDLE_W:0);
             area={x:side,y:PAD_Y,w:widthPx-2*side,h:heightPx-2*PAD_Y};
         }
         const inside=rect=>rect.x>=area.x&&rect.y>=area.y&&rect.x+rect.w<=area.x+area.w&&rect.y+rect.h<=area.y+area.h;
@@ -551,7 +585,7 @@
         try{storage?.setItem(STORAGE_KEY,JSON.stringify({version:1,designs:list}));return true;}catch{return false;}
     }
 
-    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
+    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,PAINT_COLORS,INK_COLORS,RING_COLORS,FEET,LED_RING_LIMIT,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
         GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,relabelBlock,addDecor,updateDecor,removeDecor,freeCells,fittedInputs,fittingWidths,validate,
         ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
