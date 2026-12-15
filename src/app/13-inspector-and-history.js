@@ -314,6 +314,7 @@
                 html += `<section class="inspector-power-section"><h3>Energia</h3><button id="inspector-power-toggle" type="button" aria-pressed="${dev.powered}" class="tt-insp-btn w-full ${dev.powered ? 'is-on' : ''}">LIGAR / DESLIGAR</button></section>`;
             }
             if(dev.state.damage)html+='<div class="equipment-damage-notice" role="status">DANIFICADO · Sobrecarga elétrica simulada. Substitua o equipamento por outro do catálogo.</div>';
+            if(dev.design)html+='<section class="inspector-design-sheet"><button type="button" class="tt-insp-btn w-full" data-design-sheet>Ficha técnica</button></section>';
             html+=modelSpecsInspectorHtml(dev);
             html+=amplificationInspectorHtml(dev);
             html+='<div class="inspector-operating-controls" role="group" aria-label="Ajustes">';

@@ -128,6 +128,12 @@
                 }else if(block.kind==='nameplate'){
                     const brand=make('designed-brand','strong');brand.textContent=design.brand;const model=make('designed-model','span');model.textContent=design.name;
                     blockNode(block,[brand,model]).setAttribute('translate','no');
+                }else if(block.kind==='tubes'){
+                    // A window of valves: the filaments glow first, then the plates warm (styles/equipment/designed.css).
+                    const window=make('designed-tubes');window.setAttribute('aria-hidden','true');
+                    for(let index=0;index<4;index++){const tube=make('designed-tube','span');tube.innerHTML='<i class="designed-tube-plate"></i><i class="designed-tube-ember"></i><i class="designed-tube-glow"></i>';window.appendChild(tube);}
+                    const scaler=make('designed-screen-scale');Object.assign(scaler.style,{width:block.screen.w+'px',height:block.screen.h+'px',transform:`scale(${block.screen.scale})`});
+                    scaler.appendChild(window);blockNode(block,[scaler]).classList.add('is-scaled');
                 }else if(block.kind==='screen'){
                     let screen=null;
                     if(design.screen.kind==='readout'){screen=el.querySelector(spec.readout);screen?.classList.add('designed-screen','designed-readout');}

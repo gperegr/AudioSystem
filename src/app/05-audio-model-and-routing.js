@@ -209,7 +209,10 @@
             return curve;
         }
         function installAmplificationVoicing(dev){
-            const profile=AMPLIFICATION_VOICINGS[dev.type];if(!profile)return;
+            // A designed amplifier's character (valve, transistor, class D) replaces its base unit's voicing.
+            const character=dev.design?EquipmentDesigner.character(dev.design):null;
+            const profile=character?{...character.voicing,warmup:character.warmup}:AMPLIFICATION_VOICINGS[dev.type];if(!profile)return;
+            const warms=dev.type==='powerValve'||!!profile.warmup;
             if(dev.electricalStages){dev.amplificationProfile=profile;return;}
             const ctx=appState.audio.context,byNode=new Map(),curve=modelSaturationCurve(profile);dev.amplificationProfile=profile;dev.modelAudioNodes||=[];dev.valveWarmGains=[];
             const outputPorts=[...dev.el.querySelectorAll('.port[data-io="out"]')];
@@ -228,7 +231,7 @@
                 const dc=ctx.createBiquadFilter();dc.type='highpass';dc.frequency.value=5;dc.Q.value=.707;append(dc);
                 if(profile.knee!=null){const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=profile.knee;compressor.knee.value=18;compressor.ratio.value=profile.ratio;compressor.attack.value=.015;compressor.release.value=.18;append(compressor);}
                 const trim=ctx.createGain();trim.gain.value=.9;append(trim);
-                if(dev.type==='powerValve'){const warm=ctx.createGain();warm.gain.value=0;append(warm);dev.valveWarmGains.push(warm);}
+                if(warms){const warm=ctx.createGain();warm.gain.value=0;append(warm);dev.valveWarmGains.push(warm);}
                 if(POWER_OUTPUT_TYPES.has(dev.type)&&port.dataset.type==='wire'){
                     const before=ctx.createGain();before.gain.value=.25;append(before);
                     const shaper=ctx.createWaveShaper();shaper.curve=electricalLimitCurve(1.35);shaper.oversample='2x';append(shaper);
@@ -238,7 +241,7 @@
                 }
                 const output=ctx.createGain();append(output);const variants=byNode.get(input)||{};variants[outputKind]=output;byNode.set(input,variants);dev.nodes[key]=output;
             }
-            if(dev.type==='powerValve'){
+            if(warms){
                 dev.syncValvePower=()=>{const t=ctx.currentTime;dev.valveWarmGains.forEach(gain=>{gain.gain.cancelAndHoldAtTime(t);gain.gain.linearRampToValueAtTime(dev.powered?1:0,t+(dev.powered?3:.03));});};dev.syncValvePower();
             }
         }

@@ -191,6 +191,12 @@ const root=path.resolve(__dirname,'..');
         assert.equal(await page.evaluate(()=>__signal.designerState().phase),2);
         assert.match(await dialog.locator('[data-designer-form]').textContent(),/Adicione uma saída de fones/);
         assert.equal(await page.locator('.designer-handle').count(),0,'parts are not moved while setting specifications');
+        // The amplifier's character shows its sound traits; the editor offers a look for it.
+        await dialog.locator('.designer-option[data-field="spec.character"][data-value="valve"]').click();
+        assert.equal((await draft()).specs.character,'valve');
+        assert.equal(await dialog.locator('[data-designer-form] .sonic-profile').count(),1,'the sound traits of the character are shown');
+        assert.match(await dialog.locator('[data-designer-look]').textContent(),/Valvulado/);
+        await dialog.locator('.designer-option[data-field="spec.character"][data-value="transistor"]').click();
 
         // 4. Finish: the real unit, with samples for materials and styles.
         await dialog.locator('[data-designer-next]').click();
@@ -322,6 +328,21 @@ const root=path.resolve(__dirname,'..');
             return {watts:amp.state.ratedWatts,min:amp.state.minOhms,phones:amp.state.headphoneOutputOhms,ohms:speaker.state.speakerOhms,load:speaker.state.speakerWatts,shown:/200 W/.test(text)&&!/320 W/.test(text)};
         });
         assert.deepEqual(specs,{watts:200,min:8,phones:33,ohms:4,load:150,shown:true});
+        // A valve character drives the sound model and warms up; a placed unit opens its spec sheet.
+        const valve=await page.evaluate(()=>{
+            const E=EquipmentDesigner,design=E.normalize({...E.defaults('power'),name:'Tube 40',specs:{character:'valve',watts:40,minOhms:4},tubes:true});
+            const amp=__signal.createDevice('powerStereo',80,900,'valve-amp',false,design);
+            return {drive:amp.amplificationProfile?.drive,warm:amp.valveWarmGains?.length>0,tubes:amp.el.querySelectorAll('.designed-tube').length};
+        });
+        assert.deepEqual(valve,{drive:.95,warm:true,tubes:4});
+        await page.evaluate(()=>__signal.selectDevice('valve-amp'));
+        await page.locator('#inspector-content [data-design-sheet]').click();
+        const sheet=page.locator('.design-sheet-dialog');await sheet.waitFor({state:'visible'});
+        assert.match(await sheet.locator('#design-sheet-title').textContent(),/Tube 40/);
+        assert.match(await sheet.textContent(),/Valvulado/);
+        assert.match(await sheet.textContent(),/40 W \/ 8 Ω · 64 W \/ 4 Ω/);
+        assert.equal(await sheet.locator('.design-sheet-photo .designed-device').count(),1,'the sheet shows a picture of the unit');
+        await sheet.locator('[data-sheet-close]').click();await sheet.waitFor({state:'hidden'});
         assert.deepEqual(errors,[]);
         console.log('Equipment designer: workbench, blueprint, grid placement with pushing and limits, undo, finish, library, wiring, restore, update and deletion passed.');
     }finally{await browser.close();}

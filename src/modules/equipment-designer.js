@@ -93,8 +93,23 @@
         bass:{label:'Graves',unit:'dB',min:-4,max:4,step:.5,tone:true},
         mid:{label:'Médios',unit:'dB',min:-4,max:4,step:.5,tone:true},
         treble:{label:'Agudos',unit:'dB',min:-4,max:4,step:.5,tone:true},
-        cutoff:{label:'Extensão de graves',unit:'Hz',values:[0,40,55,70,90],tone:true}
+        cutoff:{label:'Extensão de graves',unit:'Hz',values:[0,40,55,70,90],tone:true},
+        character:{label:'Caráter do amplificador',options:{valve:'Valvulado',transistor:'Transistor',classD:'Classe D'}}
     };
+    // An amplifier's character changes its sound (saturation and even harmonics, from the same model the
+    // catalogue's amplifiers use), whether its valves warm up, and the look the editor suggests for it.
+    const CHARACTERS={
+        valve:{label:'Valvulado',note:'Saturação suave e harmônicos pares marcados; as válvulas aquecem por alguns segundos ao ligar.',
+            voicing:{bass:.6,treble:-1.1,drive:.95,asymmetry:.1,knee:-9,ratio:1.5},warmup:true,
+            look:{material:'champagne',knob:'bakelite',button:'brassPill',power:'chromeLever',screen:{kind:'vu',color:'amber'},colors:{paint:'',ink:'',ring:'gold'},tubes:true}},
+        transistor:{label:'Transistor',note:'Som firme e limpo, com um pouco de cor nos graves; liga na hora.',
+            voicing:{bass:.15,treble:-.2,drive:.26,asymmetry:.012},
+            look:{material:'brushedSilver',knob:'machined',button:'modernGraphite',power:'power',screen:{kind:'vu',color:'amber'},colors:{paint:'',ink:'',ring:''},tubes:false}},
+        classD:{label:'Classe D',note:'Neutro e eficiente: quase nenhuma saturação, agudos abertos.',
+            voicing:{bass:0,treble:.1,drive:.06,asymmetry:0},
+            look:{material:'brushedBlack',knob:'touchDisc',button:'ledKey',power:'pushRing',screen:{kind:'ledDots',color:'white'},colors:{paint:'',ink:'',ring:''},tubes:false}}
+    };
+    const TUBE_BOX=[132,50];
 
     // Controls: selector inside the base unit, footprint in px for layout and whether it is required.
     // Ports: groups of base port names; a required group is always fitted.
@@ -106,7 +121,7 @@
             },
             ports:{out:{label:'Saída RCA L/R',short:'Saída',nodes:['outL','outR'],required:true}}},
         preamp:{type:'preDisplay',label:'Pré-amplificador',kind:'rack',defaultWidth:430,defaultHeight:100,readout:'.custom-pre-screen',defaultControls:['volume','sources','bass','treble','balance','mute','direct'],defaultPorts:['line0','line1','phono','pre','phones'],inputs:['line0','line1','line2','phono'],
-            specs:{phonesVolts:2.5,phonesOhms:2},
+            specs:{character:'transistor',phonesVolts:2.5,phonesOhms:2},
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true,ring:.2},
                 selector:{label:'Seletor de entradas',short:'Entrada',selector:'[data-pre-rotary]',size:72,knob:true},
@@ -127,7 +142,7 @@
                 phones:{label:'Saída de fones',short:'Fones',nodes:['outPhone']}
             }},
         integrated:{type:'integratedBlue',label:'Amplificador integrado',kind:'rack',defaultWidth:430,defaultHeight:100,defaultPorts:['line0','line1','phono','speaker','phones'],inputs:['line0','line1','line2','phono'],
-            specs:{watts:100,minOhms:4,phonesVolts:2,phonesOhms:5},
+            specs:{character:'transistor',watts:100,minOhms:4,phonesVolts:2,phonesOhms:5},
             controls:{
                 volume:{label:'Volume',selector:'[data-integrated-knob="volume"]',size:72,required:true,knob:true},
                 sources:{label:'Teclas de entrada',short:'Entradas',selector:'[data-integrated-source]',size:48,inputKeys:true,button:true},
@@ -145,7 +160,7 @@
                 speaker:{label:'Saída para caixas L/R',short:'Caixas',nodes:['speakerL','speakerR'],required:true,wide:true},
                 phones:{label:'Saída de fones',short:'Fones',nodes:['outPhone']}
             }},
-        power:{type:'powerStereo',label:'Amplificador de potência',kind:'rack',defaultWidth:430,defaultHeight:85,specs:{watts:80,minOhms:8},
+        power:{type:'powerStereo',label:'Amplificador de potência',kind:'rack',defaultWidth:430,defaultHeight:85,specs:{character:'transistor',watts:80,minOhms:8},
             controls:{gain:{label:'Ganho L/R',short:'Ganho',selector:'[data-power-channel]',size:48,count:2,knob:true,elementLabels:['Ganho L','Ganho R']}},
             ports:{
                 input:{label:'Entrada RCA L/R',short:'Entrada',nodes:['inL','inR'],required:true},
@@ -153,7 +168,7 @@
                 speaker:{label:'Saída para caixas L/R',short:'Caixas',nodes:['outL','outR'],required:true,wide:true},
                 link:{label:'Saída de linha (passagem)',short:'Linha out',nodes:['lineL','lineR']}
             }},
-        headphone:{type:'headphoneAmp',label:'Amplificador de fones',kind:'rack',defaultWidth:330,defaultHeight:70,defaultScreen:'none',defaultPorts:['input','phones'],specs:{phonesVolts:3,phonesOhms:12},
+        headphone:{type:'headphoneAmp',label:'Amplificador de fones',kind:'rack',defaultWidth:330,defaultHeight:70,defaultScreen:'none',defaultPorts:['input','phones'],specs:{character:'transistor',phonesVolts:3,phonesOhms:12},
             controls:{volume:{label:'Volume',selector:'.amp-volume-knob',size:56,required:true,knob:true}},
             ports:{
                 input:{label:'Entrada RCA L/R',short:'Entrada',nodes:['inL','inR'],required:true},
@@ -172,7 +187,7 @@
     };
     // Every part of a front is a block with a known footprint. Sizes are measured from rendered
     // fronts and include the part's caption; blocks never overlap and keep MARGIN px between them.
-    const GRID=8,FINE=8,MARGIN=6,GAP_X=16,GAP_Y=8,PAD_X=16,PAD_Y=8,SIDE_PANELS=18,CAPTION_H=14,CAPTION_CHAR=5.4;
+    const GRID=8,FINE=8,MARGIN=6,GAP_DEFAULT=16,GAP_Y=8,PAD_X=16,PAD_Y=8,SIDE_PANELS=18,CAPTION_H=14,CAPTION_CHAR=5.4;
     const SIZE_MIN=70,SIZE_MAX=150,SIZE_STEP=5,KNOB_RING=.12;
     const POWER_SWITCH={power:[22,34],powerHorizontal:[34,22],chromeLever:[26,26],batToggle:[20,30],pushRing:[28,28],pushSquare:[30,24],slideSwitch:[40,18]};
     const SCREEN_BOX={vu:[144,52],vuSingle:[96,60],led:[124,40],ledVertical:[56,72],ledDots:[150,30],readout:[190,72]};
@@ -226,13 +241,18 @@
             grille:pick(raw.grille,GRILLES,fallback.grille),
             logo:{font:pick(raw.logo?.font,LOGO_FONTS,'sans'),style:pick(raw.logo?.style,LOGO_STYLES,'printed')},
             colors:{paint:pick(raw.colors?.paint,PAINT_COLORS,''),ink:pick(raw.colors?.ink,INK_COLORS,''),ring:pick(raw.colors?.ring,RING_COLORS,'')},
+            tubes:false,
             hardware:{feet:pick(raw.hardware?.feet,FEET,'round'),handles:spec.kind==='rack'&&raw.hardware?.handles===true,screws:raw.hardware?.screws===true},
             specs:{},sizes:{},styles:{},captions:{}
         };
         for(const [field,value] of Object.entries(spec.specs||{})){
-            const rule=SPEC_FIELDS[field],input=Number(raw.specs?.[field]);
+            const rule=SPEC_FIELDS[field];
+            if(rule.options){design.specs[field]=pick(raw.specs?.[field],rule.options,value);continue;}
+            const input=Number(raw.specs?.[field]);
             design.specs[field]=!Number.isFinite(input)?value:rule.values?(rule.values.includes(input)?input:value):Math.max(rule.min,Math.min(rule.max,Math.round(input/rule.step)*rule.step));
         }
+        // A window of glowing valves can be fitted to a valve amplifier.
+        design.tubes=spec.kind==='rack'&&design.specs.character==='valve'&&raw.tubes===true;
         // Part captions the user renamed (input keys, knobs, sockets), short enough for a front.
         for(const block of blockList(design)){
             if(block.kind!=='control'&&block.kind!=='port')continue;
@@ -345,6 +365,10 @@
         if(spec.kind==='rack'){
             blocks.push(power());
             blocks.push({key:'nameplate',kind:'nameplate',label:'Placa com o nome',w:nameplateWidth(design),h:30});
+            if(design.tubes){
+                const scale=sizeOf(design,'tubes');
+                blocks.push({key:'tubes',kind:'tubes',label:'Janela de válvulas',w:Math.round(TUBE_BOX[0]*scale),h:Math.round(TUBE_BOX[1]*scale),screen:{w:TUBE_BOX[0],h:TUBE_BOX[1],scale},sizable:true});
+            }
             if(design.screen.kind!=='none'){
                 const scale=sizeOf(design,'screen'),[bw,bh]=SCREEN_BOX[design.screen.kind];
                 blocks.push({key:'screen',kind:'screen',label:SCREEN_KINDS[design.screen.kind],w:Math.round(bw*scale),h:Math.round(bh*scale),screen:{w:bw,h:bh,scale},sizable:true});
@@ -369,7 +393,7 @@
     }
     // Rows filled left to right in reading order, each row a compact group centred on the front and
     // the rows spread evenly in height: tidy, and it leaves free room to move parts into.
-    function flow(blocks,area,breakBeforePorts){
+    function flow(blocks,area,breakBeforePorts,GAP_X=GAP_DEFAULT){
         const rows=[];let row=null;
         for(const block of blocks){
             if(block.w>area.w)return null;
@@ -415,7 +439,9 @@
             const rect=cell&&{...block,x:area.x+cell.x*GRID,y:area.y+cell.y*GRID,pinned:true};
             if(rect&&inside(rect)&&clear(rect))placed.push(rect);else pending.push(rect?{...block,want:{x:rect.x,y:rect.y}}:block);
         }
-        const preferred=(flow(blocks,area,true)||flow(blocks,area,false))?.positions;
+        // A crowded front tightens the gaps between parts before giving up the tidy rows.
+        let preferred=null;
+        for(const gap of [16,12,8]){preferred=(flow(blocks,area,true,gap)||flow(blocks,area,false,gap))?.positions;if(preferred)break;}
         const nearest=(block,want)=>{
             let best=null,distance=Infinity;
             for(let y=area.y;y+block.h<=area.y+area.h;y+=GRID)for(let x=area.x;x+block.w<=area.x+area.w;x+=GRID){
@@ -433,7 +459,8 @@
         }
         const order=new Map(blocks.map((block,index)=>[block.key,index]));
         placed.sort((a,b)=>order.get(a.key)-order.get(b.key));
-        return {widthPx,heightPx,area,panelTop,grid:GRID,margin:MARGIN,blocks:placed,fits};
+        // Tidy: every part sits in the automatic rows (no part had to search for a free spot).
+        return {widthPx,heightPx,area,panelTop,grid:GRID,margin:MARGIN,blocks:placed,fits,tidy:!!preferred};
     }
     const fine=value=>Math.round(value*FINE)/FINE,fineFloor=value=>Math.floor(value*FINE+1e-9)/FINE;
     const cellOf=(shape,block)=>({x:fine((block.x-shape.area.x)/GRID),y:fine((block.y-shape.area.y)/GRID)});
@@ -557,6 +584,22 @@
     }
     function passiveSpec(design){const specs=design?.specs;return Number.isFinite(specs?.ohms)?{ohms:specs.ohms,watts:specs.speakerWatts}:null;}
     function activeSpec(design){const specs=design?.specs;return Number.isFinite(specs?.activeWatts)?{watts:specs.activeWatts,inputOhms:10000}:null;}
+    function character(design){
+        const entry=CHARACTERS[design?.specs?.character];
+        return entry?{key:design.specs.character,label:entry.label,voicing:{...entry.voicing},warmup:!!entry.warmup}:null;
+    }
+    // The look that suits a character: finish, knobs, keys, switch, meter and, for valves, the valve window.
+    function suggestedLook(design){
+        const entry=CHARACTERS[design?.specs?.character];if(!entry)return null;
+        const look=entry.look,patch={material:look.material,knob:look.knob,button:look.button,colors:{...design.colors,...look.colors},tubes:look.tubes};
+        if(BASES[design.base].kind==='rack')Object.assign(patch,{power:look.power,screen:{...look.screen}});
+        // On a front that is still arranged automatically, take the lowest height that keeps the rows tidy.
+        if(!Object.keys(design.layout||{}).length){
+            const next=normalize({...design,...patch,layout:{}});
+            if(!layout(next).tidy){const height=heightsFor(design.base).find(value=>value>=design.height&&layout({...next,height:value}).tidy);if(height)patch.height=height;}
+        }
+        return patch;
+    }
     // A speaker's voicing: three tone bands and an optional bass roll-off, as the catalogue's simpler profiles.
     function voicing(design){
         const specs=design?.specs;if(!Number.isFinite(specs?.bass))return null;
@@ -585,8 +628,8 @@
         try{storage?.setItem(STORAGE_KEY,JSON.stringify({version:1,designs:list}));return true;}catch{return false;}
     }
 
-    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,PAINT_COLORS,INK_COLORS,RING_COLORS,FEET,LED_RING_LIMIT,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
+    const api={STORAGE_KEY,LIBRARY_LIMIT,PX_PER_MM,mm,BASES,CHARACTERS,PAINT_COLORS,INK_COLORS,RING_COLORS,FEET,LED_RING_LIMIT,DECOR_KINDS,DECOR_LIMIT,DECOR_TEXT_MAX,CAPTION_MAX,TEXT_SIZES,TEXT_PX,LOGO_FONTS,LOGO_STYLES,RACK_MATERIALS,SPEAKER_MATERIALS,KNOB_STYLES,BUTTON_STYLES,BUTTON_HARDWARE,BUTTON_SHAPES,POWER_STYLES,SCREEN_KINDS,SCREEN_COLORS,GRILLES,SPEC_FIELDS,
         GRID,SIZE_MIN,SIZE_MAX,SIZE_STEP,materialsFor,widthsFor,heightsFor,defaults,normalize,blockList,styleOf,controlOfKey,layout,cellLimits,snapGuides,freeze,moveBlock,resizeBlock,restyleBlock,relabelBlock,addDecor,updateDecor,removeDecor,freeCells,fittedInputs,fittingWidths,validate,
-        ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,newId,readLibrary,writeLibrary};
+        ampSpec,phonesSpec,passiveSpec,activeSpec,voicing,character,suggestedLook,newId,readLibrary,writeLibrary};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.EquipmentDesigner=api;
 })(globalThis);

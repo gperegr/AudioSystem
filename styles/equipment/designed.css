@@ -241,3 +241,18 @@
 .designed-led-ring circle.is-lit {fill:var(--designed-screen);filter:drop-shadow(0 0 1.5px var(--designed-screen));}
 .equipment-preview-world .designed-led-ring circle:nth-child(-n+9) {fill:var(--designed-screen);}
 :root[data-visual-quality="low"] .designed-led-ring circle.is-lit {filter:none;}
+
+/* Valve window: four tubes behind smoked glass that warm up like the valve power amplifier's. */
+.designed-tubes {box-sizing:border-box;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:space-around;padding:4px 8px 3px;border-radius:5px;background:radial-gradient(ellipse at 50% 100%,rgba(255,140,40,.08),transparent 70%),linear-gradient(180deg,#141313,#050505);box-shadow:inset 0 1px 4px #000,0 1px 0 rgba(255,255,255,.18);}
+.designed-tube {position:relative;width:20px;height:40px;border-radius:9px 9px 3px 3px;background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.04) 35%,rgba(255,255,255,.12) 70%,rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);overflow:hidden;}
+.designed-tube::after {content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(180deg,#2b2b2b,#0c0c0c);}
+.designed-tube-plate {position:absolute;left:5px;right:5px;top:9px;height:20px;border-radius:2px;background:linear-gradient(90deg,#3a3d40,#6c7074 50%,#36393c);}
+.designed-tube-glow {position:absolute;left:3px;right:3px;top:12px;height:20px;border-radius:50%;background:radial-gradient(ellipse at 50% 60%,#ffc070,rgba(255,120,30,.6) 45%,transparent 72%);mix-blend-mode:screen;opacity:0;transition:opacity 1.6s ease-out;}
+.designed-tube-ember {position:absolute;left:8px;right:8px;top:24px;height:5px;border-radius:2px;background:#ff5a1f;box-shadow:0 0 4px #ff5a1f;opacity:0;transition:opacity 1.6s ease-out;}
+#audio-world .designed-device:not(.power-off):not(.device-damaged) .designed-tube-glow {opacity:.9;animation:valve-warm-glow 5.2s cubic-bezier(.55,0,.35,1) both;}
+#audio-world .designed-device:not(.power-off):not(.device-damaged) .designed-tube-ember {opacity:.15;animation:valve-warm-ember 5.2s ease-out both;}
+:root[data-visual-quality="low"] .designed-tube-ember {box-shadow:none;}
+@media (prefers-reduced-motion:reduce){.designed-tube-glow,.designed-tube-ember{animation:none!important;transition:none!important;}}
+/* In the designer and on the spec sheet the valves are shown lit. */
+.equipment-preview-world .designed-device .designed-tube-glow {opacity:.88;animation:none;}
+.equipment-preview-world .designed-device .designed-tube-ember {opacity:.15;animation:none;}

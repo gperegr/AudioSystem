@@ -20,6 +20,8 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - Equipment designer: more finishes: silver, black or champagne fronts with oak, cherry or rosewood sides, smoked and white acrylic, blue, red and olive anodized aluminium; cherry, rosewood and ebony cabinets for speakers.
 - Equipment designer: lighting: needle meters with or without backlight, LED rings around chosen knobs that follow their position, and an LED colour per part (keys with LEDs, power switch, rings).
 - Equipment designer: small hardware: four styles of feet (also used by the stacking supports in the studio), rack handles at the sides of the front and visible screws.
+- Equipment designer: amplifier character (valve, transistor or class D) in **Especificações**. It changes the sound in the simulation (saturation and even harmonics, with the same model as the catalogue's amplifiers), valve units warm up for a few seconds when switched on, and **Aplicar visual sugerido** gives the front a matching look. Valve amplifiers can fit a window of four glowing valves.
+- Equipment designer: a generated **Ficha técnica**: a catalogue card with a picture of the unit, its specifications, controls, connections and finish, ready to print. Open it from the designer's top bar or from the inspector of a placed unit.
 - MIT License.
 - Showcase setup: a valve amplifier, CD player and floor speakers in a tall rack, lit for the evening and already playing. Open it with **Ver vitrine** on the home menu or from the setup examples.
 - Visual quality setting (Settings → Atmosphere): **High** keeps today's look; **Low** removes material textures, the dynamic light and shadow layers, display glow, record reflections and the room's depth blur, for slower computers.
@@ -32,6 +34,7 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - The home menu shows the room behind it, drifting slowly, or the saved setup live when there is one.
 
 ### Changed
+- Equipment designer: the automatic arrangement tightens the gaps between parts on a crowded front before leaving the tidy rows.
 - Equipment designer: parts are laid out as measured blocks instead of rows, so no combination of size, controls and connections can make them overlap. Once a part is moved, every part keeps its place; dropping onto other parts pushes them aside instead of refusing the move.
 - Changing the time of day cross-fades the light over about two seconds instead of switching at once.
 - Zoom, fit, undo and the other canvas tools float in a pill over the canvas, leaving the top bar to the brand and project actions.

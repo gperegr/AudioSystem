@@ -172,7 +172,7 @@ test('each button and knob can take its own size and style',()=>{
 });
 test('specifications stay in range and drive the simulation values',()=>{
     const amp=E.normalize({...E.defaults('integrated'),specs:{watts:150,minOhms:2,phonesVolts:99,laser:1}});
-    assert.deepEqual(amp.specs,{watts:150,minOhms:2,phonesVolts:2,phonesOhms:5});
+    assert.deepEqual(amp.specs,{character:'transistor',watts:150,minOhms:2,phonesVolts:2,phonesOhms:5});
     assert.deepEqual(E.ampSpec(amp),{watts:150,minOhms:2,powerByOhms:{8:150,4:240,2:360}});
     assert.equal(E.ampSpec(E.normalize({...E.defaults('power'),specs:{minOhms:8}})).powerByOhms[4],undefined,'no 4 Ω rating below the minimum load');
     assert.equal(E.phonesSpec(E.normalize({...E.defaults('integrated'),ports:['line0','speaker']})),null,'no headphone output without the socket');
@@ -243,4 +243,21 @@ test('colours, lighting and hardware come from their palettes and lists',()=>{
     assert.equal(E.normalize({...E.defaults('speakerPassive'),hardware:{handles:true}}).hardware.handles,false,'speakers have no rack handles');
     for(const material of ['acrylicSmoke','anodizedOlive','rosewoodSides'])assert.equal(E.normalize({...base,material}).material,material);
     assert.equal(E.normalize({...E.defaults('speakerPassive'),material:'ebony'}).material,'ebony');
+});
+test('an amplifier character sets its voicing, valve warm-up and a suggested look',()=>{
+    const valve=E.normalize({...E.defaults('power'),specs:{character:'valve'},tubes:true});
+    assert.equal(E.character(valve).warmup,true);
+    assert(E.character(valve).voicing.drive>E.character(E.normalize({...valve,specs:{character:'classD'}})).voicing.drive,'valves saturate more than class D');
+    assert.equal(valve.tubes,true);
+    assert(E.blockList(valve).some(block=>block.kind==='tubes'),'the valve window is a part');
+    assert.equal(E.normalize({...valve,specs:{character:'transistor'}}).tubes,false,'only valve amplifiers have a valve window');
+    assert.equal(E.normalize({...valve,specs:{character:'plasma'}}).specs.character,'transistor');
+    assert.equal(E.character(E.normalize(E.defaults('source'))),null);
+    const look=E.normalize({...valve,...E.suggestedLook(valve)});
+    assert.equal(look.material,'champagne');assert.equal(look.colors.ring,'gold');
+    assert.equal(E.layout(look).fits,true,'the suggested look fits');
+    for(const base of ['integrated','preamp','headphone','power'])for(const key of Object.keys(E.CHARACTERS)){
+        const design=E.normalize({...E.defaults(base),specs:{...E.defaults(base).specs,character:key}});
+        assert.equal(E.layout(E.normalize({...design,...E.suggestedLook(design)})).fits,true,`${base} ${key}`);
+    }
 });
