@@ -18,6 +18,7 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 
 ### Changed
 - Changing the time of day cross-fades the light over about two seconds instead of switching at once.
+- The ten fictional brands have new lettering and logos modelled on retro type specimens: Aurenne (ITC Benguiat, between rules), Veltron and Linholt (Microgramma), Nexora (Avant Garde, parallel lines), Korden (New Zelek, speed stripes), Bravora (Verona, rainbow steps), Soryn (Star Avenue, coloured bands), Terevon (Mirage, rounded bracket), Axiomer (Garamond Condensed, hard shadow) and Dovara (Newstar, stacked echoes). Fronts print the new lettering; the full logos appear in the brand book (`assets/brands/index.html`).
 - Zoom, fit, undo and the other canvas tools float in a pill over the canvas, leaving the top bar to the brand and project actions.
 - Analogue meter needles fall back more slowly (fast attack, slow release).
 

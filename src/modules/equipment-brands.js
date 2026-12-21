@@ -3,16 +3,16 @@
     'use strict';
     const lettering=typeof module==='object'&&module.exports?require('./brand-lettering.js'):globalThis.BrandLettering;
     const brands=Object.freeze(Object.fromEntries(Object.entries({
-        aurenne:{name:'Aurenne',reference:'Harlow Solid',letteringSource:'Pacifico',art:'script',secondary:'#702e39',group:'electronics',style:'Assinatura cursiva cremosa com sublinhado longo e sombra vinho; referência Harlow Solid.',tier:'Clássico / hi-fi',accent:'#de7b52',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Letra da função + três algarismos de série: R receiver, I integrado, P pré, T toca-discos, D tape deck, H fones, E EQ, M mixer, X crossover, S seletor, A potência.'},
-        veltron:{name:'Veltron',reference:'Microgramma',letteringSource:'Audiowide',art:'orbit',secondary:'#6b8dc9',group:'electronics',style:'Letras quadradas largas e trilhas curvas em vermelho, amarelo e azul; referência Microgramma.',tier:'Referência / premium',accent:'#e9a62d',lightInk:'#eee9d6',darkInk:'#292a25',rule:'V + plataforma de três algarismos + função: i integrado, p pré, s potência de estado sólido, v válvulas, t toca-discos.'},
-        nexora:{name:'Nexora',reference:'Avant Garde',letteringSource:'Righteous',art:'parallel',secondary:'#e6c580',group:'electronics',style:'Geometria circular em caixa baixa e cinco linhas paralelas; referência Avant Garde.',tier:'Hi-fi moderno',accent:'#d55b2b',lightInk:'#eee9d6',darkInk:'#292a25',rule:'NX + função + patamar da plataforma: I integrado, P pré, R receiver, S streaming, D disco, T toca-discos, H fones, L link, X seletor.'},
-        korden:{name:'Korden',reference:'New Zelek',letteringSource:'Bungee',art:'speed',secondary:'#529cbe',group:'electronics',style:'Letras angulares, recortes e linhas de velocidade azuis; referência New Zelek.',tier:'Profissional / estúdio',accent:'#d85a35',lightInk:'#eee9d6',darkInk:'#292a25',rule:'KR + família: E equalização, M mixagem/matriz, X crossover, P potência/pré, H fones, T toca-discos, L link. Sufixos identificam função ou plataforma, sem alterar especificações.'},
-        linholt:{name:'Linholt',reference:'Microgramma',letteringSource:'Audiowide',art:'calibration',secondary:'#d7ae55',group:'electronics',style:'Geometria técnica quadrada com índices de calibração e faixas minerais; referência Microgramma.',tier:'Precisão / utilitário',accent:'#68a6b6',lightInk:'#eee9d6',darkInk:'#292a25',rule:'M medição, G gerador, U interface USB, C conversor, A adaptador. Na linha A, 35 e 63 identificam P2/P10 e R identifica RCA.'},
-        bravora:{name:'Bravora',reference:'Verona',letteringSource:'DM Serif Display',art:'steps',secondary:'#c95663',group:'listening',style:'Serifa expressiva com sombra escura e faixas coloridas em degraus; referência Verona.',tier:'Clássico / musical',accent:'#da963a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'B bookshelf/passiva, A caixa ativa, S subwoofer e H fones. B/O distinguem as grades preta e laranja da mesma série B-30.'},
-        soryn:{name:'Soryn',reference:'Star Avenue',letteringSource:'Righteous',art:'avenue',secondary:'#b33f4a',group:'listening',style:'Letras circulares baixas, sombra deslocada e detalhes em mostarda e coral; referência Star Avenue.',tier:'Doméstico / design',accent:'#dca637',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Form + plataforma. A identifica ativa, C coaxial, S subwoofer e H fone; números distinguem tamanho e posição na linha.'},
-        terevon:{name:'Terevon',reference:'Made Mirage',letteringSource:'DM Serif Display',art:'frame',secondary:'#eee4c8',group:'listening',style:'Serifa de alto contraste com moldura de cantos suaves e filete dourado; referência Made Mirage.',tier:'Referência / premium',accent:'#d3b744',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Reference + plataforma; H identifica fones dinâmicos, P planar e E eletrostática. A numeração ordena plataformas sem representar watts ou preço.'},
-        axiomer:{name:'Axiomer',reference:'New Zelek',letteringSource:'Bungee',art:'signal',secondary:'#58a2bf',group:'listening',style:'Letras industriais angulares e três pistas de sinal inclinadas; referência New Zelek.',tier:'Profissional / monitoramento',accent:'#d4663c',lightInk:'#eee9d6',darkInk:'#292a25',rule:'M monitor, S subwoofer, H fones; o número de dois algarismos identifica o patamar da plataforma.'},
-        dovara:{name:'Dovara',reference:'Newstar',letteringSource:'Changa One',art:'echo',secondary:'#cf4b6b',group:'listening',style:'Letras compactas e robustas com ecos coloridos em coral e verde; referência Newstar.',tier:'Essencial / acessível',accent:'#e7a238',lightInk:'#eee9d6',darkInk:'#292a25',rule:'D + B caixa, S subwoofer ou H fone + plataforma. A linha 10 é essencial; 20–40 ampliam construção e acabamento.'},
+        aurenne:{name:'Aurenne',reference:'ITC Benguiat',letteringSource:'Fraunces',art:'rules',secondary:'#ede3b8',group:'electronics',style:'Serifa clássica condensada entre dois filetes, em creme sobre terracota; referência ITC Benguiat.',tier:'Clássico / hi-fi',accent:'#c9563a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Letra da função + três algarismos de série: R receiver, I integrado, P pré, T toca-discos, D tape deck, H fones, E EQ, M mixer, X crossover, S seletor, A potência.'},
+        veltron:{weight:2.2,name:'Veltron',reference:'Microgramma',letteringSource:'Michroma',art:'tracks',secondary:'#6e88e6',group:'electronics',style:'Caixa baixa larga e quadrada com quatro trilhas curvas em azul, amarelo, vermelho e marrom; referência Microgramma.',tier:'Referência / premium',accent:'#e0482c',lightInk:'#eee9d6',darkInk:'#292a25',rule:'V + plataforma de três algarismos + função: i integrado, p pré, s potência de estado sólido, v válvulas, t toca-discos.'},
+        nexora:{name:'Nexora',reference:'Avant Garde',letteringSource:'Urbanist',art:'parallel',secondary:'#f4ecd2',group:'electronics',style:'Geometria circular de Avant Garde com feixes de linhas paralelas entrando e saindo do nome; referência Avant Garde.',tier:'Hi-fi moderno',accent:'#c8673a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'NX + função + patamar da plataforma: I integrado, P pré, R receiver, S streaming, D disco, T toca-discos, H fones, L link, X seletor.'},
+        korden:{name:'Korden',reference:'New Zelek',letteringSource:'Black Ops One',art:'speed',secondary:'#4b93e0',group:'electronics',style:'Letras angulares com cortes diagonais e faixas azuis de velocidade; referência New Zelek.',tier:'Profissional / estúdio',accent:'#d2492c',lightInk:'#eee9d6',darkInk:'#292a25',rule:'KR + família: E equalização, M mixagem/matriz, X crossover, P potência/pré, H fones, T toca-discos, L link. Sufixos identificam função ou plataforma, sem alterar especificações.'},
+        linholt:{weight:2.2,name:'Linholt',reference:'Microgramma',letteringSource:'Michroma',art:'calibration',secondary:'#d7ae55',group:'electronics',style:'Geometria técnica quadrada com índices de calibração e faixas minerais; referência Microgramma.',tier:'Precisão / utilitário',accent:'#68a6b6',lightInk:'#eee9d6',darkInk:'#292a25',rule:'M medição, G gerador, U interface USB, C conversor, A adaptador. Na linha A, 35 e 63 identificam P2/P10 e R identifica RCA.'},
+        bravora:{name:'Bravora',reference:'Verona',letteringSource:'Fraunces',art:'steps',secondary:'#c95663',group:'listening',style:'Serifa macia e encorpada, branca com contorno e sombra pretos, sobre degraus do arco-íris; referência Verona.',tier:'Clássico / musical',accent:'#da963a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'B bookshelf/passiva, A caixa ativa, S subwoofer e H fones. B/O distinguem as grades preta e laranja da mesma série B-30.'},
+        soryn:{weight:.8,name:'Soryn',reference:'Star Avenue',letteringSource:'Comfortaa',art:'avenue',secondary:'#d8352e',group:'listening',style:'Caixa baixa circular com sombra marrom deslocada, repetida em amarelo, vermelho, azul e verde; referência Star Avenue.',tier:'Doméstico / design',accent:'#f0b83a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Form + plataforma. A identifica ativa, C coaxial, S subwoofer e H fone; números distinguem tamanho e posição na linha.'},
+        terevon:{name:'Terevon',reference:'Mirage',letteringSource:'Fraunces',art:'frame',secondary:'#eee4c8',group:'listening',style:'Serifa robusta de terminais redondos dentro de um colchete arredondado amarelo; referência Mirage.',tier:'Referência / premium',accent:'#e8cf3a',lightInk:'#eee9d6',darkInk:'#292a25',rule:'Reference + plataforma; H identifica fones dinâmicos, P planar e E eletrostática. A numeração ordena plataformas sem representar watts ou preço.'},
+        axiomer:{name:'Axiomer',reference:'Garamond Condensed',letteringSource:'EB Garamond',art:'shadow',secondary:'#ffffff',group:'listening',style:'Garamond condensada em branco com sombra preta dura, sobre azul; referência Garamond Condensed.',tier:'Profissional / monitoramento',accent:'#3a8ad8',lightInk:'#eee9d6',darkInk:'#292a25',rule:'M monitor, S subwoofer, H fones; o número de dois algarismos identifica o patamar da plataforma.'},
+        dovara:{name:'Dovara',reference:'Newstar',letteringSource:'Lilita One',art:'echo',secondary:'#e04fb8',group:'listening',style:'Caixa alta robusta em laranja com contorno escuro e ecos menores em magenta, menta e ferrugem; referência Newstar.',tier:'Essencial / acessível',accent:'#e9a540',lightInk:'#eee9d6',darkInk:'#292a25',rule:'D + B caixa, S subwoofer ou H fone + plataforma. A linha 10 é essencial; 20–40 ampliam construção e acabamento.'},
     }).map(([id,brand])=>[id,Object.freeze({...brand,id,mark:lettering[id].compactPath})])));
     const families=Object.freeze({
         aurenne:{axis:'center',zones:['header-center','footer-center'],margin:24,keyRadius:2,description:'Assinatura central, latão champagne, madeira e comandos com aro marfim.'},
@@ -44,29 +44,74 @@
     const name=(type,role)=>{const p=get(type);if(role&&unprinted(type))return role;return p?`${p.manufacturer.name} ${p.model}${role?' · '+role:''}`:role||type;};
     const productNames=new Set(Object.keys(products).map(type=>name(type)));
     const splitName=value=>{const at=value.indexOf(' · ');return at>0&&productNames.has(value.slice(0,at))?{product:value.slice(0,at),role:value.slice(at+3)}:null;};
-    // Outlined letters are shaped from vendored OFL fonts. Reference names
-    // describe the supplied artwork; runtime rendering never substitutes fonts.
+    // Outlined letters are shaped from vendored OFL fonts that stand in for the
+    // reference typefaces; runtime rendering never substitutes or loads fonts.
+    // The full logo repeats each reference's composition (echoes, rules,
+    // tracks, stripes, frame, shadows); printing on a front is the lettering alone.
+    const DARK='#2a1d16';
     function logo(id,markOnly=false,simple=false){
         const b=brands[id];if(!b)return '';
-        const path=lettering[id].path;
-        const stripe=(d,color,width=2)=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+        const data=lettering[id],path=data.path,[bx,by,bw,bh]=data.bounds,right=bx+bw,bottom=by+bh,mid=bx+bw/2;
         const accent='var(--brand-color-1,currentColor)',secondary='var(--brand-color-2,currentColor)';
-        const shadow=`<path d="${path}" fill="var(--brand-shadow,#141819)" opacity=".55" transform="translate(1.3 1.8)"/>`;
-        let art='';
-        if(b.art==='script')art=stripe('M57 41Q102 43 150 40H226',accent,2.2);
-        if(b.art==='orbit')art=['#d45a35','#e2b24b','#6b8dc9'].map((c,i)=>stripe(`M59 ${37+i*3}H${210-i*3}Q${233-i*3} ${37+i*3} ${233-i*3} 47`,c,1.5)).join('');
-        if(b.art==='parallel')art=[0,1,2,3,4].map(i=>stripe(`M57 ${37+i*2}H226`,accent,.9)).join('');
-        if(b.art==='speed')art=[0,1,2].map(i=>stripe(`M${157+i*4} ${38+i*3}H232`,secondary,1.5)).join('');
-        if(b.art==='calibration')art=stripe('M57 39H226',accent,1.6)+stripe('M57 44H185',secondary,1.5)+stripe('M218 42v4m5-4v4m5-4v4',accent,1);
-        if(b.art==='steps')art=['#d45a35','#d6ac46','#6a9f75','#6a9eb6','#8573ac'].map((c,i)=>`<path d="M${57+i*31} ${37+i*1.5}h34v2h-34Z" fill="${c}"/>`).join('');
-        if(b.art==='avenue')art=stripe('M60 41h165',accent,2.4)+stripe('M65 45h165',secondary,1.6);
-        if(b.art==='frame')art='<rect x="50" y="1" width="186" height="45" rx="9" fill="none" stroke="'+accent+'" stroke-width="1.2"/>';
-        if(b.art==='signal')art=[0,1,2].map(i=>stripe(`M${61+i*45} 44l8-7h31`,secondary,2)).join('');
-        if(b.art==='echo')art=`<path d="${path}" fill="${secondary}" transform="translate(0 7)" opacity=".8"/><path d="${path}" fill="${accent}" transform="translate(0 3.5)"/>`;
-        const data=lettering[id];
-        const viewBox=markOnly?'0 0 48 39':simple?data.bounds.join(' '):'45 0 195 48';
-        const content=markOnly?`<path d="${data.compactPath}" fill="currentColor"/>`:(simple?'':art+shadow)+`<path class="brand-wordmark" d="${path}" fill="currentColor" stroke="currentColor" stroke-width="${b.art==='orbit'||b.art==='calibration'?.45:0}" stroke-linejoin="round"/>`;
-        return `<svg class="equipment-brand-logo" data-wordmark="${b.name.toUpperCase()}" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${content}</svg>`;
+        const line=(x1,y1,x2,y2,color,width)=>`<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}H${x2.toFixed(2)}" stroke="${color}" stroke-width="${width}" fill="none"/>`;
+        const word=(fill,extra='')=>`<path class="brand-wordmark" d="${path}" fill="${fill}" ${extra} stroke-linejoin="round"/>`;
+        const outlined=(fill,width=1.3)=>word(fill,`stroke="${DARK}" stroke-width="${width}" paint-order="stroke"`);
+        const weight=b.weight||0;
+        if(markOnly||simple){
+            const viewBox=markOnly?'0 0 48 39':data.bounds.join(' ');
+            const content=`<path ${markOnly?'':'class="brand-wordmark" '}d="${markOnly?data.compactPath:path}" fill="currentColor" stroke="currentColor" stroke-width="${weight}" stroke-linejoin="round"/>`;
+            return `<svg class="equipment-brand-logo" data-wordmark="${b.name.toUpperCase()}" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${content}</svg>`;
+        }
+        let box=[bx-6,by-6,bw+12,bh+12],content='';
+        const bold=`stroke="currentColor" stroke-width="${weight}"`;
+        if(b.art==='rules'){
+            // ITC Benguiat: a short rule over the name and a full rule under it.
+            content=line(mid-bw*.3,by-3.2,mid+bw*.3,by-3.2,'currentColor',1.4)+word('currentColor')+line(bx,bottom+3.2,right,bottom+3.2,'currentColor',1.4);
+        }else if(b.art==='tracks'){
+            // Microgramma: four coloured tracks leave the name at x-height and bend down to the baseline.
+            const colors=['#6e88e6','#f0c64c','#e0482c','#9b4a22'],widths=[2.4,2.4,2.4,.9],top=by+bh*.32,step=3,turn=right+bh*.55;
+            content=colors.map((color,i)=>{const y=top+(3-i)*step,r=bh*.12+i*step;return `<path d="M${(right+2).toFixed(2)} ${y.toFixed(2)}H${turn.toFixed(2)}A${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(turn+r).toFixed(2)} ${(y+r).toFixed(2)}V${bottom.toFixed(2)}" fill="none" stroke="${color}" stroke-width="${widths[i]}"/>`;}).reverse().join('')+word('currentColor',bold);
+            box=[bx-4,by-4,bw+bh*.67+18,bh+8];
+        }else if(b.art==='calibration'){
+            content=line(bx,bottom+3,right,bottom+3,accent,1.4)+line(bx,bottom+6.5,bx+bw*.7,bottom+6.5,secondary,1.4)+`<path d="M${right-14} ${bottom+5}v4m5-4v4m5-4v4m5-4v4" stroke="${accent}" stroke-width="1"/>`+word('currentColor',bold);
+            box=[bx-4,by-4,bw+8,bh+16];
+        }else if(b.art==='parallel'){
+            // Avant Garde: parallel lines enter from the left low and leave to the right high.
+            const n=5,gap=bh*.45/(n-.5);
+            for(let i=0;i<n;i++){content+=line(bx-30,by+bh*.55+i*gap,bx-4,by+bh*.55+i*gap,'currentColor',gap*.55);content+=line(right+4,by+i*gap+.5,right+30,by+i*gap+.5,'currentColor',gap*.55);}
+            content+=word('currentColor');box=[bx-32,by-4,bw+64,bh+8];
+        }else if(b.art==='speed'){
+            // New Zelek: thin blue stripes trail the name behind a slanted edge.
+            const n=10,gap=bh/n;
+            for(let i=0;i<n;i++){const y=by+gap*(i+.5);content+=line(right+2+(n-1-i)*1.4,y,right+44,y,secondary,gap*.45);}
+            content+=word('currentColor');box=[bx-4,by-4,bw+52,bh+8];
+        }else if(b.art==='steps'){
+            // Verona: light letters with a dark outline and shadow over rainbow steps.
+            const colors=['#e04a2a','#e8a83a','#42b84a','#3aa9c8','#3f56d8','#9b52d6'],w=bw/4.6;
+            content=colors.map((color,i)=>`<rect x="${(bx-8+i*w*.76).toFixed(2)}" y="${(bottom-5+i*3.1).toFixed(2)}" width="${w.toFixed(2)}" height="2.4" fill="${color}" stroke="${DARK}" stroke-width=".7"/>`).join('');
+            content+=`<path d="${path}" fill="${DARK}" transform="translate(1.6 1.8)"/>`+outlined('#fbf6e6',1.4);
+            box=[bx-10,by-4,bw+16,bh+24];
+        }else if(b.art==='avenue'){
+            // Star Avenue: rounded colour lettering with a dark offset shadow, repeated in bands.
+            const colors=['#f0b83a','#d8352e','#4a90d8','#4aa848'];
+            content=colors.map((color,i)=>{const t=`translate(0 ${i*bh*.92}) `;return `<g transform="${t}"><path d="${path}" fill="${DARK}" stroke="${DARK}" stroke-width="${weight}" transform="translate(1.6 1.6)"/><path ${i?'':'class="brand-wordmark" '}d="${path}" fill="${color}" stroke="${color}" stroke-width="${weight}" stroke-linejoin="round"/></g>`;}).join('');
+            box=[bx-4,by-4,bw+10,bh*3.76+10];
+        }else if(b.art==='frame'){
+            // Mirage: a rounded bracket under the name, open where the letters rise out of it.
+            const r=4,top=by+bh*.42,x0=bx-5,x1=right+5,y1=bottom+4;
+            content=`<path d="M${(bx+bw*.38).toFixed(2)} ${top.toFixed(2)}H${x0+r}A${r} ${r} 0 0 0 ${x0} ${top+r}V${y1-r}A${r} ${r} 0 0 0 ${x0+r} ${y1}H${x1-r}A${r} ${r} 0 0 0 ${x1} ${y1-r}V${top.toFixed(2)}" fill="none" stroke="${accent}" stroke-width="1.4"/>`+word(accent);
+            box=[bx-8,by-4,bw+16,bh+12];
+        }else if(b.art==='shadow'){
+            // Garamond Condensed: white lettering with a hard dark shadow.
+            content=`<path d="${path}" fill="${DARK}" transform="translate(1.4 1.6)"/>`+word('#ffffff',`stroke="${DARK}" stroke-width=".5"`);
+            box=[bx-4,by-4,bw+10,bh+10];
+        }else if(b.art==='echo'){
+            // Newstar: smaller outlined echoes stacked below the name.
+            const echoes=[[.46,1.42,'#d9622e'],[.6,1.04,'#5fe3a6'],[.78,.6,'#e04fb8']];
+            content=echoes.map(([scale,down,color])=>`<g transform="translate(${(mid*(1-scale)).toFixed(2)} ${(by*(1-scale)+bh*down).toFixed(2)}) scale(${scale})"><path d="${path}" fill="${color}" stroke="${DARK}" stroke-width="${(1.3/scale).toFixed(2)}" paint-order="stroke" stroke-linejoin="round"/></g>`).join('')+outlined(accent,1.3);
+            box=[bx-4,by-4,bw+8,bh*1.9+10];
+        }else content=word('currentColor',bold);
+        return `<svg class="equipment-brand-logo" data-wordmark="${b.name.toUpperCase()}" viewBox="${box.map(value=>+value.toFixed(2)).join(' ')}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${content}</svg>`;
     }
     const paleFronts=new Set(['headphoneAmp','powerValve','turntableVintage','turntableLinear','receiver','integratedSilver','integratedUtility','preClassic','tapeDeck','eqVintage','mixerVintage','crossoverVintage','powerVintage','rcaSwitchVintage','rcaMatrixVintage','speakerSwitchVintage','signalGeneratorVintage','benchMeterVintage','preReference','preControl','prePrecision','powerBias','audioInterface4','turntableDirect','turntableBelt','spkActiveCompact','floorCoax','shelfTop','hpKubaDisco2']);
     const brassFronts=new Set(['integratedSilver','integratedUtility','preClassic','headphoneAmp','eqVintage','mixerVintage','crossoverVintage','powerVintage','rcaSwitchVintage','rcaMatrixVintage','speakerSwitchVintage']);

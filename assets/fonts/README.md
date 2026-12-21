@@ -11,4 +11,4 @@ These fonts are distributed under the **SIL Open Font License 1.1**, which permi
 
 The original, unmodified files come from Google Fonts. They load locally through `@font-face` in [`styles/app.css`](../../styles/app.css), so these four families do not depend on an external font service. The general application interface uses a separate typeface.
 
-See `brand-identities/README.md` for the six OFL lettering sources used to generate the outlined manufacturer identities. They are build inputs and are not loaded as browser fonts.
+See `brand-identities/README.md` for the seven OFL lettering sources used to generate the outlined manufacturer identities. They are build inputs and are not loaded as browser fonts.

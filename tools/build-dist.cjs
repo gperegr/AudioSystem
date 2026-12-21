@@ -10,12 +10,13 @@ const esbuild=require('esbuild');
 const root=path.join(__dirname,'..');
 const out=path.join(root,'dist');
 // Everything the page can request at run time. Tests, tools and docs stay out of the build.
+// The brand-identity fonts are only inputs to tools/build-brand-lettering.py; logos ship as SVG paths.
 const publish=['index.html','manifest.webmanifest','service-worker.js','script.js','assets','src','styles','standalone'];
 
 fs.rmSync(out,{recursive:true,force:true});
 for(const entry of publish){
     const from=path.join(root,entry);
-    if(fs.existsSync(from))fs.cpSync(from,path.join(out,entry),{recursive:true,filter:source=>path.basename(source)!=='.DS_Store'&&!source.endsWith('.md')});
+    if(fs.existsSync(from))fs.cpSync(from,path.join(out,entry),{recursive:true,filter:source=>path.basename(source)!=='.DS_Store'&&!source.endsWith('.md')&&!source.includes(path.join('fonts','brand-identities'))});
 }
 
 const hashed=new Map();

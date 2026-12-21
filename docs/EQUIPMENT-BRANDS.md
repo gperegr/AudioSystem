@@ -8,11 +8,11 @@ Os códigos internos permanecem estáveis para abrir projetos antigos. Marca e m
 
 ## Aurenne
 
-Eletrônica · Clássico / hi-fi. Assinatura cursiva cremosa com sublinhado longo e sombra vinho; referência Harlow Solid.
+Eletrônica · Clássico / hi-fi. Serifa clássica condensada entre dois filetes, em creme sobre terracota; referência ITC Benguiat.
 
-Referência visual: **Harlow Solid**. Base vetorial OFL: **Pacifico**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **ITC Benguiat**. Base vetorial OFL: **Fraunces**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [aurenne.svg](../assets/brands/aurenne.svg) · [Lettering](../assets/brands/aurenne-wordmark.svg) · [Assinatura compacta](../assets/brands/aurenne-compact.svg). Paleta: #de7b52, #292a25, #eee9d6.
+Logo completo: [aurenne.svg](../assets/brands/aurenne.svg) · [Lettering](../assets/brands/aurenne-wordmark.svg) · [Assinatura compacta](../assets/brands/aurenne-compact.svg). Paleta: #c9563a, #292a25, #eee9d6.
 
 Projeto da linha: Assinatura central, latão champagne, madeira e comandos com aro marfim.
 
@@ -40,11 +40,11 @@ Nomenclatura: Letra da função + três algarismos de série: R receiver, I inte
 
 ## Veltron
 
-Eletrônica · Referência / premium. Letras quadradas largas e trilhas curvas em vermelho, amarelo e azul; referência Microgramma.
+Eletrônica · Referência / premium. Caixa baixa larga e quadrada com quatro trilhas curvas em azul, amarelo, vermelho e marrom; referência Microgramma.
 
-Referência visual: **Microgramma**. Base vetorial OFL: **Audiowide**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Microgramma**. Base vetorial OFL: **Michroma**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [veltron.svg](../assets/brands/veltron.svg) · [Lettering](../assets/brands/veltron-wordmark.svg) · [Assinatura compacta](../assets/brands/veltron-compact.svg). Paleta: #e9a62d, #292a25, #eee9d6.
+Logo completo: [veltron.svg](../assets/brands/veltron.svg) · [Lettering](../assets/brands/veltron-wordmark.svg) · [Assinatura compacta](../assets/brands/veltron-compact.svg). Paleta: #e0482c, #292a25, #eee9d6.
 
 Projeto da linha: Marca à esquerda, vidro fumê, alumínio usinado e comandos cromados.
 
@@ -61,11 +61,11 @@ Nomenclatura: V + plataforma de três algarismos + função: i integrado, p pré
 
 ## Nexora
 
-Eletrônica · Hi-fi moderno. Geometria circular em caixa baixa e cinco linhas paralelas; referência Avant Garde.
+Eletrônica · Hi-fi moderno. Geometria circular de Avant Garde com feixes de linhas paralelas entrando e saindo do nome; referência Avant Garde.
 
-Referência visual: **Avant Garde**. Base vetorial OFL: **Righteous**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Avant Garde**. Base vetorial OFL: **Urbanist**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [nexora.svg](../assets/brands/nexora.svg) · [Lettering](../assets/brands/nexora-wordmark.svg) · [Assinatura compacta](../assets/brands/nexora-compact.svg). Paleta: #d55b2b, #292a25, #eee9d6.
+Logo completo: [nexora.svg](../assets/brands/nexora.svg) · [Lettering](../assets/brands/nexora-wordmark.svg) · [Assinatura compacta](../assets/brands/nexora-compact.svg). Paleta: #c8673a, #292a25, #eee9d6.
 
 Projeto da linha: Masthead à esquerda, grafite com filete cobre e teclas baixas arredondadas.
 
@@ -89,11 +89,11 @@ Nomenclatura: NX + função + patamar da plataforma: I integrado, P pré, R rece
 
 ## Korden
 
-Eletrônica · Profissional / estúdio. Letras angulares, recortes e linhas de velocidade azuis; referência New Zelek.
+Eletrônica · Profissional / estúdio. Letras angulares com cortes diagonais e faixas azuis de velocidade; referência New Zelek.
 
-Referência visual: **New Zelek**. Base vetorial OFL: **Bungee**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **New Zelek**. Base vetorial OFL: **Black Ops One**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [korden.svg](../assets/brands/korden.svg) · [Lettering](../assets/brands/korden-wordmark.svg) · [Assinatura compacta](../assets/brands/korden-compact.svg). Paleta: #d85a35, #292a25, #eee9d6.
+Logo completo: [korden.svg](../assets/brands/korden.svg) · [Lettering](../assets/brands/korden-wordmark.svg) · [Assinatura compacta](../assets/brands/korden-compact.svg). Paleta: #d2492c, #292a25, #eee9d6.
 
 Projeto da linha: Faixa de identificação superior esquerda, rack de cantos retos e teclas técnicas.
 
@@ -118,7 +118,7 @@ Nomenclatura: KR + família: E equalização, M mixagem/matriz, X crossover, P p
 
 Eletrônica · Precisão / utilitário. Geometria técnica quadrada com índices de calibração e faixas minerais; referência Microgramma.
 
-Referência visual: **Microgramma**. Base vetorial OFL: **Audiowide**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Microgramma**. Base vetorial OFL: **Michroma**; letras convertidas em curvas, sem fontes remotas.
 
 Logo completo: [linholt.svg](../assets/brands/linholt.svg) · [Lettering](../assets/brands/linholt-wordmark.svg) · [Assinatura compacta](../assets/brands/linholt-compact.svg). Paleta: #68a6b6, #292a25, #eee9d6.
 
@@ -147,9 +147,9 @@ Nomenclatura: M medição, G gerador, U interface USB, C conversor, A adaptador.
 
 ## Bravora
 
-Caixas e fones · Clássico / musical. Serifa expressiva com sombra escura e faixas coloridas em degraus; referência Verona.
+Caixas e fones · Clássico / musical. Serifa macia e encorpada, branca com contorno e sombra pretos, sobre degraus do arco-íris; referência Verona.
 
-Referência visual: **Verona**. Base vetorial OFL: **DM Serif Display**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Verona**. Base vetorial OFL: **Fraunces**; letras convertidas em curvas, sem fontes remotas.
 
 Logo completo: [bravora.svg](../assets/brands/bravora.svg) · [Lettering](../assets/brands/bravora-wordmark.svg) · [Assinatura compacta](../assets/brands/bravora-compact.svg). Paleta: #da963a, #292a25, #eee9d6.
 
@@ -170,11 +170,11 @@ Nomenclatura: B bookshelf/passiva, A caixa ativa, S subwoofer e H fones. B/O dis
 
 ## Soryn
 
-Caixas e fones · Doméstico / design. Letras circulares baixas, sombra deslocada e detalhes em mostarda e coral; referência Star Avenue.
+Caixas e fones · Doméstico / design. Caixa baixa circular com sombra marrom deslocada, repetida em amarelo, vermelho, azul e verde; referência Star Avenue.
 
-Referência visual: **Star Avenue**. Base vetorial OFL: **Righteous**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Star Avenue**. Base vetorial OFL: **Comfortaa**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [soryn.svg](../assets/brands/soryn.svg) · [Lettering](../assets/brands/soryn-wordmark.svg) · [Assinatura compacta](../assets/brands/soryn-compact.svg). Paleta: #dca637, #292a25, #eee9d6.
+Logo completo: [soryn.svg](../assets/brands/soryn.svg) · [Lettering](../assets/brands/soryn-wordmark.svg) · [Assinatura compacta](../assets/brands/soryn-compact.svg). Paleta: #f0b83a, #292a25, #eee9d6.
 
 Projeto da linha: Assinatura centrada, cantos suaves e controles de acabamento acetinado.
 
@@ -191,11 +191,11 @@ Nomenclatura: Form + plataforma. A identifica ativa, C coaxial, S subwoofer e H 
 
 ## Terevon
 
-Caixas e fones · Referência / premium. Serifa de alto contraste com moldura de cantos suaves e filete dourado; referência Made Mirage.
+Caixas e fones · Referência / premium. Serifa robusta de terminais redondos dentro de um colchete arredondado amarelo; referência Mirage.
 
-Referência visual: **Made Mirage**. Base vetorial OFL: **DM Serif Display**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Mirage**. Base vetorial OFL: **Fraunces**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [terevon.svg](../assets/brands/terevon.svg) · [Lettering](../assets/brands/terevon-wordmark.svg) · [Assinatura compacta](../assets/brands/terevon-compact.svg). Paleta: #d3b744, #292a25, #eee9d6.
+Logo completo: [terevon.svg](../assets/brands/terevon.svg) · [Lettering](../assets/brands/terevon-wordmark.svg) · [Assinatura compacta](../assets/brands/terevon-compact.svg). Paleta: #e8cf3a, #292a25, #eee9d6.
 
 Projeto da linha: Assinatura central de pequeno porte, aros prateados e painéis de linhas sóbrias.
 
@@ -213,11 +213,11 @@ Nomenclatura: Reference + plataforma; H identifica fones dinâmicos, P planar e 
 
 ## Axiomer
 
-Caixas e fones · Profissional / monitoramento. Letras industriais angulares e três pistas de sinal inclinadas; referência New Zelek.
+Caixas e fones · Profissional / monitoramento. Garamond condensada em branco com sombra preta dura, sobre azul; referência Garamond Condensed.
 
-Referência visual: **New Zelek**. Base vetorial OFL: **Bungee**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Garamond Condensed**. Base vetorial OFL: **EB Garamond**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [axiomer.svg](../assets/brands/axiomer.svg) · [Lettering](../assets/brands/axiomer-wordmark.svg) · [Assinatura compacta](../assets/brands/axiomer-compact.svg). Paleta: #d4663c, #292a25, #eee9d6.
+Logo completo: [axiomer.svg](../assets/brands/axiomer.svg) · [Lettering](../assets/brands/axiomer-wordmark.svg) · [Assinatura compacta](../assets/brands/axiomer-compact.svg). Paleta: #3a8ad8, #292a25, #eee9d6.
 
 Projeto da linha: Marca central acima dos controles, baffle grafite e pequenos índices em cobre.
 
@@ -233,11 +233,11 @@ Nomenclatura: M monitor, S subwoofer, H fones; o número de dois algarismos iden
 
 ## Dovara
 
-Caixas e fones · Essencial / acessível. Letras compactas e robustas com ecos coloridos em coral e verde; referência Newstar.
+Caixas e fones · Essencial / acessível. Caixa alta robusta em laranja com contorno escuro e ecos menores em magenta, menta e ferrugem; referência Newstar.
 
-Referência visual: **Newstar**. Base vetorial OFL: **Changa One**; letras convertidas em curvas, sem fontes remotas.
+Referência visual: **Newstar**. Base vetorial OFL: **Lilita One**; letras convertidas em curvas, sem fontes remotas.
 
-Logo completo: [dovara.svg](../assets/brands/dovara.svg) · [Lettering](../assets/brands/dovara-wordmark.svg) · [Assinatura compacta](../assets/brands/dovara-compact.svg). Paleta: #e7a238, #292a25, #eee9d6.
+Logo completo: [dovara.svg](../assets/brands/dovara.svg) · [Lettering](../assets/brands/dovara-wordmark.svg) · [Assinatura compacta](../assets/brands/dovara-compact.svg). Paleta: #e9a540, #292a25, #eee9d6.
 
 Projeto da linha: Assinatura no lado esquerdo, contornos simples e comandos de borracha escura.
 
