@@ -17,10 +17,14 @@ All notable changes to Audio Lab are listed here. The format follows [Keep a Cha
 - The home menu shows the room behind it, drifting slowly, or the saved setup live when there is one.
 
 ### Changed
+- The published site is now the production build (`dist/`), and it is updated only after every CI job passes.
 - Changing the time of day cross-fades the light over about two seconds instead of switching at once.
 - The ten fictional brands have new lettering and logos modelled on retro type specimens: Aurenne (ITC Benguiat, between rules), Veltron and Linholt (Microgramma), Nexora (Avant Garde, parallel lines), Korden (New Zelek, speed stripes), Bravora (Verona, rainbow steps), Soryn (Star Avenue, coloured bands), Terevon (Mirage, rounded bracket), Axiomer (Garamond Condensed, hard shadow) and Dovara (Newstar, stacked echoes). Fronts print the new lettering; the full logos appear in the brand book (`assets/brands/index.html`).
 - Zoom, fit, undo and the other canvas tools float in a pill over the canvas, leaving the top bar to the brand and project actions.
 - Analogue meter needles fall back more slowly (fast attack, slow release).
+
+### Fixed
+- Brushed-metal and wood-grain textures on several devices and furniture did not load on the published site, because it is served from a subpath.
 
 ## [1.1.0] - 2026-12-14
 

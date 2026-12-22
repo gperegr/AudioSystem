@@ -102,3 +102,7 @@ The two turntable browser tests share `turntable-geometry.helpers.cjs`: they com
 ## Physical scale
 
 `physical-scale.test.cjs` keeps `src/modules/physical-scale.js` complete for the inventory and checks the record size against the stylesheet. The contract suite compares each model's rendered size with its catalogue entry.
+
+## Production build
+
+`npm run test:dist` (after `npm run build`) serves `dist/` under `/AudioSystem/`, as GitHub Pages does. It opens the showcase, checks that sound reaches the output, runs the robustness and language suites against the build, and fails if the app requests a file that `dist/` does not contain. CI runs it on the build that it publishes.

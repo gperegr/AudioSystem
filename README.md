@@ -186,13 +186,14 @@ npm run check              # script.js matches src/app/
 npm run test:unit          # Node tests, no browser
 npm run test:browser       # every Playwright suite (performance runs separately: npm run test:perf)
 npm run build              # dist/: minified scripts and styles with content-hashed names
+npm run test:dist          # dist/ in a browser, under a subpath as on GitHub Pages (build first)
 ```
 
-`node tools/run-tests.cjs browser turntable` runs only the suites whose names contain a word. Browser suites serve the repository themselves; set `TEST_BASE_URL` to test a running server, or `CHROMIUM_PATH` to use another Chromium. GitHub Actions runs the build check, unit tests, the production build and the browser suites on every push to `main` and on pull requests (`.github/workflows/ci.yml`).
+`node tools/run-tests.cjs browser turntable` runs only the suites whose names contain a word. Browser suites serve the repository themselves; set `TEST_BASE_URL` to test a running server, or `CHROMIUM_PATH` to use another Chromium. GitHub Actions runs the build check, unit tests, the production build and the browser suites on every push to `main` and on pull requests (`.github/workflows/ci.yml`). It also opens the production build in a browser; on `main`, when every job passes, it publishes that same build to GitHub Pages.
 
-Publish the contents of `dist/`: hashed file names let browsers cache scripts and styles indefinitely while still picking up each release. The service worker (`service-worker.js`) keeps the app usable offline after the first visit; it registers on HTTPS and on `localhost`/`127.0.0.1`. Uncaught errors appear as a short notice in the corner instead of failing silently (`src/modules/error-reporter.js`).
+The site is the contents of `dist/`: hashed file names let browsers cache scripts and styles indefinitely while still picking up each release. The service worker (`service-worker.js`) keeps the app usable offline after the first visit; it registers on HTTPS and on `localhost`/`127.0.0.1`. Uncaught errors appear as a short notice in the corner instead of failing silently (`src/modules/error-reporter.js`).
 
-Application code is split by responsibility in [`src/app/`](src/app/README.md); supporting modules are in [`src/modules/`](src/modules/README.md), translations in [`src/i18n/`](src/i18n/README.md), and styles in [`styles/`](styles/README.md). After editing a section under `src/app/`, regenerate `script.js` with `node tools/build-script.cjs`. The app and hosting continue to load this classic entry point from the repository root beside `index.html`.
+Application code is split by responsibility in [`src/app/`](src/app/README.md); supporting modules are in [`src/modules/`](src/modules/README.md), translations in [`src/i18n/`](src/i18n/README.md), and styles in [`styles/`](styles/README.md). After editing a section under `src/app/`, regenerate `script.js` with `node tools/build-script.cjs`. Opening the repository directly loads this classic entry point from the root beside `index.html`; the published site loads its minified copy from `dist/`.
 
 Tailwind utility classes are compiled ahead of time into [`styles/tailwind.css`](styles/tailwind.css); the browser no longer runs the Tailwind Play CDN compiler. After adding or changing a utility class in `index.html` or `src/`, rebuild it (this step needs npm):
 
