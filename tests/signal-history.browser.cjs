@@ -44,11 +44,16 @@ const root=path.resolve(__dirname,'..');
         assert.match(await panel.innerText(),/Signal history/);
         assert(!/Histórico|Entrada|Saída|Saturação/.test(await panel.innerText()));
         await page.evaluate(()=>__signal.toggleDevicePower(__signal.appState.project.devices['history-amp']));
-        await panel.scrollIntoViewIfNeeded();await panel.locator('summary').click();
-        await page.waitForFunction(()=>document.querySelector('.signal-history-device [data-direction=out]')?.dataset.state==='silent');
-        assert.equal(await panel.locator('.signal-history-device').first().locator('[data-direction=in]').getAttribute('data-state'),'signal','an unpowered amp still has an incoming signal');
+        // The rebuilt properties panel keeps the history expanded: clicking its summary here would close it.
+        assert(await panel.evaluate(el=>el.open),'history stays expanded after a power change');
+        await panel.scrollIntoViewIfNeeded();
+        // An unpowered amp is silent at its output but still has an incoming signal. New taps may read silence at first.
+        await page.waitForFunction(()=>{
+            const state=direction=>document.querySelector(`.signal-history-device [data-direction=${direction}]`)?.dataset.state;
+            return state('out')==='silent'&&state('in')==='signal';
+        });
         await page.evaluate(()=>__signal.toggleDevicePower(__signal.appState.project.devices['history-amp']));
-        await panel.scrollIntoViewIfNeeded();await panel.locator('summary').click();
+        await panel.scrollIntoViewIfNeeded();
         // Attenuating a real incoming tone produces a low-level indication.
         await page.evaluate(()=>__signal.gain.gain.value=.003);
         await page.waitForFunction(()=>[...document.querySelectorAll('.signal-history-reading')].some(row=>row.dataset.state==='low'));
