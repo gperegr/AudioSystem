@@ -27,13 +27,19 @@ const root=path.resolve(__dirname,'..');
         await page.getByRole('button',{name:'Agora não',exact:true}).click();
         await page.evaluate(()=>{__signal.createDevice('spkElectrostatic',200,200,'palette-speaker');__signal.createDevice('benchMeter',500,200,'palette-meter');__signal.selectDevice('palette-speaker');});
         const samples=[];
+        // On a busy machine the palette's color transitions outlast a fixed wait, and contrast measured halfway is wrong.
+        // Transitions of inherited colors can start new ones in descendants, so repeat until none is running.
+        const settled=()=>page.evaluate(async()=>{
+            const running=()=>document.getAnimations().filter(animation=>animation instanceof CSSTransition&&/color|shadow/.test(animation.transitionProperty)&&animation.playState==='running');
+            for(let list;(list=running()).length;)await Promise.all(list.map(animation=>animation.finished.catch(()=>{})));
+        });
         for(const theme of ['light','sepia','graphite','midnight','scene']){
             const scenes=theme==='scene'?['studioIllustrated','listeningIllustrated','loftIllustrated']:['studioIllustrated'];
             const times=theme==='scene'?['dawn','dusk','night']:['dusk'];
             for(const scene of scenes)for(const time of times){
                 await page.evaluate(({theme,scene,time})=>{__signal.setCanvasTheme(theme);__signal.setCanvasBackdrop(scene);__signal.setCanvasTime(time);},{theme,scene,time});
                 await page.mouse.move(1570,1060);await page.waitForTimeout(500);
-                await page.locator('#app-topbar').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished.catch(()=>{}))));
+                await settled();
                 const sample=await page.evaluate(()=>{
                     const rgb=s=>s.startsWith('#')?s.slice(1).match(/../g).map(value=>parseInt(value,16)):s.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number),lum=c=>{const values=rgb(c).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;});return .2126*values[0]+.7152*values[1]+.0722*values[2];};
                     const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
@@ -49,7 +55,7 @@ const root=path.resolve(__dirname,'..');
                     document.querySelector('.app-settings').open=true;
                     document.querySelectorAll('.app-settings-content .settings-group').forEach(group=>group.open=true);
                 });
-                await page.waitForTimeout(500);
+                await page.waitForTimeout(500);await settled();
                 const controls=await page.evaluate(()=>{
                     const color=el=>getComputedStyle(el);
                     const visible=el=>!!el.getClientRects().length;
