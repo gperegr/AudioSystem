@@ -13,6 +13,7 @@
     "test": "npm run check && npm run lint && npm run test:unit && npm run test:browser",
     "test:unit": "node tools/run-tests.cjs unit",
     "test:browser": "node tools/run-tests.cjs browser",
+    "test:dist": "node tests/production-build.cjs",
     "test:perf": "node tests/performance.browser.cjs",
     "serve": "node tools/serve.cjs"
   },

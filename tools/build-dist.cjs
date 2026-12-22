@@ -19,6 +19,19 @@ for(const entry of publish){
     if(fs.existsSync(from))fs.cpSync(from,path.join(out,entry),{recursive:true,filter:source=>path.basename(source)!=='.DS_Store'&&!source.endsWith('.md')&&!source.includes(path.join('fonts','brand-identities'))});
 }
 
+// Browsers resolve a relative url() held in a custom property from the stylesheet that uses the variable, not from the
+// one that declares it. styles/app.css would then ask for ../../assets, which is outside the project on a site served
+// from a subpath (GitHub Pages). Write the texture's own path, relative to each stylesheet, in place of the variable.
+const textures=new Map();
+for(const file of fs.readdirSync(path.join(root,'styles'),{recursive:true}).filter(name=>name.endsWith('.css'))){
+    const sheet=path.join('styles',file);
+    for(const [,name,url] of fs.readFileSync(path.join(root,sheet),'utf8').matchAll(/(--[\w-]+)\s*:\s*url\(['"]?(\.[^'")]+)['"]?\)\s*[;}]/g)){
+        if(textures.has(name))throw new Error(`${name} is declared more than once: its url() cannot be written in place`);
+        textures.set(name,path.join(path.dirname(sheet),url));
+    }
+}
+const placeTextures=(css,relative)=>css.replace(/var\((--[\w-]+)\)/g,(use,name)=>textures.has(name)?`url('${path.relative(path.dirname(relative),textures.get(name)).split(path.sep).join('/')}')`:use);
+
 const hashed=new Map();
 function minifyAsset(reference){
     const relative=reference.replace(/^\.\//,'').replace(/[?#].*$/,'');
@@ -29,7 +42,8 @@ function minifyAsset(reference){
     const loader={'.js':'js','.css':'css'}[extension];
     if(!loader)throw new Error(`unexpected asset type: ${relative}`);
     // Classic scripts share one global scope: transform (not bundle) keeps top-level names intact.
-    const {code}=esbuild.transformSync(fs.readFileSync(source,'utf8'),{loader,minify:true,legalComments:'none',charset:'utf8',sourcefile:relative});
+    const text=fs.readFileSync(source,'utf8');
+    const {code}=esbuild.transformSync(extension==='.css'?placeTextures(text,relative):text,{loader,minify:true,legalComments:'none',charset:'utf8',sourcefile:relative});
     const hash=crypto.createHash('sha256').update(code).digest('hex').slice(0,10);
     const name=relative.slice(0,-extension.length)+'.'+hash+extension;
     fs.writeFileSync(path.join(out,name),code);
