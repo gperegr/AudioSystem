@@ -191,14 +191,15 @@ static func _list(data: Dictionary, key: String) -> Array:
 
 func restore_device(rig: Rig, saved: Dictionary, world_height := 0.0) -> Device:
 	var device := rig.add_device(saved.type, Vector2.ZERO, saved.id)
-	var area := Placement.bounds()
+	var area := Placement.area_for(device)
 	var at := Vector2(saved.x, saved.y)
 	if world_height and absf(at.y + device.size.y - (world_height - 196.0)) < 1.0: # Floor line of older projects.
 		at.y = area.end.y - device.size.y
 	device.position = at.clamp(area.position, area.end - device.size)
 	var settings: Dictionary = saved.settings.duplicate(true)
 	var damage: Variant = settings.get("damage")
-	settings.damage = damage if damage is Dictionary and damage.get("kind") in ["speaker-level-overload", "speaker-thermal-overload"] else null
+	if not (damage is Dictionary and damage.get("kind") in ["speaker-level-overload", "speaker-thermal-overload"]):
+		settings.erase("damage")
 	for key: String in ["ratedWatts", "ratedOhms", "minOhms", "speakerWatts", "speakerOhms"]:
 		settings.erase(key) # Fixed by the model.
 	device.state.merge(settings, true)

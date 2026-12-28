@@ -12,7 +12,7 @@ static var palette := {}
 
 
 static func apply_room(backdrop: String, time: String) -> void:
-	var source: Dictionary = Library.catalog.palettes[ROOMS.get(backdrop, "loft") + "-" + time]
+	var source: Dictionary = Library.catalog.palettes[ROOMS.get(backdrop, "loft") + "-" + (time if time in ["dawn", "dusk", "night"] else "dusk")]
 	for key: String in source:
 		palette[key] = Color(source[key])
 

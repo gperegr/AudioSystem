@@ -32,8 +32,22 @@ for platform in "${@:-linux}"; do
     else
         for arch in aarch64 x86_64; do
             compile "macos-$arch" _ "$arch-macos.11.0"
-            python3 -m ziglang c++ -target "$arch-macos.11.0" -shared -Wl,-install_name,@rpath/libaudiolab.dylib "$work/obj-macos-$arch"/*.o -o "$bin/libaudiolab.macos.$arch.dylib"
+            python3 -m ziglang c++ -target "$arch-macos.11.0" -shared -Wl,-install_name,@rpath/libaudiolab.dylib "$work/obj-macos-$arch"/*.o -o "$work/libaudiolab.$arch.dylib"
         done
+        # One file for both processors, like "lipo -create".
+        python3 - "$bin/libaudiolab.macos.universal.dylib" "$work/libaudiolab.aarch64.dylib" "$work/libaudiolab.x86_64.dylib" <<'PY'
+import struct, sys
+from pathlib import Path
+slices = [Path(name).read_bytes() for name in sys.argv[2:]]
+header, body, offset = struct.pack(">II", 0xCAFEBABE, len(slices)), b"", 1 << 14
+for data in slices:
+    cpu, subtype = struct.unpack("<ii", data[4:12])
+    header += struct.pack(">iiIII", cpu, subtype, offset, len(data), 14)
+    padding = -len(data) % (1 << 14)
+    body += data + bytes(padding)
+    offset += len(data) + padding
+Path(sys.argv[1]).write_bytes(header.ljust(1 << 14, b"\0") + body)
+PY
     fi
 done
 ls -la "$bin"

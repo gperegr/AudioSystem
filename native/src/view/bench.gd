@@ -39,6 +39,7 @@ var _overlay := Node2D.new()
 var _views := {} ## Device -> DeviceView
 var _cable_views := {} ## Cable -> CableView
 var _press := Vector2.ZERO
+var _pointer := Vector2.ZERO
 var _press_offset := Vector2.ZERO
 var _pressed_device: Device
 var _pressed_control := {}
@@ -436,6 +437,8 @@ func _cable_under(at: Vector2) -> Cable:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer = event.position
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		match button.button_index:
@@ -606,6 +609,7 @@ func _start_moving(grab: Vector2, mode: Mode) -> void:
 ## Holds a new device from the catalogue under the pointer until it is placed or cancelled.
 func hold_new(type: String, at: Vector2, dragging: bool) -> void:
 	cancel()
+	_pointer = at
 	_guest = Device.new("guest", type, rig.audio)
 	_views[_guest] = _make_view(_guest)
 	_moving = [_guest]
@@ -619,14 +623,16 @@ func hold_new(type: String, at: Vector2, dragging: bool) -> void:
 ## Follows a pointer that started on the catalogue, outside this control.
 func follow(event: InputEvent) -> void:
 	var local := make_input_local(event)
+	if local is InputEventMouse:
+		_pointer = local.position
 	if local is InputEventMouseMotion and _mode in [Mode.MOVING, Mode.HOLDING]:
 		_move_held(local.position)
 	elif local is InputEventMouseButton and not local.pressed and _mode == Mode.MOVING:
 		_drop()
 
 
-func is_holding_new() -> bool:
-	return _guest != null
+func is_dragging_new() -> bool:
+	return _guest != null and _mode == Mode.MOVING
 
 
 func _held_positions(at: Vector2) -> Array:
@@ -650,7 +656,7 @@ func _move_held(at: Vector2) -> void:
 
 
 func _drop() -> void:
-	var pointer := get_global_mouse_position()
+	var pointer := get_global_transform() * _pointer
 	if outside.is_valid() and outside.call(pointer):
 		if _guest:
 			_discard_guest()
@@ -840,7 +846,7 @@ func _process(delta: float) -> void:
 	for view: DeviceView in _views.values():
 		view.animate(delta)
 	var world := Placement.world_size()
-	var pointer := (get_local_mouse_position() / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
+	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	air.advance(delta, pointer, (to_world(size / 2.0) / world * 2.0 - Vector2.ONE).clampf(-1.0, 1.0))
 	if air.changed:
 		_arrange_lights()
@@ -854,7 +860,7 @@ func _process(delta: float) -> void:
 		_swing_speed = (_swing_speed - _swing * 0.095 * steps) * pow(0.8, steps)
 		if _swing.length() > 0.05 or _swing_speed.length() > 0.05:
 			_swing += _swing_speed * steps
-			_aim_patch(get_local_mouse_position())
+			_aim_patch(_pointer)
 	if not _radio_links().is_empty():
 		_overlay.queue_redraw()
 

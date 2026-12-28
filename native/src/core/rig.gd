@@ -123,6 +123,23 @@ func set_value(device: Device, path: String, value: Variant) -> void:
 	edited.emit()
 
 
+## Puts every control back where it is on a new device; playback, files and Bluetooth stay.
+func restore_settings(device: Device) -> void:
+	var initial: Dictionary = device.definition.initial
+	for key: String in initial:
+		if key in ["playing", "powered", "repeat", "damage", "solo", "muted"]:
+			continue
+		var value: Variant = initial[key]
+		if key == "selectedSource" and value == null:
+			value = ""
+		device.store(key, value.duplicate(true) if value is Dictionary or value is Array else value)
+	device.circuit.apply()
+	device_changed.emit(device)
+	revalidate()
+	refresh()
+	edited.emit()
+
+
 func set_power(device: Device, on: bool) -> void:
 	device.powered = on and not device.damaged()
 	if not device.powered:
@@ -328,6 +345,24 @@ func load_file(device: Device, bytes: PackedByteArray, file_name: String, key :=
 	device_changed.emit(device)
 	edited.emit()
 	return true
+
+
+func unload_file(device: Device) -> void:
+	set_playing(device, false)
+	audio.free_audio(device.audio_buffer)
+	device.audio_buffer = 0
+	device.audio_bytes = PackedByteArray()
+	device.media_key = ""
+	device.file_name = ""
+	device.track_title = ""
+	device.offset = 0.0
+	device_changed.emit(device)
+	edited.emit()
+
+
+## Input of the tone controls, for ambient sounds that belong to no equipment.
+func ambience_input() -> int:
+	return _room.bass
 
 
 ## Advances the demonstration melody, file endings and clock.

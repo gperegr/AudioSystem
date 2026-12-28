@@ -25,9 +25,9 @@ float shine(vec4 color) {
 
 void fragment() {
 	vec4 base = COLOR; // Already the texture times the modulation.
-	vec2 texel = TEXTURE_PIXEL_SIZE * 1.6;
-	vec2 slope = vec2(shine(texture(TEXTURE, UV + vec2(texel.x, 0.0))) - shine(texture(TEXTURE, UV - vec2(texel.x, 0.0))),
-		shine(texture(TEXTURE, UV + vec2(0.0, texel.y))) - shine(texture(TEXTURE, UV - vec2(0.0, texel.y))));
+	vec2 texel = TEXTURE_PIXEL_SIZE * 2.5;
+	vec2 slope = vec2(shine(textureLod(TEXTURE, UV + vec2(texel.x, 0.0), 1.5)) - shine(textureLod(TEXTURE, UV - vec2(texel.x, 0.0), 1.5)),
+		shine(textureLod(TEXTURE, UV + vec2(0.0, texel.y), 1.5)) - shine(textureLod(TEXTURE, UV - vec2(0.0, texel.y), 1.5)));
 	vec3 received = ambient;
 	vec3 gleam = vec3(0.0);
 	for (int i = 0; i < light_count; i++) {
@@ -37,7 +37,7 @@ void fragment() {
 		float reach = clamp(1.0 - distance / lights[i].z, 0.0, 1.0);
 		float cone = mix(1.0, smoothstep(-0.1, 0.35, -direction.y), light_colors[i].a);
 		float weight = lights[i].w * reach * reach * cone;
-		received += light_colors[i].rgb * weight * (0.72 + clamp(dot(slope, direction) * -1.6, -0.45, 0.9));
+		received += light_colors[i].rgb * weight * (0.72 + clamp(dot(slope, direction) * -0.9, -0.16, 0.22));
 		// A soft reflection that travels over the panel as the bench moves.
 		gleam += light_colors[i].rgb * weight * exp(-pow(to_light.x / (lights[i].z * 0.16), 2.0)) * 0.05;
 	}
@@ -48,5 +48,5 @@ void fragment() {
 		own = smoothstep(0.05, 0.22, distance(base.rgb, off.rgb)) * glowing;
 	}
 	own = max(own, bulb * smoothstep(0.5, 0.8, shine(base)) * smoothstep(0.08, 0.3, base.r - base.b));
-	COLOR = vec4(mix(lit, base.rgb * (1.0 + 0.12 * glowing), own), base.a);
+	COLOR = vec4(mix(lit, base.rgb * (1.0 + 0.04 * glowing), own), base.a);
 }

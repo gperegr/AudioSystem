@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-CELL, WIDTH = 8, 2048
+CELL, WIDTH, ALIGN = 8, 2048, 16  # Aligned pictures stay comparable when the engine shrinks the atlas.
 
 
 def regions(mask):
@@ -94,9 +94,9 @@ def pack(job):
     for i in order:
         h, w = pictures[i].shape[:2]
         if x + w + 2 > width:
-            x, y, shelf = 0, y + shelf + 2, 0
+            x, y, shelf = 0, -(-(y + shelf + 2) // ALIGN) * ALIGN, 0
         places[i] = [x, y, w, h]
-        x, shelf = x + w + 2, max(shelf, h)
+        x, shelf = -(-(x + w + 2) // ALIGN) * ALIGN, max(shelf, h)
     atlas = np.zeros((y + shelf, max(p[0] + p[2] for p in places.values()), 4), np.uint8)
     for i, (px, py, w, h) in places.items():
         atlas[py:py + h, px:px + w] = pictures[i]

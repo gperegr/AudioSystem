@@ -15,5 +15,7 @@ void fragment() {
 			total += max(on.rgb * on.a - off.rgb * off.a - 0.02, 0.0) * (1.0 - radius / 60.0);
 		}
 	}
-	COLOR = vec4(total / 20.0 * amount, 1.0);
+	// The glass itself is already bright: only its surroundings receive the light.
+	float own = smoothstep(0.03, 0.2, distance(textureLod(TEXTURE, UV, 2.0).rgb, textureLod(TEXTURE, UV + off_shift, 2.0).rgb));
+	COLOR = vec4(total / 20.0 * amount * (1.0 - 0.93 * own), 1.0);
 }
