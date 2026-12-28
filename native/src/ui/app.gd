@@ -90,7 +90,7 @@ func _connect_signals() -> void:
 	bench.dropped_outside.connect(func(devices: Array) -> void:
 		history.remove(devices)
 		bench.select([]))
-	bench.outside = func(at: Vector2) -> bool: return _catalog.get_global_rect().has_point(at)
+	bench.outside = func(at: Vector2) -> bool: return _catalog.covers(at)
 	history.changed.connect(_sync_toolbar)
 	rig.edited.connect(_save_soon)
 	rig.device_added.connect(func(_device: Device) -> void: _sync_toolbar())
@@ -193,7 +193,7 @@ func _make_toolbar() -> PanelContainer:
 
 func _arrange() -> void:
 	bench.position = Vector2(0, TOP)
-	bench.size = Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT))
+	bench.size = Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT + Catalog.INSET))
 	_catalog.position = Vector2(0, size.y - Catalog.HEIGHT)
 	_catalog.size = Vector2(size.x, Catalog.HEIGHT)
 	_toolbar.reset_size()
@@ -203,7 +203,7 @@ func _arrange() -> void:
 	_inspector.fit(bench.size.y - GAP * 2.0)
 	_inspector.position = Vector2(size.x - Inspector.WIDTH - GAP, TOP + GAP)
 	_toast.reset_size()
-	_toast.position = Vector2(roundf((size.x - _toast.size.x) / 2.0), size.y - Catalog.HEIGHT - _toast.size.y - GAP)
+	_toast.position = Vector2(roundf((size.x - _toast.size.x) / 2.0), size.y - Catalog.HEIGHT + Catalog.INSET - _toast.size.y - GAP)
 
 
 func _restore_view() -> void:

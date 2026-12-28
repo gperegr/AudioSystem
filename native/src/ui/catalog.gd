@@ -1,56 +1,94 @@
 class_name Catalog
-extends PanelContainer
-## Equipment shelf at the bottom: search, favourites and cards to click or drag onto the bench.
+extends Control
+## Equipment shelf at the bottom: a raised bay with the search and an illustration that selects the
+## kind of equipment, beside the tray of cards to click or drag onto the bench.
 
 signal chosen(type: String, dragging: bool)
 
-const HEIGHT := 212.0
+const HEIGHT := 248.0 ## Of the bay.
+const INSET := 25.0 ## How much lower the tray sits.
+const BAY := 200.0
+const ROUND := 26.0
 
 var _preferences: Preferences
 var _strip := HBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _query := ""
-var _favorites_only := false
-var _count: Label
+var _group := "" ## Drawing selected in the illustration, or "favorites".
+var _scene: SetupScene
 
 
 func _init(preferences: Preferences) -> void:
 	_preferences = preferences
 	custom_minimum_size.y = HEIGHT
-	var style := Look.box(Look.color("side"), 0, Color.TRANSPARENT, Vector2(14, 12))
-	style.border_color = Look.color("border", 0.4)
-	style.border_width_top = 1
-	add_theme_stylebox_override("panel", style)
-	var line := Kit.row(16)
-	add_child(line)
-	line.add_child(_make_side())
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	var tray := MarginContainer.new()
+	tray.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tray.offset_left = BAY
+	tray.offset_top = INSET + 14.0
+	tray.offset_bottom = -8.0
+	tray.offset_right = -12.0
+	add_child(tray)
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_strip.add_theme_constant_override("separation", 26)
-	_scroll.add_child(_strip)
-	line.add_child(_scroll)
-	_fill()
-
-
-func _make_side() -> Control:
-	var side := Kit.column(10)
-	side.custom_minimum_size.x = 204
-	side.add_child(Look.text("Equipamentos", 14, "text", Look.BOLD))
+	var padding := MarginContainer.new()
+	padding.add_theme_constant_override("margin_left", 24)
+	padding.add_child(_strip)
+	_scroll.add_child(padding)
+	tray.add_child(_scroll)
+	var bay := Bay.new()
+	bay.size = Vector2(BAY + ROUND, HEIGHT)
+	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bay)
 	var search := LineEdit.new()
-	search.placeholder_text = "Buscar"
+	search.placeholder_text = "Buscar equipamentos"
 	search.right_icon = Icons.get_icon("search", 16)
 	search.clear_button_enabled = true
+	search.position = Vector2(16, 16)
+	search.size = Vector2(BAY - 32.0, 32)
+	search.add_theme_font_size_override("font_size", 12)
 	search.text_changed.connect(func(text: String) -> void:
 		_query = text
 		_fill())
 	search.text_submitted.connect(func(_text: String) -> void: search.release_focus())
-	side.add_child(search)
-	side.add_child(Kit.choices([[false, "Todos"], [true, "Favoritos"]], 2, func() -> bool: return _favorites_only, func(value: bool) -> void:
-		_favorites_only = value
-		_fill()))
-	_count = Look.text("", 12, "muted", Look.MEDIUM, true)
-	side.add_child(_count)
-	return side
+	add_child(search)
+	_scene = SetupScene.new(184.0, "")
+	_scene.position = Vector2(8, HEIGHT - 190.0)
+	_scene.picked.connect(func(id: String) -> void:
+		_group = id
+		_query = ""
+		search.text = ""
+		_fill())
+	add_child(_scene)
+	_fill()
+
+
+## The curved shoulder joins the bay to the tray.
+static func _outline(width: float) -> PackedVector2Array:
+	var points := PackedVector2Array([Vector2(0, HEIGHT), Vector2(0, ROUND)])
+	for i in range(1, 13):
+		points.append(Vector2(0, ROUND).bezier_interpolate(Vector2(0, ROUND * 0.45), Vector2(ROUND * 0.45, 0), Vector2(ROUND, 0), i / 12.0))
+	var shoulder := BAY - ROUND
+	for i in range(0, 17):
+		points.append(Vector2(shoulder, 0).bezier_interpolate(Vector2(BAY, 0), Vector2(BAY, INSET), Vector2(BAY + ROUND, INSET), i / 16.0))
+	points.append_array([Vector2(width, INSET), Vector2(width, HEIGHT)])
+	return points
+
+
+func _draw() -> void:
+	var points := _outline(size.x)
+	for i in 5:
+		draw_polyline(points.slice(1, points.size() - 1), Color(0, 0, 0, 0.05), 3.0 + i * 3.0, true)
+	draw_colored_polygon(points, Look.color("side"))
+	draw_polyline(points.slice(1, points.size() - 1), Look.color("border", 0.5), 1.0, true)
+
+
+func covers(at: Vector2) -> bool:
+	return _has_point(at - global_position)
+
+
+func _has_point(at: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(at) and (at.y >= INSET or at.x <= BAY)
 
 
 ## Lower case without accents, so that "prateleira" and "áudio" are found however they are typed.
@@ -65,15 +103,14 @@ func _fill() -> void:
 	for child in _strip.get_children():
 		child.queue_free()
 	var groups := {}
-	var shown := 0
+	var wanted := SetupScene.categories(_group)
 	for item: Dictionary in Library.catalog.items:
 		if item.category == "DEBUG":
 			continue
 		var favorite: bool = item.type in _preferences.values.favorites
 		var found := Array(_plain(_query).split(" ", false)).all(func(word: String) -> bool: return word in _plain(item.text + " " + item.category))
-		if found and (favorite or not _favorites_only):
+		if found and (_group == "" or (favorite if _group == "favorites" else item.category in wanted)):
 			groups.get_or_add(item.category, []).append(item)
-			shown += 1 if Library.is_ported(item.type) else 0
 	for category: String in groups:
 		var group := Kit.column(8)
 		group.add_child(Look.text(category, 12, "muted", Look.SEMIBOLD))
@@ -85,8 +122,7 @@ func _fill() -> void:
 		group.add_child(cards)
 		_strip.add_child(group)
 	if groups.is_empty():
-		_strip.add_child(Look.text("Nenhum equipamento encontrado.", 13, "muted"))
-	_count.text = "Clique para pegar ou arraste para a sala. %d modelos." % shown
+		_strip.add_child(Look.text("Nenhum favorito ainda." if _group == "favorites" and _query == "" else "Nenhum equipamento encontrado.", 13, "muted"))
 	_scroll.scroll_horizontal = 0
 
 
@@ -158,3 +194,17 @@ func _toggle_favorite(type: String) -> void:
 	var place := _scroll.scroll_horizontal
 	_fill()
 	_scroll.set_deferred("scroll_horizontal", place)
+
+
+## Covers the cards that scroll under the raised bay.
+class Bay extends Control:
+	func _draw() -> void:
+		var points := Catalog._outline(BAY)
+		points = points.slice(0, points.size() - 2)
+		var edge := PackedVector2Array()
+		for point in points:
+			edge.append(point.min(Vector2(BAY, HEIGHT)))
+		edge.append(Vector2(BAY, HEIGHT))
+		for i in 8:
+			draw_rect(Rect2(BAY, INSET + 1.0, 8.0 - i, HEIGHT), Color(0, 0, 0, 0.035))
+		draw_colored_polygon(edge, Look.color("side").lerp(Look.color("panel"), 0.18))

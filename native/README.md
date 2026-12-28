@@ -38,6 +38,7 @@ godot --headless --path native -s tests/gestures.gd
 node tools/native/export-equipment.cjs /tmp/equipment
 python3 tools/native/pack-equipment.py /tmp/equipment native/assets/equipment
 python3 tools/native/make-room-layers.py native/assets/rooms
+python3 tools/native/make-night-views.py native/assets/rooms
 cp /tmp/equipment/catalog.json native/assets/catalog.json
 ```
 

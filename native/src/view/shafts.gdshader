@@ -38,7 +38,7 @@ float motes(vec2 p, float size, float speed) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 c = cell + vec2(float(x), float(y));
 			float seed = hash(c);
-			if (seed > 0.25 + dust * 0.6) {
+			if (seed > 0.02 + dust * 0.14) {
 				continue;
 			}
 			vec2 at = vec2(hash(c + 3.7), hash(c + 8.1)) + 0.28 * vec2(sin(clock * (0.3 + seed) + seed * 40.0), cos(clock * (0.24 + seed) + seed * 70.0));
@@ -57,7 +57,7 @@ void fragment() {
 	float haze = 0.82 + 0.18 * sin(p.x * 0.011 + clock * 0.13) * sin(p.y * 0.017 - clock * 0.09);
 	float value = shaft * strength * haze * mix(1.0, 0.4, plane);
 	if (dust > 0.0) {
-		value += motes(p, mix(30.0, 52.0, plane), mix(1.1, 2.0, plane)) * smoothstep(0.02, 0.2, shaft) * (0.3 + strength * 1.7);
+		value += motes(p, mix(30.0, 52.0, plane), mix(1.1, 2.0, plane)) * smoothstep(0.02, 0.2, shaft) * (0.16 + strength * 0.8);
 	}
 	COLOR = vec4(tint * value, 1.0);
 }

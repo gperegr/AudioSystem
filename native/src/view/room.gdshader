@@ -10,6 +10,8 @@ const int MAX_LAMPS = 8;
 
 uniform sampler2D image : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D outside : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D dark_view : source_color, repeat_disable, filter_linear_mipmap; // What the windows show at night.
+uniform vec3 dark_area = vec3(0.0, 720.0, 1.0); // First row, rows and pixels for each pixel of the room.
 uniform sampler2D glass : repeat_disable, filter_linear_mipmap;
 uniform vec2 eye = vec2(0.0); // Where the viewer stands, -1 to 1.
 uniform float depth = 1.0; // Strength of the parallax.
@@ -96,39 +98,36 @@ float falling(vec2 p) {
 	return total;
 }
 
-vec3 view_outside(vec2 p, float blur) {
+vec3 view_outside(vec2 p, float blur, float sharp) {
 	vec3 color = textureLod(outside, p / SIZE, blur).rgb;
 	vec3 day = color * sky;
-	float shade = dot(color, vec3(0.3, 0.6, 0.1));
 	if (night > 0.0) {
-		// Moonlit sky, dark buildings and lit windows that go on and off.
-		float height = clamp(p.y / 380.0, 0.0, 1.0);
-		vec3 dark = mix(vec3(0.018, 0.032, 0.075), vec3(0.10, 0.115, 0.18), height * height) * (0.45 + 0.75 * shade);
-		float building = smoothstep(0.71, 0.60, shade) * smoothstep(265.0, 300.0, p.y);
-		dark = mix(dark, vec3(0.016, 0.02, 0.036), building * 0.85);
-		vec2 cell = floor(p / vec2(3.0, 3.9));
-		float lit = step(0.80, hash(cell)) * step(0.12, hash(cell + floor(clock * 0.03 + hash(cell) * 9.0)));
-		vec2 inside = abs(fract(p / vec2(3.0, 3.9)) - 0.5);
-		float pane = smoothstep(0.44, 0.26, max(inside.x, inside.y)) * lit * building;
-		dark += mix(vec3(1.0, 0.68, 0.32), vec3(0.75, 0.86, 1.0), step(0.8, hash(cell + 3.0))) * pane * (0.75 - blur * 0.12);
+		vec2 at = vec2(p.x / SIZE.x, (p.y - dark_area.x) / dark_area.y);
+		vec3 dark = textureLod(dark_view, at, max(blur + log2(dark_area.z) - 0.6, sharp)).rgb;
+		// Distant lamps shimmer in the air, and spread instead of fading behind wet glass.
+		float bright = smoothstep(0.25, 0.7, max(dark.r, dark.b));
+		dark *= 1.0 + bright * (noise(p * 1.1 + vec2(clock * 1.3, -clock)) - 0.5) * 0.22;
+		dark += dark * smoothstep(0.34, 0.62, dark.r) * clamp(blur - 0.6, 0.0, 2.0) * 0.6;
+		dark += (hash(p * 7.0) - 0.5) / 255.0; // No bands in the sky.
 		day = mix(day, dark, night);
 	}
-	return mix(day, vec3(dot(day, vec3(0.3, 0.6, 0.1))) * vec3(0.86, 0.93, 1.02), rain * 0.42);
+	return mix(day, vec3(dot(day, vec3(0.3, 0.6, 0.1))) * vec3(0.86, 0.93, 1.02), rain * mix(0.42, 0.1, night));
 }
 
 vec3 window_view(vec2 p, vec2 pixel) {
+	float sharp = log2(max(pixel.x * dark_area.z, 1.0)); // Finest detail that the screen can show.
 	vec2 far = p + eye * depth * vec2(30.0, 12.0);
 	if (rain <= 0.0) {
-		return view_outside(far, 0.6);
+		return view_outside(far, 0.6, sharp);
 	}
 	vec2 here = water(p);
 	float detail = smoothstep(2.6, 0.9, pixel.x); // Drops melt into mist when seen from afar.
 	vec2 slope = (vec2(water(p + vec2(0.7, 0.0)).x, water(p + vec2(0.0, 0.7)).x) - here.x) * detail;
 	float mist = 2.6 * (0.35 + 0.65 * rain) * (1.0 - max(here.y, smoothstep(0.1, 0.6, here.x)) * detail);
-	vec3 color = view_outside(far - slope * 34.0, max(0.4, mist));
-	color = mix(color, color * 0.93 + vec3(0.045, 0.05, 0.055) * (1.0 - night * 0.8), mist / 2.6);
+	vec3 color = view_outside(far - slope * 34.0, max(0.4, mist), sharp);
+	color = mix(color, color * 0.93 + vec3(0.045, 0.05, 0.055) * (1.0 - night * 0.9), mist / 2.6);
 	color += falling(p) * mix(vec3(0.55, 0.6, 0.66), vec3(0.12, 0.15, 0.22), night) * (1.0 - 0.7 * here.x);
-	color *= 1.0 - clamp(slope.y * 1.4, -0.12, 0.45); // Dark meniscus below the light, glint above.
+	color *= 1.0 - clamp(slope.y * 1.4, -0.12, mix(0.45, 0.24, night)); // Dark meniscus below the light, glint above.
 	color += smoothstep(0.35, 0.8, -slope.x - slope.y * 0.6) * mix(0.42, 0.07, night);
 	return color;
 }

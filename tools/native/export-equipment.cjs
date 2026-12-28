@@ -296,7 +296,10 @@ function describeCatalog(){
         document.documentElement.dataset.uiPalette=`scene-${room}-${time}`;const style=getComputedStyle(document.documentElement);
         palettes[`${room.replace('Illustrated','')}-${time}`]=Object.fromEntries(['top','side','panel','control','hover','active','border','text','secondary','muted','accent'].map(key=>[key,style.getPropertyValue('--ui-'+key).trim()]));
     }
-    return {items,names,english:Object.fromEntries(Object.entries(names).map(([type,name])=>[type,AudioSystemLanguage.translate(name)])),
+    // The illustration that selects groups of equipment, with the catalog categories behind each drawing.
+    const sections=[...new Set(items.map(item=>item.category))];
+    const setup=app('setupCategories').map(({id,label,box,art,matches})=>({id,label,box,art,categories:sections.filter(name=>matches(name))}));
+    return {items,setup,names,english:Object.fromEntries(Object.entries(names).map(([type,name])=>[type,AudioSystemLanguage.translate(name)])),
         brands:Object.fromEntries(Object.keys(names).map(type=>[type,window.EquipmentBrands?.identity?.(type)||null])),
         descriptions:plain('catalogDescriptions'),families:plain('DEVICE_FAMILIES'),furniture:plain('FURNITURE_TYPES'),interfaces:plain('INTERFACE_DEVICES'),
         amps:plain('FIXED_AMP_SPECS'),passive:{...plain('FIXED_PASSIVE_SPECS'),...plain('BOOKSHELF_SPEAKERS'),...plain('FLOOR_SPEAKERS')},active:{...plain('ACTIVE_SPEAKER_RATINGS'),...plain('ACTIVE_SUB_RATINGS')},

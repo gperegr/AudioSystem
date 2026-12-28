@@ -13,9 +13,9 @@ const TIMES := {
 }
 ## Window centres and sizes in the picture, and where their light lands on the floor.
 const ROOMS := {
-	"loft": {"windows": [Rect2(129, 58, 531, 320), Rect2(893, 58, 528, 320), Rect2(1667, 58, 521, 320)], "projection": Vector2(32, 195)},
-	"studio": {"windows": [Rect2(436, 95, 1434, 286)], "projection": Vector2(24, 190)},
-	"listening": {"windows": [Rect2(9, 40, 625, 466), Rect2(1671, 40, 626, 466)], "projection": Vector2(0, 115)},
+	"loft": {"windows": [Rect2(129, 58, 531, 320), Rect2(893, 58, 528, 320), Rect2(1667, 58, 521, 320)], "projection": Vector2(32, 195), "night_top": 30.0},
+	"studio": {"windows": [Rect2(436, 95, 1434, 286)], "projection": Vector2(24, 190), "night_top": 30.0},
+	"listening": {"windows": [Rect2(9, 40, 625, 466), Rect2(1671, 40, 626, 466)], "projection": Vector2(0, 115), "night_top": 0.0},
 }
 ## Filament position in the device, colour, reach, strength and whether a shade covers it.
 const LAMPS := {
@@ -61,6 +61,10 @@ func set_scene(backdrop: String, time: String, at_once := false) -> void:
 	for layer in ["image:wide", "outside:outside", "glass:glass"]:
 		var file := "res://assets/rooms/%s-%s.%s" % [room, layer.get_slice(":", 1), "png" if layer.begins_with("glass") else "webp"]
 		scenery.material.set_shader_parameter(layer.get_slice(":", 0), load(file))
+	var dark_view: Texture2D = load("res://assets/rooms/%s-night.webp" % room)
+	var density := dark_view.get_width() / PICTURE.x
+	scenery.material.set_shader_parameter("dark_view", dark_view)
+	scenery.material.set_shader_parameter("dark_area", Vector3(ROOMS[room].night_top, dark_view.get_height() / density, density))
 	for layer: ColorRect in [beams, near_beams]:
 		layer.material.set_shader_parameter("glass", load("res://assets/rooms/%s-glass.png" % room))
 		layer.material.set_shader_parameter("projection", ROOMS[room].projection)
