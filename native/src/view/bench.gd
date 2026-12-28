@@ -56,6 +56,7 @@ var _pressed_control := {}
 var _was_selected := false
 var _moving: Array[Device] = []
 var _before: Array = []
+var _stuck := false ## There is no free place for what is in hand.
 var _grab := Vector2.ZERO ## Pointer in the world when the movement began.
 var _guest: Device = null ## New device from the catalogue, not yet part of the system.
 var _patch_from: Port
@@ -629,7 +630,7 @@ func cancel() -> bool:
 # Moving equipment
 
 func _start_moving(grab: Vector2, mode: Mode) -> void:
-	var devices := selected if _pressed_device in selected else [_pressed_device]
+	var devices: Array = selected if _pressed_device in selected else ([_pressed_device] as Array[Device])
 	_moving.assign(Placement.with_contents(rig.devices, devices))
 	_before = _moving.map(func(device: Device) -> Vector2: return device.position)
 	_grab = grab
@@ -673,16 +674,19 @@ func _held_positions(at: Vector2) -> Array:
 	if _moving.size() == 1:
 		goal = Placement.snap(rig.devices, lead, goal, zoom)
 	goal = Placement.snap_to_grid(lead, goal)
-	return _before.map(func(before: Vector2) -> Vector2: return before + goal - _before[0])
+	var wanted := _before.map(func(before: Vector2) -> Vector2: return before + goal - _before[0])
+	# Solid things meet and stop: what is in hand stays in the free place closest to the pointer.
+	var free := Placement.settle(rig.devices, _moving, wanted)
+	_stuck = free.is_empty()
+	return wanted if _stuck else free
 
 
 func _move_held(at: Vector2) -> void:
 	var positions := _held_positions(at)
-	var free := Placement.settle(rig.devices, _moving, positions) == positions if _moving.size() < 6 else true
 	for i in _moving.size():
 		var view: DeviceView = _views[_moving[i]]
 		_put(_moving[i], positions[i])
-		view.blocked = not free
+		view.blocked = _stuck
 	_reshape_cables()
 
 
@@ -930,6 +934,7 @@ func _shade_neighbours() -> void:
 			for box: Array in boxes[other]:
 				near.append([box[0] + shift.x, box[1] + shift.y] + box.slice(2, 6))
 		_views[device].shade(near)
+		_views[device].fold_antenna(near)
 
 
 func _radio_links() -> Array:

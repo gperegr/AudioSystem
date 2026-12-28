@@ -30,6 +30,7 @@ node tools/native/make-reference.cjs /tmp/reference   # grava o som e as regras 
 godot --headless --path native -s tests/systems.gd -- /tmp/reference
 godot --headless --path native -s tests/laws.gd -- <pasta do export-equipment.cjs>
 godot --headless --path native -s tests/gestures.gd
+godot --headless --path native -s tests/collisions.gd
 ```
 
 ## Atualizar os aparelhos

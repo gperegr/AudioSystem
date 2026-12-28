@@ -88,7 +88,7 @@ vec4 seen(vec2 q) {
 	float depth = meet(vec3(q, -1.0), ray, 0.0, board, face) - 1.0;
 	if (board < 0) return vec4(0.0);
 	vec3 p = vec3(q + lean * (depth + 1.0), depth);
-	if (front_only && (face != 0 || depth > 1.0)) return vec4(0.0);
+	if (front_only && (face != 0 || depth > 12.0)) return vec4(0.0);
 	vec4 box = boards[board];
 	vec2 middle = box.xy + box.zw * 0.5;
 	vec3 n = face == 0 ? vec3(0.0, 0.0, 1.0) : face == 1 ? vec3(-sign(lean.x), 0.0, 0.0) : vec3(0.0, -sign(lean.y), 0.0);

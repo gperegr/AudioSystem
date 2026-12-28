@@ -73,6 +73,7 @@ func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> v
 			if device:
 				device.position = entry.after[i] if forward else entry.before[i]
 				_rig.device_changed.emit(device)
+		_separate(entry.ids)
 		_rig.edited.emit()
 	elif forward:
 		_delete(entry)
@@ -85,8 +86,24 @@ func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> v
 			if _rig.find(saved.from) and _rig.find(saved.to):
 				_project.restore_cable(_rig, _json(saved))
 		ProjectFile.restore_pairs(_rig, entry.devices)
+		_separate(entry.devices.map(func(saved: Dictionary) -> String: return saved.id))
 	to.append(entry)
 	changed.emit()
+
+
+## Something new may stand where these devices were.
+func _separate(ids: Array) -> void:
+	var devices := ids.map(_rig.find).filter(func(device: Device) -> bool: return device != null)
+	var positions := devices.map(func(device: Device) -> Vector2: return device.position)
+	var free := Placement.settle(_rig.devices, devices, positions)
+	if free.is_empty(): # Too crowded for the whole group: smaller things give way.
+		Placement.separate(_rig.devices).map(_rig.device_changed.emit)
+		return
+	if free == positions:
+		return
+	for i in devices.size():
+		devices[i].position = free[i]
+		_rig.device_changed.emit(devices[i])
 
 
 ## Same value types as a project read from disk.

@@ -7,11 +7,13 @@ const WATT_STEPS := [0.1, 1.0, 5.0, 10.0, 20.0]
 const GLOW := preload("res://src/view/glow.gdshader")
 const LIT := preload("res://src/view/device.gdshader")
 const HALO := preload("res://src/view/halo.gdshader")
+const ANTENNA := {"integratedCompact": Rect2(700, -44, 36, 42)} ## Folds behind the cabinet when something is on top.
 const SHADOW := preload("res://src/view/shadow.gdshader")
 
 var device: Device
 var rig: Rig
 var selected := false: set = set_selected
+var _folded := false
 var held := false ## In hand, away from what it stood on.
 var blocked := false: set = set_blocked ## Held over a place where it does not fit.
 var text_scale := 2.0: set = set_text_scale
@@ -164,6 +166,24 @@ func shade(boxes: Array) -> void:
 			Solids.send(model.material, boxes)
 
 
+func fold_antenna(boxes: Array) -> void:
+	if not ANTENNA.has(device.type):
+		return
+	var folded := boxes.any(func(box: Array) -> bool: return ANTENNA[device.type].intersects(Rect2(box[0], box[1], box[2], box[3])))
+	if folded != _folded:
+		_folded = folded
+		_show_body()
+
+
+func _show_body() -> void:
+	var hidden := Vector2(0, ANTENNA[device.type].size.y) if _folded else Vector2.ZERO
+	var region := _on if device.powered else _off
+	for sprite: Sprite2D in [_body, _halo, _glow]:
+		var area := region if sprite == _body else _on
+		sprite.region_rect = Rect2(area.position + hidden * device.definition.scale, area.size - hidden * device.definition.scale)
+		sprite.position = Vector2(device.definition.origin[0], device.definition.origin[1]) + hidden
+
+
 func set_text_scale(value: float) -> void:
 	text_scale = value
 	_controls.text_scale = value
@@ -189,7 +209,7 @@ func _update_glow() -> void:
 func refresh() -> void:
 	var silent: bool = Library.is_listening(device.type) and device.base_gain == 0.0
 	modulate = Color(0.55, 0.5, 0.5) if device.damaged() else Color(1, 1, 1, 0.65 if silent else 1.0)
-	_body.region_rect = _on if device.powered else _off
+	_show_body()
 	_body.material.set_shader_parameter("glowing", 1.0 if device.powered and _on != _off else 0.0)
 	_halo.visible = _halo.visible and device.powered
 	_update_glow()

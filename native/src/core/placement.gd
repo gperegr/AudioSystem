@@ -97,28 +97,61 @@ static func can_place(devices: Array[Device], device: Device, at: Vector2) -> bo
 
 ## Nearest free positions for a group that keeps its arrangement; empty when nothing fits.
 static func settle(devices: Array[Device], moving: Array, positions: Array) -> Array:
+	# Every pair of a moving part and an obstacle forbids a rectangle of displacements.
+	var forbidden: Array[Rect2] = []
 	var obstacles := _obstacles(devices, moving)
-	if _fits(moving, positions, Vector2.ZERO, obstacles):
-		return positions
+	var low := Vector2(-INF, -INF)
+	var high := Vector2(INF, INF)
+	for i in moving.size():
+		var room := area_for(moving[i])
+		low = low.max(room.position - positions[i])
+		high = high.min(room.end - moving[i].size - positions[i])
+		if not Library.is_lamp(moving[i].type):
+			for shape: Rect2 in moving[i].shapes(positions[i]):
+				for obstacle in obstacles:
+					forbidden.append(Rect2(obstacle.position - shape.end, obstacle.size + shape.size))
 	var best := Vector2.INF
-	var world := world_size()
-	for ring in range(1, ceili(maxf(world.x, world.y) / Library.GRID) + 1):
-		if best != Vector2.INF and ring * Library.GRID > best.length():
+	var rows := ceili(world_size().y / Library.GRID)
+	for row in range(0, rows * 2 + 1): # 0, -1, 1, -2, 2…
+		var y := (-(row + 1) / 2 if row % 2 else row / 2) * Library.GRID
+		if absf(y) >= best.length():
 			break
-		var offsets: Array[Vector2] = []
-		for step in range(-ring, ring + 1):
-			offsets.append_array([Vector2(step, -ring), Vector2(step, ring)])
-			if absi(step) != ring:
-				offsets.append_array([Vector2(-ring, step), Vector2(ring, step)])
-		offsets.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
-		for unit in offsets:
-			var offset := unit * Library.GRID
-			if best != Vector2.INF and offset.length_squared() >= best.length_squared():
-				break
-			if _fits(moving, positions, offset, obstacles):
-				best = offset
-				break
+		if y < low.y or y > high.y:
+			continue
+		var blocked := forbidden.filter(func(area: Rect2) -> bool: return area.position.y < y and y < area.end.y)
+		for side: float in [-1.0, 1.0]:
+			var x := _first_free(blocked, side, low.x, high.x)
+			if is_finite(x) and Vector2(x, y).length() < best.length():
+				best = Vector2(x, y)
 	return [] if best == Vector2.INF else positions.map(func(at: Vector2) -> Vector2: return at + best)
+
+
+## First displacement along a row, going to one side in steps of the grid, outside every blocked stretch.
+static func _first_free(blocked: Array, side: float, low: float, high: float) -> float:
+	var x := maxf(0.0, ceilf(low / Library.GRID) * Library.GRID) if side > 0.0 else minf(0.0, floorf(high / Library.GRID) * Library.GRID)
+	var settled := false
+	while not settled:
+		settled = true
+		for area: Rect2 in blocked:
+			if area.position.x < x and x < area.end.x:
+				x = ceilf(area.end.x / Library.GRID) * Library.GRID if side > 0.0 else floorf(area.position.x / Library.GRID) * Library.GRID
+				settled = false
+	return x if x >= low and x <= high else INF
+
+
+## Moves whatever overlaps the rest to the nearest free place, such as in projects of older editions.
+static func separate(devices: Array[Device]) -> Array[Device]:
+	var moved: Array[Device] = []
+	var placed: Array[Device] = []
+	var order := devices.duplicate()
+	order.sort_custom(func(a: Device, b: Device) -> bool: return Library.is_furniture(a.type) and not Library.is_furniture(b.type))
+	for device: Device in order:
+		var free := settle(placed, [device], [device.position])
+		if not free.is_empty() and free[0] != device.position:
+			device.position = free[0]
+			moved.append(device)
+		placed.append(device)
+	return moved
 
 
 ## Moving furniture carries everything standing on or inside it, and whatever is stacked on that.

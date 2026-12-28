@@ -180,6 +180,8 @@ func restore(rig: Rig, data: Dictionary) -> void:
 			restore_device(rig, saved, world_height)
 		else:
 			carried.devices.append(saved)
+	for device in Placement.separate(rig.devices):
+		rig.device_changed.emit(device)
 	for saved: Dictionary in data.connections:
 		restore_cable(rig, saved)
 	restore_pairs(rig, data.devices)
