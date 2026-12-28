@@ -11,10 +11,16 @@ var player := -1
 var noise := -1 ## Dust of a record or hiss of a tape.
 var noise_gain := -1
 var _noisy := false
+var capture := -1 ## Input of the computer, on audio interfaces.
 var notes := {} ## "L"/"R" -> generator of the built-in demonstration.
 var warm := false
+var radio: Radio
+var test_signal: TestSignal
 
-
+const AURENNE_VOLUME := [-INF, -70, -66, -62, -58, -54, -52, -50, -48, -46, -44, -42, -40, -38, -36, -34, -32, -30, -28, -26, -24, -22, -20, -18, -16, -14, -12, -10, -8, -6, -3, 0] ## dB of each position.
+const AURENNE_OHMS := [33000.0, 47000.0, 100000.0]
+const AURENNE_RANGES := {"volumeStep": [0, 31, 1], "bass": [-10, 10, 0.5], "mid": [-5, 5, 0.5], "treble": [-10, 10, 0.5], "balance": [-1, 1, 0.05],
+	"source": [0, 4, 1], "tuning": [0, 1000, 1], "monitor": [0, 2, 1], "impedance1": [0, 2, 1], "impedance2": [1, 2, 1]}
 const VINYL_NOISE := {"none": 0.0, "low": 0.016, "medium": 0.035, "high": 0.07}
 
 
@@ -42,7 +48,15 @@ func _init(owner: Device, engine: LabAudio) -> void:
 		if int(edge[0]) in drift:
 			continue
 		audio.connect_nodes(global_id(int(edge[0])), Rig.MASTER if int(edge[1]) < 0 else global_id(int(edge[1])), int(edge[2]), int(edge[3]))
-	if owner.is_source() and names.has("nodes.genL"):
+	if Radio.made_for(owner.type):
+		radio = Radio.new(self)
+		radio.build()
+	elif TestSignal.made_for(owner.type):
+		test_signal = TestSignal.new(self)
+		test_signal.build()
+	elif Library.is_capture(owner.type):
+		_add_capture()
+	elif owner.is_source() and names.has("nodes.genL"):
 		player = audio.create_node("player")
 		var split := audio.create_node("splitter")
 		audio.connect_nodes(player, split)
@@ -54,6 +68,16 @@ func _init(owner: Device, engine: LabAudio) -> void:
 			audio.connect_nodes(notes[channel], names["nodes.gen" + channel])
 		if Mechanism.made_for(owner.type):
 			_add_noise(split)
+
+
+## The computer pushes what it records into this node.
+func _add_capture() -> void:
+	capture = audio.create_node("input")
+	var split := audio.create_node("splitter")
+	ids.append_array([capture, split])
+	audio.connect_nodes(capture, split)
+	for i in 2:
+		audio.connect_nodes(split, names["nodes.gen" + "LR"[i]], i)
 
 
 func _add_noise(split: int) -> void:
@@ -151,6 +175,44 @@ func normalize() -> void:
 		limit.call("tapeWow", 1.0, 100.0, 35.0)
 	if defaults.has("tt"):
 		_normalize_deck(defaults.tt)
+	if type in Radio.RECEIVERS:
+		if s.get("receiverInput") not in ["line1", "line2", "line3", "phono", "fm"]:
+			s.receiverInput = "line1"
+		s.radioOn = s.receiverInput == "fm"
+		limit.call("balance", -1.0, 1.0, 0.0)
+		limit.call("radioFrequency", Radio.FM_LOW, Radio.FM_HIGH, 88.0)
+		limit.call("radioStation", 89.0, 106.0, 98.0)
+		s.radioFrequency = snappedf(s.radioFrequency, 0.1)
+		s.radioStation = snappedf(s.radioStation, 0.5)
+	if type == "preClassic":
+		limit.call("classicMode", 0.0, 4.0, 2.0)
+		s.classicMode = roundi(s.classicMode)
+		for key: String in ["classicBassL", "classicBassR", "classicTrebleL", "classicTrebleR"]:
+			limit.call(key, -10.0, 10.0, 0.0)
+	if defaults.has("aurenne220"):
+		_normalize_aurenne(defaults.aurenne220)
+	if type == "streamIntegrated":
+		s.streamInput = "line" if s.get("streamInput") == "line" else "library"
+		s.streamMute = s.get("streamMute") == true
+		if s.get("streamPage") not in ["home", "info"]:
+			s.streamPage = "playing"
+	if test_signal:
+		for choice: Array in [["signalMode", TestSignal.MODES.keys()], ["signalFrequency", TestSignal.FREQUENCIES], ["signalChannel", ["both", "L", "R"]], ["sweepSeconds", TestSignal.SECONDS]]:
+			var value: Variant = s.get(choice[0])
+			if value is float: # Projects write every number like this.
+				s[choice[0]] = int(value)
+			if s.get(choice[0]) not in choice[1]:
+				s[choice[0]] = defaults[choice[0]]
+		limit.call("signalLevel", 0.0, 10.0, 2.0)
+		s.signalLevel = roundi(s.signalLevel)
+	if capture >= 0:
+		for key: String in ["micGainL", "micGainR", "aiLineLevel"]:
+			limit.call(key, 0.0, 1.0, 0.8)
+		var saved: Variant = s.get("aiPhoneLevels")
+		s.aiPhoneLevels = defaults.aiPhoneLevels.duplicate()
+		for i in s.aiPhoneLevels.size():
+			if saved is Array and i < saved.size() and saved[i] is float:
+				s.aiPhoneLevels[i] = clampf(saved[i], 0.0, 1.0)
 	if Library.is_switch(type) and device.selected_source not in ["A", "B"]:
 		device.selected_source = "A"
 
@@ -178,6 +240,23 @@ func _normalize_deck(defaults: Dictionary) -> void:
 		device.state.vinylNoiseLevel = "medium"
 
 
+func _normalize_aurenne(defaults: Dictionary) -> void:
+	var saved: Dictionary = device.state.aurenne220 if device.state.get("aurenne220") is Dictionary else {}
+	var settings := defaults.duplicate()
+	for key: String in defaults:
+		var value: Variant = saved.get(key)
+		if defaults[key] is bool:
+			if value is bool:
+				settings[key] = value
+		elif key == "stationBand":
+			if value in Radio.STATIONS:
+				settings[key] = value
+		elif (value is float or value is int) and is_finite(value):
+			var limits: Array = AURENNE_RANGES[key]
+			settings[key] = snappedf(clampf(snappedf(value, limits[2]), limits[0], limits[1]), 0.01)
+	device.state.aurenne220 = settings
+
+
 func apply() -> void:
 	normalize()
 	var s := device.state
@@ -192,6 +271,20 @@ func apply() -> void:
 			drive("preFilters.%d.low" % i, s.bass)
 			drive("preFilters.%d.high" % i, s.treble)
 			drive("preFilters.%d.volume" % i, s.volume, 0.015)
+	elif type in Radio.RECEIVERS:
+		_apply_receiver()
+	elif type == "preAurenne220":
+		_apply_aurenne()
+	elif type == "powerAurenne220":
+		for i in 4: # Both channels of the first pair of speakers come first in each channel.
+			drive("modelAudioNodes.%d" % [6, 7, 14, 15][i], 1.0 if s.aurenne220["speakerA" if i % 2 == 0 else "speakerB"] else 0.0, 0.018)
+	elif type == "streamIntegrated":
+		for i in 2:
+			drive("streamChannels.%d.internalGate" % i, 1.0 if s.streamInput == "library" else 0.0)
+			drive("streamChannels.%d.lineGate" % i, 1.0 if s.streamInput == "line" else 0.0)
+			drive("streamChannels.%d.volume" % i, 0.0 if s.streamMute else s.volume)
+	elif capture >= 0:
+		_apply_interface()
 	elif s.get("channelGain") is Dictionary:
 		for channel: String in ["L", "R"]:
 			drive("channelGain." + channel, s.channelGain[channel])
@@ -234,7 +327,11 @@ func apply() -> void:
 			drive("tapeNodes.%d" % (i * 5), 0.000025 * s.tapeWow / 100.0, 0.04, "flutter")
 	if noise >= 0:
 		_apply_noise()
-	if player >= 0:
+	if radio:
+		radio.apply()
+	if test_signal:
+		test_signal.apply()
+	if names.has("nodes.genL") and capture < 0:
 		for channel: String in ["L", "R"]:
 			drive("nodes.gen" + channel, 1.0 if s.get("playing", false) else 0.0, 0.015)
 
@@ -260,6 +357,65 @@ func _apply_power() -> void:
 				audio.ramp_param(names[name], "gain", on, 3.0 if warm else 0.03)
 
 
+func _apply_receiver() -> void:
+	var s := device.state
+	for i in 8:
+		drive("receiverInputGates.%d.gate" % i, 1.0 if ["line1", "line2", "line3", "phono"][i % 4] == s.receiverInput else 0.0, 0.025)
+	for i in 2:
+		var channel: String = "LR"[i]
+		if device.type == "powerAmp":
+			drive("receiverRadioTargets." + channel, 1.35 * s.volume, 0.015)
+			continue
+		drive("nodes.bass" + channel, s.bass, 0.015)
+		drive("nodes.treble" + channel, s.treble, 0.015)
+		drive("nodes.vol" + channel, s.volume * (1.0 - maxf(0.0, s.balance) if i == 0 else 1.0 + minf(0.0, s.balance)), 0.015)
+
+
+## Gain from the inputs to the main output. The auxiliary input asks for 150 mV and gives 1.5 V.
+static func aurenne_gain(settings: Dictionary, channel: String) -> float:
+	var side := 1.0 - maxf(0.0, settings.balance) if channel == "L" else 1.0 + minf(0.0, settings.balance) if channel == "R" else 1.0
+	return db_to_linear(20.0 + AURENNE_VOLUME[int(settings.volumeStep)] - (20.0 if settings.muted else 0.0)) * side
+
+
+func _apply_aurenne() -> void:
+	const TIME := 0.018
+	var s: Dictionary = device.state.aurenne220
+	var loudness: float = minf(1.0, -AURENNE_VOLUME[int(s.volumeStep)] / 30.0) if s.loudness else 0.0
+	for i in 2:
+		var stage := "aurenneRadio.stages.%d." % i
+		for input in 5: # Two nodes per line input, ten in each phono stage, from the tenth on.
+			var gate: int = [10, 12, 19, 26, 28][input] + 49 * i
+			drive("modelAudioNodes.%d" % gate, 1.0 if (input == int(s.source) if input < 3 else input - 2 == int(s.monitor)) else 0.0, TIME)
+		var switches := {"sourceGate": s.monitor == 0, "monitorGate": s.monitor > 0, "stereo": not s.mono, "mono": s.mono,
+			"lowCut.dry": not s.subsonic, "lowCut.wet": s.subsonic, "highCut.dry": not s.highFilter, "highCut.wet": s.highFilter}
+		for name: String in switches:
+			drive(stage + name, 1.0 if switches[name] else 0.0, TIME)
+		drive(stage + "bass", 400.0 if s.bassTurn else 200.0, TIME, "frequency")
+		drive(stage + "treble", 5000.0 if s.trebleTurn else 2500.0, TIME, "frequency")
+		for band: String in ["bass", "mid", "treble"]:
+			drive(stage + band, s[band] if s.tone else 0.0, TIME)
+		drive(stage + "bassBoost", loudness * 8.0, TIME)
+		drive(stage + "trebleBoost", loudness * 6.0, TIME)
+		drive(stage + "volume", aurenne_gain(s, "LR"[i]), TIME)
+
+
+## The first four fifths of a level control reach the original level; the rest adds up to 12 dB.
+static func interface_gain(level: float) -> float:
+	return level / 0.8 if level <= 0.8 else db_to_linear((level - 0.8) / 0.2 * 12.0)
+
+
+func _apply_interface() -> void:
+	var s := device.state
+	if device.type == "audioInterface2":
+		s.aiPhoneLevels[0] = s.aiLineLevel
+	for channel: String in ["L", "R"]:
+		drive("nodes.gen" + channel, interface_gain(s["micGain" + channel]) if device.is_running() else 0.0)
+		drive("nodes.out" + channel, interface_gain(s.aiLineLevel))
+	for i in s.aiPhoneLevels.size(): # Unnamed nodes: two gains and the plug of each output.
+		for side in 2:
+			audio.set_param(ids[7 + i * 3 + side], "gain", interface_gain(s.aiPhoneLevels[i]), 0.02)
+
+
 func _apply_control_amp() -> void:
 	var s := device.state
 	var type := device.type
@@ -269,8 +425,9 @@ func _apply_control_amp() -> void:
 		s.balance = 0.0
 		s.direct = false
 	var count := Library.source_names(type).size()
+	var source := 2 if s.get("classicMonitor", false) else int(s.integratedSource)
 	for i in count * 2:
-		drive("integratedGates.%d.gate" % i, 1.0 if i % count == int(s.integratedSource) else 0.0)
+		drive("integratedGates.%d.gate" % i, 1.0 if i % count == source else 0.0)
 	var flat: bool = s.get("direct", false) or not config.get("tone", false)
 	var loudness: float = 1.0 - s.volume if s.get("utilityLoudness", false) else 0.0
 	var balance: float = s.balance if config.get("tone", false) or config.get("balance", false) else 0.0
@@ -287,3 +444,27 @@ func _apply_control_amp() -> void:
 	if s.has("subLevel"):
 		drive("subLevel", s.subLevel)
 		drive("subFrequency", s.subFrequency, 0.03, "frequency")
+	if type in ["preClassic", "preGlass"]:
+		var classic := type == "preClassic"
+		for i in 2:
+			drive("modelAudioNodes.%d" % (10 + i * 2), 35.0 if s["classicLowCut" if classic else "glassLowCut"] else 0.01, 0.03, "frequency")
+			drive("modelAudioNodes.%d" % (11 + i * 2), 7000.0 if s["classicHighCut" if classic else "glassHighCut"] else 24000.0, 0.03, "frequency")
+		if classic:
+			_apply_classic()
+		elif s.glassLoudness:
+			for i in 2:
+				drive("integratedFilters.%d.bass" % i, (0.0 if flat else s.bass) + 5.0 * (1.0 - s.volume), 0.025)
+				drive("integratedFilters.%d.treble" % i, (0.0 if flat else s.treble) + 2.0 * (1.0 - s.volume), 0.025)
+
+
+## Tone per channel, and a selector that sends the channels to either side.
+func _apply_classic() -> void:
+	const ROUTES := [[1.0, 1.0, 0.0, 0.0], [0.5, 0.5, 0.5, 0.5], [1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 1.0, 0.0], [0.0, 0.0, 1.0, 1.0]]
+	var s := device.state
+	for i in 2:
+		drive("integratedFilters.%d.volume" % i, 0.0 if s.preMuted else s.volume)
+		drive("integratedFilters.%d.bass" % i, 0.0 if s.direct else s["classicBass" + "LR"[i]], 0.025)
+		drive("integratedFilters.%d.treble" % i, 0.0 if s.direct else s["classicTreble" + "LR"[i]], 0.025)
+		for output in 2:
+			var side := 1.0 - maxf(0.0, s.balance) if output == 0 else 1.0 + minf(0.0, s.balance)
+			drive("matrix.%d.%d" % [i, output], ROUTES[int(s.classicMode)][i * 2 + output] * side * (-1.0 if s.preInvert else 1.0))

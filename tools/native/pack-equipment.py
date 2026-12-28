@@ -305,7 +305,7 @@ def pack(job):
                   origin=[crop[0] / device['scale'] - device['margin'], crop[1] / device['scale'] - device['margin']])
     if pieces:
         result['pieces'] = pieces
-    for key in ('mechanism', 'cover'):
+    for key in ('mechanism', 'cover', 'areas'):
         if device.get(key):
             result[key] = device[key]
     if side := chassis(device, bases['on']):

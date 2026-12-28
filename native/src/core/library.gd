@@ -70,6 +70,11 @@ static func is_listening(type: String) -> bool:
 	return is_passive_load(type) or in_group(type, "ACTIVE_SPK") or in_group(type, "HP_TYPES") or in_group(type, "SUB_TYPES")
 
 
+## Interfaces that bring the sound of the computer to the bench.
+static func is_capture(type: String) -> bool:
+	return type.begins_with("audioInterface")
+
+
 static func is_switch(type: String) -> bool:
 	return in_group(type, "RCA_SWITCH_TYPES") or in_group(type, "SPEAKER_SWITCH_TYPES")
 

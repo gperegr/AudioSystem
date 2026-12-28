@@ -21,6 +21,8 @@ func _initialize() -> void:
 			for key in ["powered", "selectedSource", "grilleOff"]:
 				state.erase(key)
 			device.state.merge(state, true)
+			if device.circuit.radio:
+				device.circuit.radio.armed = true
 			device.circuit.apply()
 			rig.refresh()
 			for i in device.definition.audio.nodes.size(): # Later nodes belong to interface sounds.

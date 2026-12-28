@@ -16,16 +16,14 @@ const out=path.resolve(process.argv[2]||'build/native-equipment');
 const only=process.argv.slice(3).filter(value=>!value.startsWith('--')),dataOnly=process.argv.includes('--data-only');
 const MARGIN=48,WORKERS=4;
 // Equipment whose mechanics are not ported yet. The native app keeps them untouched in opened projects.
-const PENDING=new Set(['streamIntegrated',
-    'audioInterface1','audioInterface2','audioInterface3','audioInterface4','signalGenerator','signalGeneratorVintage','benchMeter','benchMeterVintage',
-    'preAurenne220','powerAurenne220','preClassic','preGlass','receiver','powerAmp','furnitureCoverflow','hardwareDemo']);
+const PENDING=new Set(['furnitureCoverflow','hardwareDemo']);
 
 // Buttons that do something once instead of holding a position. The native app performs the named action.
 const ACTIONS=[['[data-linear-start]','start'],['[data-linear-stop]','stop'],['[data-linear-lift]','lift'],['[data-linear-cue="-1"]','cueIn'],['[data-linear-cue="1"]','cueOut'],
     ['[data-auto-start]','start'],['[data-auto-stop]','stop'],['[data-auto-lift]','lift'],['[data-direct-reset]','resetPitch'],
     ['[data-tape-back],[data-stream-action="back"]','back'],['[data-tape-stop]','stop'],['[data-tape-forward],[data-stream-action="next"]','forward'],
-    ['[data-signal-step][data-direction="-1"]','lower'],['[data-signal-step][data-direction="1"]','raise'],['[data-stream-action="home"]','home'],['[data-stream-cover]','info'],['[data-stream-back]','leaveInfo']];
-const SYMBOLS={start:'play',stop:'stop',lift:'lift',cueIn:'left',cueOut:'right',back:'back',forward:'forward',lidOpen:'lid',resetPitch:'led','tt.stylusLight':'light'};
+    ['[data-signal-step][data-direction="-1"]','lower'],['[data-signal-step][data-direction="1"]','raise'],['[data-stream-action="home"]','home']];
+const SYMBOLS={start:'play',stop:'stop',lift:'lift',cueIn:'left',cueOut:'right',back:'back',forward:'forward',lidOpen:'lid',resetPitch:'led','tt.stylusLight':'light',lower:'minus',raise:'plus',home:'home',streamMute:'mute'};
 // Moving parts are photographed alone and left out of the front. "sprites" move or turn as one piece; "strips" are
 // patterns that travel along a rim, photographed at every phase; "hidden" parts are drawn by the app.
 const PIVOT_DECK={hidden:['.at-dust-cover'],sprites:[['tube','[data-pivot-tube]'],['head','[data-pivot-head]']],
@@ -38,10 +36,22 @@ const MOTION={
     turntableLinear:{hidden:['.linear-lid'],sprites:[['carriage','[data-linear-carriage]','.linear-pickup'],['pickup','.linear-pickup'],['disc','.linear-disc-size']],strips:[['rim','.linear-rim-motion','pattern',5,20]]},
     tapeDeck:{hidden:['.tape-threading>svg','.tape-winding','.reel-metal','.tape-play-status i'],sprites:[['winding','.reel-0 .tape-winding'],['reel','.reel-0 .reel-metal'],['guides','.tape-guide'],['cover','.tape-head-cover']],strips:[]},
 };
+// Places that the app draws by itself: [name, selector, stays in the picture].
+const AREAS={
+    receiver:[['needle','.receiver-vu i'],['gauge','.receiver-vu',true],['dial','.receiver-radio',true],['pointer','.radio-tuning-needle']],
+    powerAmp:[['title','.poweramp-screen>strong'],['caption','.poweramp-screen>span'],['bar','.poweramp-meter-channel>div',true],['level','[data-receiver-level]'],['wave','.receiver-fm-animation'],['screen','.poweramp-screen',true]],
+    preAurenne220:[['meter','[data-meter]',true],['scales','.scales .ruler',true],['pointer','.pointer'],['stereo','[data-aurenne-lamp=stereo]',true]],
+    powerAurenne220:[['fan','.fan-grille',true],['rotor','.fan-rotor'],['lamp','[data-aurenne-fan]',true]],
+    benchMeter:[['bar','[data-bench-lcd-bar]',true],['value','[data-bench-lcd-value]'],['clip','[data-bench-clip]'],['spectrum','[data-bench-spectrum]'],['track','.correlation-scale>div',true],['dot','[data-correlation-dot]'],['correlation','[data-correlation-value]']],
+    signalGenerator:[['screen','.signal-screen',true],['mode','[data-signal-mode]'],['status','[data-signal-status]'],['frequency','[data-signal-frequency]'],['channel','[data-signal-channel]'],['wave','.signal-waveform'],['sweep','.signal-sweep-track']],
+    signalGeneratorVintage:[['screen','.signal-vintage-lcd']],
+    streamIntegrated:[['screen','.stream-screen',true],['content','.stream-screen>*'],['cover','.stream-cover img']],
+};
+AREAS.benchMeterVintage=AREAS.benchMeter;
 const LIVE_TEXTS=['[data-cd-title]','[data-cd-time]','[data-cd-duration]','[data-cd-status]','[data-cd-repeat]','[data-linear-rpm]','[data-linear-status]','[data-tape-counter]'].join();
 
 // Runs in the page: isolates one device on a transparent page and describes it.
-function prepareDevice({type,motion,liveTexts}){
+function prepareDevice({type,motion,liveTexts,places}){
     const app=window.__app;
     app('for(const dev of Object.values(appState.project.devices))deleteDevice(dev)');
     window.__controls=new Map();
@@ -145,6 +155,11 @@ function prepareDevice({type,motion,liveTexts}){
         const style=getComputedStyle(node),entry={key:Object.keys(node.dataset)[0],rect:rect(node.dataset.cdTitle!==undefined?node.parentElement:node),size:Number.parseFloat(style.fontSize),weight:style.fontWeight,family:style.fontFamily,color:style.color,align:style.textAlign};
         node.classList.add('export-dynamic');return entry;
     });
+    if(type==='preAurenne220')dev.el.querySelectorAll('[data-meter]').forEach(canvas=>window.Aurenne220Panel.drawMeter(canvas,NaN)); // The scale without its needle.
+    const areas=places.flatMap(([name,selector,stays])=>[...dev.el.querySelectorAll(selector)].map(node=>{
+        const style=getComputedStyle(node),area={name,rect:rect(node),size:Number.parseFloat(style.fontSize),color:style.color,align:style.textAlign};
+        if(!stays)node.classList.add('export-dynamic');return area;
+    }));
     const pieces=[];
     if(motion){
         const add=(name,selector,omitted,extra)=>{
@@ -174,7 +189,7 @@ function prepareDevice({type,motion,liveTexts}){
             rect:rect(key==='level'?node.parentElement:node),color:node.style.getPropertyValue('--led-color')||getComputedStyle(node).getPropertyValue('--led-color')||getComputedStyle(node).backgroundColor};
     });
     const pairButton=dev.el.querySelector('.btn-bt-pair'),parts=[...dev.el.querySelectorAll('.furniture-part')].map(rect);
-    return {type,pieces,mechanism:mechanism||null,cover:cover||null,leds,pair:pairButton?rect(pairButton):null,parts,size:[dev.el.offsetWidth,dev.el.offsetHeight],state:state(),ports,audio:{nodes,edges,circuits,stages,pairing:pairing?pairing.__id-first:null},needles,texts};
+    return {type,areas,pieces,mechanism:mechanism||null,cover:cover||null,leds,pair:pairButton?rect(pairButton):null,parts,size:[dev.el.offsetWidth,dev.el.offsetHeight],state:state(),ports,audio:{nodes,edges,circuits,stages,pairing:pairing?pairing.__id-first:null},needles,texts};
 }
 
 // Runs in the page: finds which state path every control owns.
@@ -191,10 +206,10 @@ function describeControls(actions){
         const start=control.get(),before=snapshot();control.set(start===control.max?control.min:control.max);
         const change=diff(before,snapshot()).filter(item=>typeof item.value==='number');control.set(start);
         if(!change.length)continue;
-        const trim=change.find(item=>item.path.includes('trim')),own=trim||change[0],track=node.querySelector('.at-pitch-track'),slot=track&&box(track);
+        const trim=change.find(item=>item.path.includes('trim')),own=trim||change.find(item=>!item.path.endsWith('radioStation'))||change[0],track=node.querySelector('.at-pitch-track'),slot=track&&box(track);
         const range=trim?{min:-1,max:1,step:.02}:{min:control.min,max:control.max,step:control.step};
         controls.push({kind:slot?'fader':control.kind==='linear'?'slider':'knob',path:own.path,...range,label:label(node),rect:slot?[slot[0]-10,slot[1]-5,slot[2]+20,slot[3]+10]:box(node)});
-        window.__drive.push(value=>control.set(trim?value*3:value));window.__nodes.push(node);
+        window.__drive.push(value=>control.set(trim?value*3:own.path.startsWith('aurenne220.')?Math.round(value/control.step)*control.step:value));window.__nodes.push(node);
     }
     for(const node of dev.el.querySelectorAll('input[type=range]')){
         if(!shown(node)||window.__controls.has(node))continue;
@@ -212,7 +227,7 @@ function describeControls(actions){
     const press=node=>node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
     const found=[];
     for(const node of buttons){
-        if(!shown(node)&&!node.matches('.grille-restore'))continue;
+        if(!shown(node)&&!node.matches('.grille-restore')||node.closest('.stream-screen'))continue;
         const zero=snapshot();press(node);const one=diff(zero,snapshot());
         if(!one.length){found.push({node,change:null});continue;}
         const between=snapshot();press(node);const two=diff(between,snapshot()),main=one.find(item=>item.path!=='volume')||one[0];
@@ -242,18 +257,18 @@ function describeControls(actions){
 function liftHardware({controls,symbols}){
     const dev=window.__dev,origin=dev.el.getBoundingClientRect();
     const box=node=>{const r=node.getBoundingClientRect();return [r.left-origin.left,r.top-origin.top,r.width,r.height].map(value=>Math.round(value*100)/100);};
-    const shape=node=>node.matches('input')?'fader':node.matches('.hw-knob')?'knob':node.matches('.power-rocker-switch')?'rocker':node.matches('.hw-slide-power')?'slide':node.matches('.hw-chrome-lever,.hw-industrial-toggle')?'lever':'key';
+    const shape=node=>node.matches('input')?'fader':node.matches('.hw-knob,[data-aurenne-knob]')?'knob':node.matches('.power-rocker-switch')?'rocker':node.matches('.hw-slide-power')?'slide':node.matches('.lever-slot,.hw-chrome-lever,.hw-industrial-toggle')?'lever':'key';
     const hardware=[],solids=[];
     for(const node of new Set([...dev.el.querySelectorAll('button,input[type=range]'),...[...window.__controls.keys()].filter(node=>dev.el.contains(node))])){
         const rect=box(node);
-        if(rect[2]<2||rect[3]<2||node.matches('.cd-tray,.speaker-grille,.grille-restore')||node.closest('[hidden]'))continue;
+        if(rect[2]<2||rect[3]<2||node.matches('.cd-tray,.speaker-grille,.grille-restore,[data-stream-volume]')||node.closest('.stream-screen')||node.closest('[hidden]'))continue;
         const index=window.__nodes.indexOf(node),track=node.querySelector('.at-pitch-track,.hw-selector-track');
         if(track&&index>=0){ // Only the handle and its slot are modelled; the plate and its lettering stay.
             const slot=box(track),fader=track.matches('.at-pitch-track');
             hardware.push({shape:fader?'fader':'slide',rect:fader?[slot[0]-5,slot[1]-3,slot[2]+10,slot[3]+6]:[slot[0],slot[1]-2,slot[2],slot[3]+4],control:index,pair:false,legend:'',icon:'',round:false,across:!fader});
             solids.push(...node.querySelectorAll('.at-pitch-track,.at-pitch-cap,.at-pitch-mid,.hw-selector-track'));continue;
         }
-        const pair=node.matches('.btn-bt-pair'),path=controls[index]?.path,worded=dev.type==='turntableLinear'&&/^[\dA-Z][^/]+$/.test(node.textContent.trim()),symbol=worded?'':dev.type==='tapeDeck'&&{back:'rewind',forward:'wind'}[path]?{back:'rewind',forward:'wind'}[path]:dev.type.startsWith('turntable')||dev.type==='tapeDeck'?symbols[path]||(path==='playing'?(dev.type==='tapeDeck'?'play':'led'):''):'',legend=((node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')||(worded?node:null))?.textContent||'').trim();
+        const pair=node.matches('.btn-bt-pair'),path=controls[index]?.path,worded=dev.type==='turntableLinear'&&/^[\dA-Z][^/]+$/.test(node.textContent.trim()),symbol=worded?'':dev.type==='tapeDeck'&&{back:'rewind',forward:'wind'}[path]?{back:'rewind',forward:'wind'}[path]:/^(turntable|tapeDeck|streamIntegrated|signalGenerator)/.test(dev.type)?symbols[path]||(path==='playing'?(dev.type.startsWith('turntable')?'led':dev.type.startsWith('signal')?'transport':'play'):''):'',legend=((node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')||(worded?node:null))?.textContent||'').trim();
         hardware.push({shape:shape(node),rect,control:pair?-1:window.__nodes.indexOf(node),pair,legend:!symbol&&/[A-Z\d]/i.test(legend)?legend:'',
             icon:symbol?symbol:pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
             round:node.matches('.hw-round-key'),across:node.dataset.rockerAxis==='horizontal'||rect[2]>rect[3]});
@@ -288,11 +303,12 @@ const parameters=()=>window.__audio.nodes.slice(window.__first).map(node=>({...n
 
 async function exportType(page,type){
     const dir=path.join(out,type);fs.mkdirSync(dir,{recursive:true});
-    const device=await page.evaluate(prepareDevice,{type,motion:MOTION[type],liveTexts:LIVE_TEXTS});
+    const device=await page.evaluate(prepareDevice,{type,motion:MOTION[type],liveTexts:LIVE_TEXTS,places:AREAS[type]||[]});
     if(!device)throw new Error('device was not created');
     await page.waitForTimeout(150);
     await page.evaluate(()=>window.__app("selectDevice(null)"));
     const {controls,state}=await page.evaluate(describeControls,ACTIONS);
+    if(type.startsWith('signalGenerator'))Object.assign(state,await page.evaluate(()=>{const settings={signalMode:'sine',signalFrequency:1000,signalLevel:2,signalChannel:'both',sweepSeconds:20};for(const [key,value] of Object.entries(settings))window.__app('setSignalGeneratorSetting')(window.__dev,key,value);return settings;}));
     Object.assign(device,{controls,initial:state},await page.evaluate(liftHardware,{controls,symbols:SYMBOLS}));
     const at=await page.evaluate(()=>{const r=window.__dev.el.getBoundingClientRect();return [r.left,r.top];});
     const clip={x:at[0]-MARGIN,y:at[1]-MARGIN,width:device.size[0]+MARGIN*2,height:device.size[1]+MARGIN*2};
