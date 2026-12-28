@@ -33,7 +33,7 @@ func _init(new_device: Device, front: bool) -> void:
 	material = ShaderMaterial.new()
 	material.shader = SOLIDS
 	material.set_shader_parameter("front_only", front)
-	var boxes := _boxes(device)
+	var boxes := boxes_of(device)
 	var boards: Array[Vector4] = []
 	for box: Array in boxes:
 		boards.append(Vector4(box[0], box[1], box[2], box[3]))
@@ -48,7 +48,7 @@ static func depth_of(type: String) -> float:
 
 
 ## [x, y, width, height, front, back, kind]
-static func _boxes(of: Device) -> Array:
+static func boxes_of(of: Device) -> Array:
 	var deep := depth_of(of.type)
 	var config: Dictionary = Library.catalog.furniture[of.type]
 	var result := []

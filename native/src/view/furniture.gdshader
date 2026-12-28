@@ -3,6 +3,7 @@ render_mode unshaded;
 // Boards, posts and legs of a piece of furniture as real boxes seen from the front. Each pixel follows a ray
 // into the room and meets the nearest face, so the top, the inside of the bays and the far legs show.
 #include "res://src/view/lights.gdshaderinc"
+#include "res://src/view/shade.gdshaderinc"
 
 const int MAX_BOARDS = 20;
 const int METAL = 0, WOOD = 1, PANEL = 2;
@@ -113,7 +114,9 @@ vec4 seen(vec2 q) {
 		float gap = meet(start, normalize(vec3(-cast.x * 0.6 + spread.x * 0.5, -0.62 + spread.y * 0.35, -0.9)), 0.05, other, side);
 		open += (other < 0 ? 1.0 : smoothstep(120.0, 420.0, gap)) * 0.25;
 	}
-	float corner = 1.0;
+	// The equipment on the furniture leaves its shadow on the boards and on the back.
+	if (depth > 0.5) open *= reached(start, start + vec3(-cast.x * 500.0, -620.0, -900.0), 260.0);
+	float corner = depth > 0.5 ? mix(1.0, openness(start), 0.8) : 1.0;
 	if (depth > 1.0) { // Corners of the bays are darker.
 		for (int i = 0; i < board_count; i++) {
 			if (i == board || int(ranges[i].z) == PANEL) continue;

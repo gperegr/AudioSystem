@@ -8,13 +8,11 @@ const GLOW := preload("res://src/view/glow.gdshader")
 const LIT := preload("res://src/view/device.gdshader")
 const HALO := preload("res://src/view/halo.gdshader")
 const SHADOW := preload("res://src/view/shadow.gdshader")
-const FLOOR := preload("res://src/view/floor.gdshader")
-const FLOOR_DEPTH := 150.0
-const FLOOR_PAD := 0.25
 
 var device: Device
 var rig: Rig
 var selected := false: set = set_selected
+var held := false ## In hand, away from what it stood on.
 var blocked := false: set = set_blocked ## Held over a place where it does not fit.
 var text_scale := 2.0: set = set_text_scale
 
@@ -29,7 +27,6 @@ var _controls: ControlView
 var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
-var _floor := Node2D.new()
 var _needles := {} ## index -> angle
 var _levels := {0: 0.0, 1: 0.0, "peak0": 0.0, "peak1": 0.0, "watts0": 0.0, "watts1": 0.0}
 var _screen := "" ## Last state of meters and displays, to draw only when it changes.
@@ -43,7 +40,6 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_on = _region(int(device.definition.body.on))
 	_off = _region(int(device.definition.body.get("off", device.definition.body.on)))
 	var off_shift := (_off.position - _on.position) / _atlas.get_size()
-	_add_floor()
 	_shadow = _layer(SHADOW)
 	_glow = _layer(GLOW)
 	_glow.material.set_shader_parameter("spread", 9.0)
@@ -114,18 +110,6 @@ func _in_atlas(area: Rect2) -> Vector4:
 	return Vector4(area.position.x / size.x, area.position.y / size.y, area.size.x / size.x, area.size.y / size.y)
 
 
-func _add_floor() -> void:
-	_floor.show_behind_parent = true
-	_floor.position = Vector2(0, device.size.y)
-	_floor.material = ShaderMaterial.new()
-	_floor.material.shader = FLOOR
-	_floor.material.set_shader_parameter("region", _front_area())
-	_floor.material.set_shader_parameter("pad", FLOOR_PAD)
-	_floor.draw.connect(func() -> void:
-		_floor.draw_texture_rect(_atlas, Rect2(-device.size.x * FLOOR_PAD, 0, device.size.x * (1.0 + 2.0 * FLOOR_PAD), FLOOR_DEPTH), false))
-	add_child(_floor)
-
-
 func _add_flare() -> void:
 	var flare := Sprite2D.new()
 	var gradient := Gradient.new()
@@ -165,13 +149,19 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 		model.cast_shadow(cast)
 	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
 	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
-	_shadow.material.set_shader_parameter("strength", 0.62 if air.lighting else 0.35)
-	_shadow.visible = not is_lamp() or device.type != "pendantLamp"
-	_floor.visible = air.lighting and not is_lamp() and position.y + device.size.y >= Placement.bounds().end.y - 1.0
-	_floor.material.set_shader_parameter("lean", clampf(cast.x * 0.35, -0.22, 0.22) * minf(1.0, 420.0 / device.size.x))
-	_floor.material.set_shader_parameter("ambient", air.now.ambient)
+	# The walls are far behind; only wall lamps darken them. The rest stands on something, unless it is in hand.
+	var flat := air.plain or not air.lighting
+	_shadow.material.set_shader_parameter("strength", 0.35 if flat or held else 0.62)
+	_shadow.visible = device.type != "pendantLamp" and (flat or held or Library.is_wall_lamp(device.type))
 	_halo.visible = device.powered and air.lighting and _on != _off
 	_halo.material.set_shader_parameter("amount", lerpf(0.55, 1.5, air.now.night))
+
+
+## Boxes of the equipment around, whose shadows fall on this one.
+func shade(boxes: Array) -> void:
+	for model in _models:
+		if model is CabinetView or model is FurnitureView:
+			Solids.send(model.material, boxes)
 
 
 func set_text_scale(value: float) -> void:

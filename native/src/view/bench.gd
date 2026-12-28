@@ -17,6 +17,7 @@ const MAX_ZOOM := 2.5
 const DRAG_START := 4.0
 const PORT_REACH := 36.0
 const KNOB_TRAVEL := 150.0
+const SHADE_REACH := 160.0 ## Farther equipment leaves no shadow on a neighbour.
 
 var rig: Rig
 var history: History
@@ -39,10 +40,13 @@ var air := Atmosphere.new()
 var _dots := Node2D.new()
 var _world := Node2D.new()
 var _feet := FeetView.new()
+var _ground_layer := Node2D.new()
 var _device_layer := Node2D.new()
 var _cable_layer := Node2D.new()
 var _overlay := Node2D.new()
 var _views := {} ## Device -> DeviceView
+var _grounds := {} ## Device -> GroundView
+var _stood := {} ## Where everything was when the shadows between equipment were last sent.
 var _cable_views := {} ## Cable -> CableView
 var _press := Vector2.ZERO
 var _pointer := Vector2.ZERO
@@ -79,7 +83,7 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	add_child(air.scenery)
 	add_child(air.beams)
 	add_child(_world)
-	for layer: Node2D in [_dots, _feet, _device_layer, _cable_layer, _overlay]:
+	for layer: Node2D in [_dots, _ground_layer, _feet, _device_layer, _cable_layer, _overlay]:
 		_world.add_child(layer)
 	add_child(air.near_beams)
 	# Furniture is at 0, the sides of the equipment at 1 and its fronts at 2.
@@ -196,6 +200,7 @@ func _arrange_lights() -> void:
 
 ## Moves the drawing of a device without changing the system.
 func _put(device: Device, at: Vector2) -> void:
+	_grounds[device].position = at
 	_views[device].position = at + (_wall_shift if Library.is_wall_lamp(device.type) else Vector2.ZERO)
 	if Library.is_lamp(device.type):
 		_arrange_lights()
@@ -289,6 +294,8 @@ func _on_device_added(device: Device) -> void:
 func _make_view(device: Device) -> DeviceView:
 	var view := DeviceView.new(device, rig)
 	_device_layer.add_child(view)
+	_grounds[device] = GroundView.new(device)
+	_ground_layer.add_child(_grounds[device])
 	return view
 
 
@@ -310,6 +317,8 @@ func _order_devices() -> void:
 func _on_device_removed(device: Device) -> void:
 	_views[device].queue_free()
 	_views.erase(device)
+	_grounds[device].queue_free()
+	_grounds.erase(device)
 	_arrange_lights()
 	if device in _moving:
 		_moving.clear()
@@ -725,6 +734,8 @@ func _end_moving() -> void:
 func _discard_guest() -> void:
 	_views[_guest].queue_free()
 	_views.erase(_guest)
+	_grounds[_guest].queue_free()
+	_grounds.erase(_guest)
 	_guest.circuit.dispose()
 	_guest = null
 	_end_moving()
@@ -875,7 +886,10 @@ func _process(delta: float) -> void:
 	if air.changed:
 		_arrange_lights()
 		for view: DeviceView in _views.values():
+			view.held = view.device in _moving
 			view.light(air, global_position + offset, zoom)
+		for ground: GroundView in _grounds.values():
+			ground.light(air, global_position + offset, zoom)
 		_feet.modulate = air.ambient() if air.lighting else Color.WHITE
 		_cable_layer.modulate = Color.WHITE.lerp(air.ambient(), 0.45) if air.lighting else Color.WHITE
 		air.changed = false
@@ -896,6 +910,26 @@ func _follow_feet(delta: float) -> void:
 		devices.append(device)
 		places[device] = _drawn_position(device)
 	_feet.follow(devices, places, delta)
+	if places != _stood:
+		_stood = places
+		_shade_neighbours()
+
+
+## Tells each cabinet and piece of furniture which boxes stand close enough to shade it.
+func _shade_neighbours() -> void:
+	var boxes := {}
+	for device: Device in _stood:
+		boxes[device] = Solids.of(device)
+	for device: Device in _stood:
+		var area := Rect2(_stood[device], device.size).grow(SHADE_REACH)
+		var near := []
+		for other: Device in _stood:
+			if other == device or Library.is_furniture(other.type) or not area.intersects(Rect2(_stood[other], other.size)):
+				continue
+			var shift: Vector2 = _stood[other] - _stood[device]
+			for box: Array in boxes[other]:
+				near.append([box[0] + shift.x, box[1] + shift.y] + box.slice(2, 6))
+		_views[device].shade(near)
 
 
 func _radio_links() -> Array:

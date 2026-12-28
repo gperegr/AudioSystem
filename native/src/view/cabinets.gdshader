@@ -4,6 +4,7 @@ render_mode unshaded;
 // baffle; each pixel follows a ray to it, so cones are really deep and their depth moves with the view.
 // One material holds all the parts of a device; the whole part of UV.x says which one a pixel belongs to.
 #include "res://src/view/lights.gdshaderinc"
+#include "res://src/view/shade.gdshaderinc"
 
 const int MAX_PARTS = 16;
 const int CONE = 0, DOME = 1, BALL = 2, PORT = 3, GUIDE = 4, CLOTH = 5, WAFFLE = 6, BOX = 7, EDGE = 8, COAX = 9;
@@ -279,8 +280,11 @@ vec4 sides(vec3 view, float pixel) {
 	float along = abs(n.x) > abs(n.y) ? p.y : p.x;
 	vec3 color = shells[index];
 	if (material == WOOD) color *= 1.0 + (noise(vec2(d * 0.5, along * 0.012)) - 0.5) * 0.5 + (noise(vec2(d * 2.2, along * 0.05)) - 0.5) * 0.25;
-	vec3 lit = shaded(color, n, view, material == METAL ? 0.6 : 0.0, material == LACQUER ? 0.5 : 0.15, 1.0, reflected(n, view));
-	lit *= mix(1.0, 0.55, smoothstep(0.0, back, d));
+	// What stands on the cabinet or beside it keeps the light away.
+	vec3 q = vec3(p + areas[index].xy + n.xy * 0.4, d);
+	float open = reached(q, q + vec3(-cast.x * 700.0 - 200.0, -900.0, -700.0), 260.0);
+	vec3 lit = shaded(color, n, view, material == METAL ? 0.6 : 0.0, material == LACQUER ? 0.5 : 0.15, open, reflected(n, view));
+	lit *= mix(1.0, 0.55, smoothstep(0.0, back, d)) * openness(q);
 	return vec4(lit, clamp(1.0 - near / pixel, 0.0, 1.0));
 }
 

@@ -160,6 +160,11 @@ func light_material(material: ShaderMaterial, origin: Vector2, zoom: float) -> v
 	material.set_shader_parameter("ambient", ambient())
 
 
+## How many of the lights are windows; they come first.
+func window_count() -> int:
+	return 0 if plain else ROOMS[room].windows.size()
+
+
 func ambient() -> Color:
 	return Color(0.96, 0.96, 0.96) if plain else now.ambient
 

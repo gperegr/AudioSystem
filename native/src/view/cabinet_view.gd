@@ -86,7 +86,7 @@ func _init(new_device: Device, atlas: Texture2D, front: Vector4, behind: bool) -
 	material.set_shader_parameter("device_size", device.size)
 	show_behind_parent = behind
 	z_index = -1 if behind else 0 # Neighbours stand on the same plane and cover the sides.
-	for box: Array in _boxes():
+	for box: Array in boxes(device):
 		var finish: int = PLAIN if not behind and device.type in PLAIN_FRONTS else box[0]
 		if not behind and device.type == "cdCollection": # Spines of different heights have no common edge.
 			continue
@@ -103,10 +103,10 @@ static func models(type: String) -> bool:
 
 
 ## Electronic equipment goes back from its front panel, in the colour of its edges.
-func _boxes() -> Array:
-	var chassis: Variant = device.definition.get("chassis")
+static func boxes(of: Device) -> Array:
+	var chassis: Variant = of.definition.get("chassis")
 	if chassis == null:
-		return CABINETS.get(device.type, [])
+		return CABINETS.get(of.type, [])
 	return [[PLAIN, chassis.rect[0], chassis.rect[1], chassis.rect[2], chassis.rect[3], 4, 88, Color(chassis.color)]]
 
 
