@@ -22,6 +22,7 @@ var audio_bytes := PackedByteArray()
 var media_key := ""
 var file_name := ""
 var track_title := ""
+var tags := {} ## Artist, album and cover written in the file.
 var offset := 0.0
 var demo_started := -1.0
 
@@ -33,6 +34,8 @@ var base_gain := 1.0
 var overloaded := false
 var current_watts := 0.0
 var notes: Array = [] ## [{state, detail}]
+var live_inputs := {} ## Inputs that a signal is reaching, on the Aurenne preamplifier.
+var phones_in := false ## Headphones plugged into the integrated streamer silence its speakers.
 var active := false ## A signal is reaching or leaving the device.
 
 
@@ -70,8 +73,14 @@ func damaged() -> bool:
 	return state.get("damage") is Dictionary
 
 
+## One knob of the Aurenne sets the impedance of whichever phono input is selected.
+func _place_of(path: String) -> String:
+	return "aurenne220.impedance2" if path == "aurenne220.impedance1" and Radio.band_of(self) == "phono2" else path
+
+
 ## Reads a setting by the same path that the exported controls use, such as "channelGain.L" or "eq.2".
 func setting(path: String) -> Variant:
+	path = _place_of(path)
 	match path:
 		"powered": return powered
 		"selectedSource": return selected_source
@@ -88,6 +97,7 @@ func setting(path: String) -> Variant:
 
 
 func store(path: String, value: Variant) -> void:
+	path = _place_of(path)
 	match path:
 		"selectedSource": selected_source = value
 		"grilleOff": grille_off = value

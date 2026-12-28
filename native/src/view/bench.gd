@@ -10,7 +10,7 @@ signal message(text: String)
 signal dropped_outside(devices: Array) ## Released over the catalogue: discard.
 signal placement_ended
 
-enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING }
+enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING }
 
 const MIN_ZOOM := 0.175
 const MAX_ZOOM := 2.5
@@ -539,6 +539,9 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 		select([view.device])
 	if control.get("kind") in ["knob", "fader"]:
 		_start_turning(event)
+	elif control.get("kind") == "seek":
+		_mode = Mode.SEEKING
+		view.seek_at(at - view.position)
 	else:
 		if control.get("path", "").begins_with("cue"):
 			rig.act(view.device, control.path, 3.0 if event.shift_pressed else 1.0)
@@ -563,6 +566,8 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 			_move_patch(event)
 		Mode.TURNING:
 			_turn(event)
+		Mode.SEEKING:
+			_views[_pressed_device].seek_at(to_world(event.position) - _pressed_device.position)
 		Mode.IDLE:
 			var at := to_world(event.position)
 			var cable := _cable_under(at)
@@ -779,6 +784,10 @@ func _start_turning(event: InputEventMouseButton) -> void:
 		rig.set_value(_pressed_device, "tt.pitch", 0.0)
 		_mode = Mode.IDLE
 		return
+	if event.double_click and _pressed_device.type == "streamIntegrated": # Its wheel silences.
+		rig.set_value(_pressed_device, "streamMute", not _pressed_device.state.streamMute)
+		_mode = Mode.IDLE
+		return
 	if event.double_click and _pressed_control.kind == "knob":
 		var neutral: float = 0.0 if _pressed_control.min < 0.0 else _pressed_device.definition.initial.get(_pressed_control.path, _turn_value)
 		rig.set_value(_pressed_device, _pressed_control.path, neutral)
@@ -815,7 +824,7 @@ func _turn_to(value: float) -> void:
 	var stepped: float = clampf(control.min + roundf((value - control.min) / control.step) * control.step, control.min, control.max)
 	stepped = snappedf(stepped, 0.000001)
 	if not is_equal_approx(stepped, _pressed_device.setting(control.path)):
-		rig.set_value(_pressed_device, control.path, stepped)
+		rig.set_value(_pressed_device, control.path, stepped, true)
 	_overlay.queue_redraw()
 
 

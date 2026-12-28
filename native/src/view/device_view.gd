@@ -28,6 +28,7 @@ var _halo: Sprite2D ## Light of displays and lamps on their surroundings.
 var _controls: ControlView
 var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
 var _deck: DeckView ## Moving parts of turntables and tape decks.
+var _display: DisplayView
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _needles := {} ## index -> angle
@@ -75,6 +76,9 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	if device.definition.has("pieces"):
 		_deck = DeckView.new(device, _atlas)
 		add_child(_deck)
+	if DisplayView.made_for(device):
+		_display = DisplayView.create(device, rig)
+		add_child(_display)
 	material = ShaderMaterial.new()
 	material.shader = LIT
 	refresh()
@@ -201,6 +205,8 @@ func _show_body() -> void:
 func set_text_scale(value: float) -> void:
 	text_scale = value
 	_controls.text_scale = value
+	if _display:
+		_display.text_scale = value
 	if has_instruments():
 		_front.queue_redraw()
 
@@ -233,6 +239,8 @@ func refresh() -> void:
 	queue_redraw()
 	_screens.queue_redraw()
 	_front.queue_redraw()
+	if _display:
+		_display.queue_redraw()
 
 
 ## Pictures of the parts that a setting changes. Displays shine by themselves; the rest follows the room.
@@ -291,6 +299,8 @@ func animate(delta: float) -> void:
 	_controls.animate(delta)
 	if _deck:
 		_deck.animate(delta)
+	if _display:
+		_display.animate(delta)
 	if not has_instruments():
 		return
 	for side in 2:
@@ -323,7 +333,7 @@ func _needle_goal(index: int) -> Array:
 		"powerBias":
 			var share: float = maxf(_levels.watts0, _levels.watts1) / Library.catalog.amps.powerBias.watts
 			return [-100.0 + (log(minf(1.0, share)) / log(10.0) + 4.0) * 46.0 if share > 0.0001 else -100.0, -100.0, 0.22, 0.65]
-		"tapeDeck": # 0 VU is a sine at -18 dBFS.
+		"tapeDeck", "benchMeterVintage": # 0 VU is a sine at -18 dBFS.
 			return [-48.0 + 94.0 * clampf(_levels[index] * sqrt(2.0) * db_to_linear(18.0) / db_to_linear(3.0), 0.0, 1.0), -48.0, 0.09, 0.6]
 		"prePrecision":
 			var db := linear_to_db(maxf(_levels[index], 1e-6))
@@ -420,6 +430,10 @@ static func _css(value: String) -> Color:
 
 ## The control under a point given relative to the device.
 func control_at(at: Vector2) -> Dictionary:
+	if _display is StreamView:
+		var touched: Dictionary = _display.button_at(at)
+		if not touched.is_empty():
+			return touched
 	var best := {}
 	var smallest := INF
 	for control: Dictionary in device.definition.controls:
@@ -430,6 +444,12 @@ func control_at(at: Vector2) -> Dictionary:
 			smallest = area.get_area()
 			best = control
 	return best
+
+
+## Moves the music to the point of the timeline under the pointer.
+func seek_at(at: Vector2) -> void:
+	rig.seek(device, _display.moment_at(at))
+	refresh()
 
 
 func on_pair_button(at: Vector2) -> bool:

@@ -206,12 +206,14 @@ func restore_device(rig: Rig, saved: Dictionary, world_height := 0.0) -> Device:
 		settings.erase(key) # Fixed by the model.
 	device.state.merge(settings, true)
 	device.state.playing = false
+	if device.type in Radio.RECEIVERS:
+		device.state.receiverInput = "line1" if device.state.get("receiverInput") == "fm" else device.state.get("receiverInput")
 	device.selected_source = "B" if saved.get("selectedSource") == "B" else "A" if Library.is_switch(device.type) else ""
 	device.grille_off = saved.get("grilleOff") == true
 	device.track_title = saved.trackTitle if saved.get("trackTitle") is String else ""
 	device.file_name = saved.fileName if saved.get("fileName") is String else ""
 	device.offset = maxf(0.0, saved.position) if saved.get("position") is float else 0.0
-	if saved.get("mediaKey") is String and device.is_source():
+	if saved.get("mediaKey") is String and (device.is_source() or device.circuit.radio):
 		var offset := device.offset
 		var bytes: Variant = media.get(saved.mediaKey)
 		if bytes is PackedByteArray and rig.load_file(device, bytes, device.file_name, saved.mediaKey, device.track_title):

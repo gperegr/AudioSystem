@@ -36,6 +36,8 @@ static func output_selected(port: Port) -> bool:
 		return device.state.matrixOutputs[int(port.node.substr(3, 1)) - 1] == true
 	if Library.is_switch(device.type):
 		return port.node.begins_with("out" + device.selected_source)
+	if device.type == "powerAurenne220":
+		return device.state.aurenne220[port.node.left(-1)]
 	return true
 
 
@@ -43,13 +45,25 @@ static func routed_inputs(output: Port, channel_hint := "") -> Array[Port]:
 	var device := output.device
 	var channel := output.lane() if output.lane() != "" else channel_hint
 	var result: Array[Port] = []
+	var aurenne := device.type == "preAurenne220"
+	var prefix := aurenne_input(device, output) if aurenne else ""
+	if aurenne and device.state.aurenne220.mono and not output.node.begins_with("rec"):
+		channel = ""
 	for port in device.ports:
 		if port.is_output or (channel != "" and port.lane() != "" and port.lane() != channel):
+			continue
+		if aurenne and port.node.left(-1) != prefix:
 			continue
 		if Library.in_group(device.type, "MATRIX_TYPES") and not port.node.begins_with("in%d" % int(device.state.matrixInput)):
 			continue
 		result.append(port)
 	return result
+
+
+## Input of the Aurenne that feeds one of its outputs; recordings ignore the tape monitor.
+static func aurenne_input(device: Device, output: Port) -> String:
+	var monitor := int(device.state.aurenne220.monitor)
+	return "tape%d" % monitor if monitor > 0 and not output.node.begins_with("rec") else Radio.band_of(device)
 
 
 ## Kind of signal on a connector: line, phono, headphone, amplified, interconnect, mixed or unknown.
@@ -99,6 +113,8 @@ func input_ohms(port: Port) -> float:
 		return Library.catalog.passive[type].ohms
 	if Library.in_group(type, "HP_TYPES"):
 		return Library.catalog.headphones[type].ohms
+	if type == "preAurenne220" and port.node.begins_with("phono"):
+		return Circuit.AURENNE_OHMS[int(port.device.state.aurenne220["impedance" + port.node[5]])]
 	return Library.catalog.electrical.converterInputOhms if type == "speakerConverter" else Library.LINE_OHMS
 
 
@@ -195,7 +211,13 @@ static func port_open(port: Port) -> bool:
 		return false
 	if Library.catalog.amps.has(type) and port.type == "wire" and device.channel_loads.get(port.lane(), 8.0) < Library.catalog.amps[type].minOhms - 0.01:
 		return false
-	if type in ["preamp", "headphoneAmp", "headphoneAmpModern"] and state.volume <= 0:
+	if type == "streamIntegrated" and (state.streamMute or state.volume <= 0 or (port.node.begins_with("speaker") and device.phones_in)):
+		return false
+	if type == "preAurenne220" and not port.node.begins_with("rec") and Circuit.aurenne_gain(state.aurenne220, port.lane()) <= 0.0:
+		return false
+	if TestSignal.made_for(type) and (state.signalLevel == 0 or (port.lane() != "" and state.signalChannel not in ["both", port.lane()])):
+		return false
+	if type in ["preamp", "headphoneAmp", "headphoneAmpModern", "receiver", "powerAmp"] and state.volume <= 0:
 		return false
 	if type == "headphoneAmp4" and port.node.begins_with("outPhone"):
 		return state.channelVolumes[int(port.node.trim_prefix("outPhone")) - 1] > 0
@@ -215,6 +237,12 @@ static func input_selected(port: Port) -> bool:
 	if not control.is_empty():
 		var source := int(device.state.integratedSource)
 		return port.node.begins_with("phono" if source == 3 and control.get("phono", true) else "line%d" % source)
+	if device.type in Radio.RECEIVERS:
+		return port.node.left(-1) == ("in" if device.state.receiverInput == "line1" else device.state.receiverInput)
+	if device.type == "streamIntegrated":
+		return device.state.streamInput == "line"
+	if device.type == "preAurenne220":
+		return port.node.left(-1) in [Radio.band_of(device), "tape%d" % int(device.state.aurenne220.monitor)]
 	if device.type == "preamp":
 		return port.node.begins_with("in%d" % int(device.state.preSource))
 	if Library.in_group(device.type, "MATRIX_TYPES"):

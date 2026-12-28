@@ -23,9 +23,13 @@ const SYSTEMS={
     protection:{devices:[['cdPlayer'],['powerStereo'],['spkPassiveGridBlack'],['speaker']],cables:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'in'],[1,'outR',3,'in']]},
     vinyl:{devices:[['turntable',{vinylNoiseLevel:'none',tt:{pitch:0,output:'line'}}],['integratedBlue',{volume:.6}],['spkPassiveWood'],['spkPassiveCarbon']],cables:[[0,'outL',1,'line0L'],[0,'outR',1,'line0R'],[1,'speakerL',2,'in'],[1,'speakerR',3,'in']]},
     phono:{devices:[['turntable',{vinylNoiseLevel:'none',tt:{pitch:0,output:'phono'}}],['phonoConverter'],['headphoneAmp',{volume:.7}],['headphone']],cables:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'inL'],[1,'outR',2,'inR'],[2,'outPhone',3,'in']]},
+    receiver:{devices:[['cdPlayer'],['receiver',{receiverInput:'line2',volume:.6,bass:6,treble:-3,balance:.2}],['spkPassiveWood'],['spkPassiveCarbon'],['headphone']],cables:[[0,'outL',1,'line2L'],[0,'outR',1,'line2R'],[1,'spkOutL',2,'in'],[1,'spkOutR',3,'in'],[1,'outPhone',4,'in']]},
+    aurenne:{devices:[['cdPlayer'],['preAurenne220',{aurenne220:{volumeStep:24,bass:4,treble:-2,loudness:true,subsonic:true}}],['powerAurenne220'],['spkPassiveWood'],['spkPassiveWood']],cables:[[0,'outL',1,'auxL'],[0,'outR',1,'auxR'],[1,'preL',2,'inL'],[1,'preR',2,'inR'],[2,'speakerAL',3,'in'],[2,'speakerAR',4,'in']]},
+    stream:{devices:[['streamIntegrated',{volume:.6}],['spkPassiveWood'],['subwoofer'],['hpClassic']],cables:[[0,'speakerL',1,'in'],[0,'preR',2,'in'],[0,'outPhone',3,'in']]},
+    classic:{devices:[['cdPlayer'],['benchMeter'],['preClassic',{classicMode:3,classicBassL:5,classicTrebleR:-4,classicLowCut:true}],['powerAmp',{volume:.7}],['speaker'],['spkPassiveCarbon']],cables:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'line0L'],[1,'outR',2,'line0R'],[2,'preL',3,'inL'],[2,'preR',3,'inR'],[3,'outL',4,'in'],[3,'outR',5,'in']]},
     selected:{devices:[['streamer'],['rcaMatrix'],['preamp',{volume:.9,bass:5}],['powerStereo'],['shelfRadiator'],['shelfCoax']],cables:[[0,'outL',1,'in1L'],[0,'outR',1,'in1R'],[1,'out1L',2,'in1L'],[1,'out1R',2,'in1R'],[2,'outL',3,'inL'],[2,'outR',3,'inR'],[3,'outL',4,'in'],[3,'outR',5,'in']]},
 };
-const PAIRED=['cdPlayer','turntable','tapeDeck','integratedBlue','integratedCompact','powerStereo','powerBias','headphoneAmp','headphoneAmp4','spkPassiveWood','spkActiveMonitor','spkActiveCompact','subwoofer','subwooferPassive','headphone','hpOpenRing','adapterRcaP2','adapterP10P2','adapterP2Rca','rcaSwitch','rcaMatrix','speakerSwitch','phonoConverter','speakerConverter','eqStudio','preControl','crossover','btTransmitterPro'];
+const PAIRED=['cdPlayer','turntable','tapeDeck','integratedBlue','integratedCompact','powerStereo','powerBias','headphoneAmp','headphoneAmp4','spkPassiveWood','spkActiveMonitor','spkActiveCompact','subwoofer','subwooferPassive','headphone','hpOpenRing','adapterRcaP2','adapterP10P2','adapterP2Rca','rcaSwitch','rcaMatrix','speakerSwitch','phonoConverter','speakerConverter','eqStudio','preControl','crossover','btTransmitterPro','receiver','preAurenne220','powerAurenne220','streamIntegrated','preGlass','audioInterface1','signalGenerator','benchMeter'];
 
 function writeSignal(file){
     const frames=RATE*SECONDS,data=Buffer.alloc(44+frames*4);let seed=12345,low=0;
@@ -115,14 +119,16 @@ function describePairs(types){
     fs.mkdirSync(out,{recursive:true});
     const signal=writeSignal(path.join(out,'signal.wav')),server=await startAppServer(),browser=await chromium.launch(),reference={systems:{}};
     try{
-        const page=await openPage(browser,server.url);
+        let page;
+        const fresh=async()=>{await page?.close();return page=await openPage(browser,server.url);}; // Offline renders do not give their memory back.
         for(const [name,system] of Object.entries(SYSTEMS)){
+            await fresh();
             await page.evaluate(buildSystem,system);
             await page.waitForTimeout(150);
             reference.systems[name]={...system,described:await page.evaluate(describeSystem)};
             fs.writeFileSync(path.join(out,name+'.f32'),Buffer.from(await page.evaluate(renderSystem,{signal,seconds:SECONDS}),'base64'));
         }
-        reference.types=PAIRED;Object.assign(reference,await page.evaluate(describePairs,PAIRED));
+        await fresh();reference.types=PAIRED;Object.assign(reference,await page.evaluate(describePairs,PAIRED));
         fs.writeFileSync(path.join(out,'reference.json'),JSON.stringify(reference));
         console.log(`${Object.keys(SYSTEMS).length} systems and ${reference.pairs.length} connections recorded`);
     }finally{await browser.close();await server.close?.();}

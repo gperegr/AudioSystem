@@ -277,6 +277,8 @@ function liftHardware({controls,symbols}){
     if(!dev.type.startsWith('adapter'))for(const port of dev.el.querySelectorAll('.port:not([data-type=wire])')){hardware.push({shape:'jack',rect:box(port),control:-1,socket:port.dataset.type});solids.push(port);}
     // Record spines and furniture keep their painted lettering.
     if(/^(furniture|cdCollection)/.test(dev.type))return {hardware:[],labels:[],badge:null};
+    // The word under these switches of the Aurenne follows their position.
+    const changing=node=>{const key=node.matches('.control-detail')&&node.previousElementSibling?.dataset.aurenneSwitch;return key==='power'?'powered':key&&!['muted','subsonic','highFilter','mono'].includes(key)?'aurenne220.'+key:'';};
     const labels=[],walker=document.createTreeWalker(dev.el,NodeFilter.SHOW_TEXT),inks=new Set();
     for(let node;(node=walker.nextNode());){
         const text=node.textContent.replace(/\s+/g,' ').trim(),parent=node.parentElement,style=getComputedStyle(parent);
@@ -290,7 +292,7 @@ function liftHardware({controls,symbols}){
         const grille=!cover?'':cover.contains(parent)?'on':x>c.left&&x<c.right&&y>c.top&&y<c.bottom?'behind':'';
         const spacing=Number.parseFloat(style.letterSpacing)||0;
         labels.push({grille,text:style.textTransform==='uppercase'?text.toUpperCase():text,rect:[r.left-origin.left,r.top-origin.top,r.width-spacing,r.height].map(value=>Math.round(value*100)/100),lines:range.getClientRects().length,
-            size:Number.parseFloat(style.fontSize),weight:Number(style.fontWeight),color:style.color,family:style.fontFamily.split(',')[0].replaceAll('"',''),model:parent.matches('.equipment-brand-model'),from:parent.className||parent.parentElement.className});
+            size:Number.parseFloat(style.fontSize),weight:Number(style.fontWeight),color:style.color,family:style.fontFamily.split(',')[0].replaceAll('"',''),model:parent.matches('.equipment-brand-model'),path:changing(parent),from:parent.className||parent.parentElement.className});
         inks.add(parent);
     }
     solids.forEach(node=>node.classList.add('export-solid'));inks.forEach(node=>node.classList.add('export-ink'));

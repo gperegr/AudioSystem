@@ -55,6 +55,10 @@ def regions(mask):
 
 # Finish of the knobs, of the keys and switches, and colour of the lamps. The first match wins.
 FINISHES = [
+    (('receiver', 'preAurenne220', 'preClassic', 'benchMeterVintage'), ('aluminium', 'ivory', 'ffb347')),
+    (('powerAurenne220', 'signalGeneratorVintage'), ('graphite', 'aluminium', 'ffb347')),
+    (('powerAmp',), ('graphite', 'graphite', '6fd6ff')),
+    (('streamIntegrated', 'signalGenerator', 'benchMeter'), ('graphite', 'graphite', '7dffb0')),
     (('integratedUtility',), ('bakelite', 'green', 'ffc766')),
     (('turntableLinear',), ('graphite', 'ivory', 'ffb347')),
     (('turntableVintage', 'turntableDirect', 'tapeDeck'), ('aluminium', 'aluminium', 'ffb347')),
@@ -72,9 +76,10 @@ FINISHES = [
 SOCKETS = {'rca-l': 'f2f2ee', 'rca-r': 'd8262b', 'rca': 'd8262b', 'p10': 'e8920c', 'p2': '1fa66a'}
 # One type family for each kind of manufacturer; the app loads the same files.
 FACES = {'Equipment Modern': 'Figtree-SemiBold', 'Equipment Studio': 'SairaSemiCondensed-SemiBold', 'Equipment Vintage': 'Jost-SemiBold'}
-VELTRON = ('turntableBelt', 'integratedBlue', 'preReference', 'powerBias', 'powerValve')
 FONTS = Path(__file__).resolve().parents[2] / 'native/assets/fonts'
 SPACING, SMALLEST = .055, 6.0
+CONDENSED = ('receiver', 'turntableBelt', 'integratedBlue', 'preReference', 'powerBias', 'powerValve', 'preAurenne220', 'powerAurenne220')
+WORDS = {'aurenne220.bassTurn': ['200 Hz', '400 Hz'], 'aurenne220.trebleTurn': ['2.5 kHz', '5 kHz'], 'aurenne220.monitor': ['SOURCE', 'TAPE 1', 'TAPE 2']}
 
 
 def dress(device):
@@ -183,21 +188,24 @@ def letter(device, picture, caps=None):
     for i in order:
         label = pieces[i]
         x, y, w, h = label['rect']
-        face = 'SairaSemiCondensed-SemiBold' if device['type'] in VELTRON else FACES.get(label['family'], 'Figtree-SemiBold')
+        face = 'SairaSemiCondensed-SemiBold' if device['type'] in CONDENSED else FACES.get(label['family'], 'Figtree-SemiBold')
         if '→' in label['text']:
             face = 'Inter-SemiBold'
         size = label['size']
         goal = 7.0 if label['model'] else 8.2 if size <= 6 else 8.8 if size <= 7 else 9.4 if size <= 8 else size * 1.06
         if face.startswith('Jost'):
             goal *= 1.04
+        if device['type'].endswith('Aurenne220') or label['text'].startswith(('−20 −10', 'VU ·')):  # Already drawn at the size that fits.
+            goal = size
+        words = WORDS.get(label.get('path'), ['OFF', 'ON']) if label.get('path') else [label['text']]
         centre, align = x + w / 2, 'left' if label.get('left') or label['model'] else 'centre'
-        if align == 'centre' and not (w < 90 and any(abs(centre - c) < 5 for c in centres)) and not (w < 60 and any(j != i and abs(centre - (boxes[j][0] + boxes[j][2]) / 2) < 3 for j in range(len(pieces)))):
+        if align == 'centre' and not label.get('path') and not device['type'].endswith('Aurenne220') and not (w < 90 and any(abs(centre - c) < 5 for c in centres)) and not (w < 60 and any(j != i and abs(centre - (boxes[j][0] + boxes[j][2]) / 2) < 3 for j in range(len(pieces)))):
             align = 'left' if centre < width * .4 else 'right' if centre > width * .6 else 'centre'
         others = taken + [boxes[j] for j in order if j != i and boxes[j]]
         best = None
         goal = min(goal, caps.get(row(label), goal))
         while best is None:
-            span, tall = text_width(face, label['text'], goal), goal * .76
+            span, tall = max(text_width(face, word, goal) for word in words), goal * .76
             left = x if align == 'left' else x + w - span if align == 'right' else centre - span / 2
             tries = [(left, y + h / 2 - tall / 2 + shift) for shift in (0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2)]
             if label['model']:
@@ -212,7 +220,7 @@ def letter(device, picture, caps=None):
                 if goal < SMALLEST:
                     goal, best = max(SMALLEST, size), box
         fitted[row(label)] = min(goal, fitted.get(row(label), goal))
-        if goal < 6.8 and not label['model']:
+        if goal < SMALLEST and not label['model']:
             small.append((label['text'], round(goal, 1)))
         boxes[i] = best
         area = [int((v + margin) * scale) for v in best]
@@ -221,7 +229,7 @@ def letter(device, picture, caps=None):
         a, b = sorted([luminance(ink), luminance(ground)], reverse=True)
         if (a + .05) / (b + .05) < 4.5:
             small.append((label['text'], 'contrast', round((a + .05) / (b + .05), 1)))
-        result.append({**({'grille': label['grille']} if label.get('grille') else {}), 'text': label['text'], 'at': [round(best[0], 2), round((best[1] + best[3]) / 2, 2)], 'size': round(goal, 2), 'face': face,
+        result.append({**({'grille': label['grille']} if label.get('grille') else {}), **({'path': label['path'], 'words': words} if label.get('path') else {}), 'text': label['text'], 'at': [round((best[0] + best[2]) / 2 if label.get('path') else best[0], 2), round((best[1] + best[3]) / 2, 2)], 'size': round(goal, 2), 'face': face,
                        'ink': '%02x%02x%02x' % tuple(round(c * 255) for c in ink)})
     if first:  # Labels in one row share the size of the one with the least room.
         return letter(device, picture, fitted)
@@ -280,6 +288,9 @@ def pack(job):
             mask |= np.abs(pixels.astype(np.int16) - base).max(axis=2) > 6
         for box in regions(mask):
             l, t, r, b = box
+            edges, (w, h) = [v / device['scale'] - device['margin'] for v in box], device['size']
+            if edges[2] <= 0 or edges[3] <= 0 or edges[0] >= w or edges[1] >= h:
+                continue  # Light around the device, which the app casts by itself.
             values = [[frame['value'], -1 if not np.any(np.abs(images[frame['file']][t:b, l:r].astype(np.int16) - base[t:b, l:r]) > 6) else store(images[frame['file']][t:b, l:r])] for frame in frames]
             if len({index for _, index in values}) > 1:
                 layers.append({'power': power, 'path': path, 'rect': [(l / device['scale']) - device['margin'], (t / device['scale']) - device['margin']], 'frames': values})

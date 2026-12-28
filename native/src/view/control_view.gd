@@ -211,6 +211,9 @@ func _draw_print() -> void:
 	for label: Dictionary in device.definition.get("lettering", []):
 		if label.has("grille") and (label.grille == "behind") != bool(device.grille_off):
 			continue
+		if label.has("path"): # The word follows the position of a switch.
+			_write(_print, label.words[int(device.setting(label.path))], FACES[label.face], label.size, Color(label.ink), label.at[0], label.at[1], true)
+			continue
 		_write(_print, label.text, FACES[label.face], label.size, Color(label.ink), label.at[0], label.at[1])
 	for item: Dictionary in _items:
 		if item.shape == "knob":
@@ -282,6 +285,17 @@ func _draw_icon(icon: String, at: Vector2, size: float, ink: Color) -> void:
 			_legends.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 1.5, -half * 0.8), at + Vector2(-half * 0.2, 0), at + Vector2(-half * 1.5, half * 0.8)]), ink)
 			for x in [0.35, 1.0]:
 				_legends.draw_rect(Rect2(at.x + half * x, at.y - half * 0.8, half * 0.38, half * 1.6), ink)
+		"minus", "plus":
+			_legends.draw_line(at - Vector2(half * 0.8, 0), at + Vector2(half * 0.8, 0), ink, 1.2, true)
+			if icon == "plus":
+				_legends.draw_line(at - Vector2(0, half * 0.8), at + Vector2(0, half * 0.8), ink, 1.2, true)
+		"home":
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half * 1.1, 0), at + Vector2(0, -half), at + Vector2(half * 1.1, 0)]), ink, 1.0, true)
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half * 0.75, -half * 0.3), at + Vector2(-half * 0.75, half * 0.9), at + Vector2(half * 0.75, half * 0.9), at + Vector2(half * 0.75, -half * 0.3)]), ink, 1.0, true)
+		"mute":
+			_legends.draw_colored_polygon(PackedVector2Array([at + Vector2(-half, -half * 0.35), at + Vector2(-half * 0.6, -half * 0.35), at + Vector2(-half * 0.05, -half * 0.85), at + Vector2(-half * 0.05, half * 0.85), at + Vector2(-half * 0.6, half * 0.35), at + Vector2(-half, half * 0.35)]), ink)
+			for side: float in [-1.0, 1.0]:
+				_legends.draw_line(at + Vector2(half * 0.35, -half * 0.4 * side), at + Vector2(half * 1.1, half * 0.4 * side), ink, 1.0, true)
 		"play", "right", "forward":
 			_draw_arrow(at, half, 1.0, ink, icon == "forward")
 		"left", "back":

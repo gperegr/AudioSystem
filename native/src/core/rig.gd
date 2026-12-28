@@ -71,6 +71,8 @@ func add_device(type: String, position: Vector2, id := "") -> Device:
 		device.mechanism.changed.connect(func() -> void: device_changed.emit(device))
 	if device.state.get("playing", false): # The belt drive has no other switch than its power.
 		device.demo_started = clock
+	if type in Radio.RECEIVERS:
+		device.state.radioStation = Radio.random_station()
 	device.circuit.apply()
 	device_added.emit(device)
 	refresh()
@@ -110,7 +112,8 @@ func remove_device(device: Device) -> void:
 	edited.emit()
 
 
-func set_value(device: Device, path: String, value: Variant) -> void:
+## Changes a setting; "turned" tells that it was by its knob on the front.
+func set_value(device: Device, path: String, value: Variant, turned := false) -> void:
 	match path:
 		"powered": set_power(device, value)
 		"playing": set_playing(device, value)
@@ -124,6 +127,14 @@ func set_value(device: Device, path: String, value: Variant) -> void:
 		_:
 			if path == "tt.pitch" and absf(value) < 0.06: # Rests at zero.
 				value = 0.0
+			if path == "aurenne220.source" or path == "aurenne220.tuning":
+				device.circuit.radio.armed = device.powered
+			elif path == "radioFrequency" and turned:
+				device.state.receiverInput = "fm"
+			elif path == "streamInput":
+				device.state.streamPage = "playing"
+				if value == "line":
+					start_sound(device, false)
 			if path.begins_with("channelGain.") and device.type == "powerBias":
 				value = roundf(value * 10.0) / 10.0
 			if path.begins_with("tt."):
@@ -148,12 +159,16 @@ func restore_settings(device: Device) -> void:
 		device.offset = 0.0
 		device.mechanism.reset()
 	for key: String in initial:
-		if key in ["playing", "powered", "repeat", "damage", "solo", "muted"]:
+		if key in ["playing", "powered", "repeat", "damage", "solo", "muted", "radioStation"]:
 			continue
 		var value: Variant = initial[key]
 		if key == "selectedSource" and value == null:
 			value = ""
+		if key == "aurenne220" and value.has("stationBand"):
+			value = value.merged({"stationBand": device.state.aurenne220.stationBand}, true)
 		device.store(key, value.duplicate(true) if value is Dictionary or value is Array else value)
+	if device.circuit.radio:
+		device.circuit.radio.armed = false
 	device.circuit.apply()
 	device_changed.emit(device)
 	revalidate()
@@ -320,6 +335,23 @@ func act(device: Device, action: String, amount := 1.0) -> void:
 		"resetPitch":
 			set_value(device, "tt.pitch", 0.0)
 			return
+		"lower", "raise":
+			set_value(device, "signalFrequency", TestSignal.step_frequency(device.state.signalFrequency, -1 if action == "lower" else 1))
+			return
+		"home":
+			device.state.streamPage = "playing" if device.state.streamPage == "home" else "home"
+		"info":
+			device.state.streamPage = "info"
+		"leaveInfo":
+			device.state.streamPage = "playing"
+		"listen": # Turns the tuner on, or goes to the band of the station.
+			if device.circuit.radio.selected():
+				device.circuit.radio.armed = device.powered
+				device.circuit.apply()
+				refresh()
+			else:
+				set_value(device, "aurenne220.source", Radio.BANDS.find(device.state.aurenne220.stationBand))
+				return
 		"back", "forward":
 			skip(device, -10.0 if action == "back" else 10.0)
 		"stop" when mechanism == null or not mechanism.has_sequence():
@@ -335,11 +367,7 @@ func act(device: Device, action: String, amount := 1.0) -> void:
 
 
 func skip(device: Device, seconds: float) -> void:
-	if device.audio_buffer:
-		seek(device, position_of(device) + seconds)
-	else:
-		device.offset = clampf(position_of(device) + seconds, 0.0, Mechanism.DEMO_SECONDS)
-		device.demo_started = clock if device.demo_started >= 0.0 else -1.0
+	seek(device, position_of(device) + seconds)
 
 
 func start_sound(device: Device, playing: bool) -> void:
@@ -353,7 +381,8 @@ func start_sound(device: Device, playing: bool) -> void:
 	device.offset = position_of(device)
 	device.state.playing = playing
 	device.demo_started = clock if playing and not device.audio_buffer else -1.0
-	audio.stop(circuit.player)
+	if circuit.player >= 0:
+		audio.stop(circuit.player)
 	if playing and device.audio_buffer:
 		if device.offset >= audio.audio_duration(device.audio_buffer):
 			device.offset = 0.0
@@ -384,6 +413,8 @@ func duration_of(device: Device) -> float:
 
 func seek(device: Device, seconds: float) -> void:
 	if not device.audio_buffer:
+		device.offset = clampf(seconds, 0.0, Mechanism.DEMO_SECONDS)
+		device.demo_started = clock if device.demo_started >= 0.0 else -1.0
 		return
 	device.offset = clampf(seconds, 0.0, duration_of(device))
 	device.demo_started = clock
@@ -408,27 +439,50 @@ func load_file(device: Device, bytes: PackedByteArray, file_name: String, key :=
 	if not buffer:
 		return false
 	set_playing(device, false)
+	if device.circuit.radio:
+		device.circuit.radio.silence()
 	audio.free_audio(device.audio_buffer)
 	device.audio_buffer = buffer
 	device.audio_bytes = bytes
 	device.media_key = key if key != "" else "audio_%d_%08x" % [Time.get_unix_time_from_system() * 1000, randi()]
 	device.file_name = file_name
-	device.track_title = title if title != "" else TrackTitle.read(bytes) if TrackTitle.read(bytes) != "" else file_name.get_basename()
+	device.tags = TrackTitle.tags(bytes)
+	device.track_title = title if title != "" else device.tags.title if device.tags.title != "" else file_name.get_basename()
 	device.offset = 0.0
+	if device.circuit.radio:
+		_new_station(device, key != "")
 	device_changed.emit(device)
 	edited.emit()
 	return true
 
 
+## A receiver finds each new file somewhere else on the dial and leaves the needle away from it.
+func _new_station(device: Device, restored: bool) -> void:
+	device.circuit.radio.silence()
+	if device.circuit.radio.is_receiver() and not restored:
+		device.state.receiverInput = "fm"
+		device.state.radioStation = Radio.random_station()
+		if absf(device.state.radioFrequency - device.state.radioStation) < 1.0:
+			device.state.radioFrequency = Radio.FM_LOW
+	device.circuit.apply()
+	refresh()
+
+
 func unload_file(device: Device) -> void:
 	set_playing(device, false)
+	if device.circuit.radio:
+		device.circuit.radio.silence()
 	audio.free_audio(device.audio_buffer)
 	device.audio_buffer = 0
 	device.audio_bytes = PackedByteArray()
 	device.media_key = ""
 	device.file_name = ""
 	device.track_title = ""
+	device.tags = {}
 	device.offset = 0.0
+	if device.circuit.radio:
+		device.circuit.apply()
+		refresh()
 	device_changed.emit(device)
 	edited.emit()
 
@@ -448,6 +502,12 @@ func tick(delta: float) -> void:
 		if device.audio_buffer and not device.state.get("repeat", false) and clock - device.demo_started > 0.1 and audio.finished(device.circuit.player):
 			set_playing(device, false)
 			device.offset = 0.0
+		if device.type == "streamIntegrated" and not device.audio_buffer and position_of(device) >= Mechanism.DEMO_SECONDS:
+			device.offset = 0.0
+			device.demo_started = clock
+			if not device.state.get("repeat", false):
+				start_sound(device, false)
+				device.offset = 0.0
 	for device in devices:
 		if device.mechanism:
 			device.mechanism.advance(delta)
@@ -457,7 +517,7 @@ func tick(delta: float) -> void:
 	elif clock >= _next_note:
 		_next_note = maxf(_next_note + NOTE_SECONDS, clock)
 		for device: Device in running:
-			if device.audio_buffer or device.type == "tapeDeck":
+			if device.audio_buffer or device.circuit.notes.is_empty() or device.type == "tapeDeck":
 				continue
 			if Library.in_group(device.type, "TURNTABLE_TYPES"):
 				_play_beat(device)
@@ -507,6 +567,10 @@ func _update_amplifiers() -> void:
 ## Voltage divider between each low-level output and what is plugged into it.
 func _update_output_loads() -> void:
 	for device in devices:
+		if device.type == "streamIntegrated":
+			device.phones_in = not network.is_free(device.port("outPhone"))
+			for i in 2:
+				device.circuit.drive("streamChannels.%d.speaker" % i, 0.0 if device.phones_in else 1.0)
 		var circuits: Array = device.definition.audio.circuits
 		for index in circuits.size():
 			var signal_kind := network.signal_of(device.port(circuits[index].ports[0]))
@@ -584,16 +648,20 @@ func _pan(device: Device) -> float:
 
 func _update_flow() -> void:
 	for device in devices:
-		device.active = device.is_running()
+		device.live_inputs = {}
+		device.active = device.is_running() and device.state.get("signalLevel", 1) > 0 or device.circuit.radio and device.circuit.radio.audible
 	var changed := true
 	while changed:
 		changed = false
 		for cable in network.cables:
 			var target := cable.to.device
-			if target.active or target.damaged() or not carries_signal(cable) or not Network.input_selected(cable.to):
+			if target.damaged() or target.live_inputs.has(cable.to) or (target.active and target.type != "preAurenne220"):
+				continue
+			if not carries_signal(cable) or not Network.input_selected(cable.to):
 				continue
 			if target.powered or Library.is_passive_load(target.type) or Library.in_group(target.type, "HP_TYPES"):
 				target.active = true
+				target.live_inputs[cable.to] = true
 				changed = true
 		for device in devices:
 			var receiver := device.paired
@@ -603,7 +671,17 @@ func _update_flow() -> void:
 
 
 static func carries_signal(cable: Cable) -> bool:
-	return cable.from.device.active and cable.from.device.powered and Network.port_open(cable.from)
+	return cable.from.device.powered and is_live(cable.from) and Network.port_open(cable.from)
+
+
+## The outputs of the Aurenne preamplifier can carry different sources.
+static func is_live(output: Port) -> bool:
+	var device := output.device
+	if device.type != "preAurenne220":
+		return device.active
+	if device.circuit.radio.audible and (output.node.begins_with("rec") or int(device.state.aurenne220.monitor) == 0):
+		return true
+	return Network.routed_inputs(output).any(func(input: Port) -> bool: return device.live_inputs.has(input))
 
 
 # Meters
