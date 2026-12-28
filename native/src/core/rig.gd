@@ -22,6 +22,7 @@ var devices: Array[Device] = []
 var network := Network.new()
 var pairing: Device = null ## Device searching for a Bluetooth partner.
 var microphone := Microphone.new(audio)
+var records := Records.new(self)
 var output_level := 1.0
 var tone := {"bass": 0.0, "treble": 0.0}
 var room := {"preset": "small", "intensity": 5.0}
@@ -103,6 +104,7 @@ func remove_device(device: Device) -> void:
 		return
 	audio.free_audio(device.audio_buffer)
 	microphone.stop(device)
+	records.forget(device)
 	if pairing == device:
 		pairing = null
 	unpair(device)
@@ -344,7 +346,7 @@ func change_speed(device: Device, change: Callable) -> void:
 	device.offset = position_of(device)
 	device.demo_started = clock if device.demo_started >= 0.0 else -1.0
 	change.call()
-	if device.state.get("playing", false) and device.audio_buffer:
+	if device.state.get("playing", false) and plays_file(device):
 		audio.stop(device.circuit.player)
 		_start_file(device)
 
@@ -405,12 +407,20 @@ func start_sound(device: Device, playing: bool) -> void:
 		elif not microphone.start(device):
 			device_changed.emit(device)
 			return
+	var record := records.on_platter(device)
+	if record and playing and records.busy(device):
+		return
 	device.offset = position_of(device)
 	device.state.playing = playing
-	device.demo_started = clock if playing and not device.audio_buffer else -1.0
+	device.demo_started = clock if playing and not plays_file(device) else -1.0
 	if circuit.player >= 0:
 		audio.stop(circuit.player)
-	if playing and device.audio_buffer:
+	if record and playing:
+		records.start(device, device.track_wanted)
+		device.track_wanted = -1
+	elif record:
+		records.stop(device)
+	elif playing and plays_file(device):
 		if device.offset >= audio.audio_duration(device.audio_buffer):
 			device.offset = 0.0
 		_start_file(device)
@@ -424,22 +434,27 @@ func _start_file(device: Device) -> void:
 	device.demo_started = clock
 
 
+## A Spotify record on the platter takes the place of the loaded file.
+func plays_file(device: Device) -> bool:
+	return device.audio_buffer != 0 and records.on_platter(device) == null
+
+
 ## Seconds into the loaded file, or into the demonstration.
 func position_of(device: Device) -> float:
 	var elapsed := (clock - device.demo_started) * Mechanism.rate(device) if device.state.get("playing", false) and device.demo_started >= 0.0 else 0.0
 	var position := device.offset + elapsed
-	if device.audio_buffer:
+	if plays_file(device):
 		var duration := audio.audio_duration(device.audio_buffer)
 		return fmod(position, duration) if device.state.get("repeat", false) else clampf(position, 0.0, duration)
 	return position
 
 
 func duration_of(device: Device) -> float:
-	return audio.audio_duration(device.audio_buffer) if device.audio_buffer else 0.0
+	return audio.audio_duration(device.audio_buffer) if plays_file(device) else 0.0
 
 
 func seek(device: Device, seconds: float) -> void:
-	if not device.audio_buffer:
+	if not plays_file(device):
 		device.offset = clampf(seconds, 0.0, Mechanism.DEMO_SECONDS)
 		device.demo_started = clock if device.demo_started >= 0.0 else -1.0
 		return
@@ -523,11 +538,12 @@ func ambience_input() -> int:
 func tick(delta: float) -> void:
 	clock += delta
 	microphone.tick(delta)
+	records.tick(delta)
 	var running := devices.filter(func(device: Device) -> bool: return device.is_running())
 	for device: Device in running:
 		if device.mechanism and device.mechanism.has_sequence():
 			continue # Its arm notices the end of the record.
-		if device.audio_buffer and not device.state.get("repeat", false) and clock - device.demo_started > 0.1 and audio.finished(device.circuit.player):
+		if plays_file(device) and not device.state.get("repeat", false) and clock - device.demo_started > 0.1 and audio.finished(device.circuit.player):
 			set_playing(device, false)
 			device.offset = 0.0
 		if device.type == "streamIntegrated" and not device.audio_buffer and position_of(device) >= Mechanism.DEMO_SECONDS:
@@ -545,7 +561,7 @@ func tick(delta: float) -> void:
 	elif clock >= _next_note:
 		_next_note = maxf(_next_note + NOTE_SECONDS, clock)
 		for device: Device in running:
-			if device.audio_buffer or device.circuit.notes.is_empty() or device.type == "tapeDeck":
+			if device.audio_buffer or records.on_platter(device) or device.circuit.notes.is_empty() or device.type == "tapeDeck":
 				continue
 			if Library.in_group(device.type, "TURNTABLE_TYPES"):
 				_play_beat(device)

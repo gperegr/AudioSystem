@@ -17,6 +17,8 @@ var _query := ""
 var _group := "" ## Drawing selected in the illustration, or "favorites".
 var _scene: SetupScene
 var _glide: Momentum
+var _return := Control.new() ## Covers the cards while a record can be put away.
+var _offered: Records.Item
 
 
 func _init(preferences: Preferences) -> void:
@@ -63,6 +65,35 @@ func _init(preferences: Preferences) -> void:
 		_fill())
 	add_child(_scene)
 	_fill()
+	_return.visible = false
+	_return.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_return.position = Vector2(BAY, INSET)
+	_return.draw.connect(_draw_return)
+	add_child(_return)
+
+
+## Receives a sleeve or record that is in hand, or nothing.
+func offer(item: Records.Item) -> void:
+	_offered = item
+	_return.visible = item != null
+	_return.queue_redraw()
+
+
+func _draw_return() -> void:
+	var over := covers(get_global_mouse_position())
+	_return.draw_rect(Rect2(Vector2.ZERO, _return.size), Look.color("side", 0.94))
+	_return.draw_style_box(Look.box(Look.color("hover") if over else Look.color("panel"), 14, Look.color("accent", 1.0 if over else 0.5)), Rect2(Vector2.ZERO, _return.size).grow(-16.0))
+	var disc := _offered != null and _offered.is_disc
+	var lines := [["Solte para guardar %s" if over else "Arraste aqui para guardar %s", Look.BOLD, 16, "text"], ["O vinil volta para a capa do álbum na coleção." if disc else "A capa volta para a Coleção de Discos Spotify.", Look.MEDIUM, 13, "secondary"]]
+	lines[0][0] = lines[0][0] % ("o disco" if disc else "a capa")
+	for i in 2:
+		_return.draw_string(lines[i][1], Vector2(0, _return.size.y / 2.0 - 4.0 + i * 24.0), lines[i][0], HORIZONTAL_ALIGNMENT_CENTER, _return.size.x, lines[i][2], Look.color(lines[i][3]))
+
+
+func _process(_delta: float) -> void:
+	if _return.visible:
+		_return.size = size - _return.position
+		_return.queue_redraw()
 
 
 ## The curved shoulder joins the bay to the tray.
@@ -131,10 +162,11 @@ func _fill() -> void:
 
 func _make_card(item: Dictionary) -> Control:
 	var ready := Library.is_ported(item.type)
-	var card := Button.new()
+	var card := Card.new()
+	card.type = item.type
 	card.custom_minimum_size = Vector2(136, 144)
 	card.disabled = not ready
-	card.tooltip_text = str(Library.catalog.descriptions.get(item.type, "")).left(260) if ready else "Ainda não disponível na versão para Mac"
+	card.tooltip_text = str(Library.catalog.descriptions.get(item.type, Library.display_name(item.type))).left(260) if ready else "Ainda não disponível na versão para Mac"
 	card.add_theme_stylebox_override("normal", Look.box(Look.color("panel"), 10, Look.color("border", 0.3)))
 	card.add_theme_stylebox_override("hover", Look.box(Look.color("control"), 10, Look.color("accent", 0.6)))
 	card.add_theme_stylebox_override("disabled", Look.box(Look.color("panel", 0.45), 10))
@@ -197,6 +229,13 @@ func _toggle_favorite(type: String) -> void:
 	var place := _scroll.scroll_horizontal
 	_fill()
 	_scroll.set_deferred("scroll_horizontal", place)
+
+
+class Card extends Button:
+	var type := ""
+
+	func _make_custom_tooltip(_text: String) -> Object:
+		return Portrait.preview(type) if Portrait.has_preview(type) else null
 
 
 ## Covers the cards that scroll under the raised bay.

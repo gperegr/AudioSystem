@@ -12,8 +12,6 @@ const LABELS := {"volume": "Volume", "bass": "Graves", "treble": "Agudos", "bala
 	"tapeVolume": "Nível de saída", "lidOpen": "Abrir tampa"}
 const MATERIALS := {"metal": "Metal", "black": "Preto", "lightWood": "Madeira clara", "darkWood": "Madeira escura"}
 const COLORS := ["#ef4444", "#f97316", "#facc15", "#22c55e", "#60a5fa", "#a78bfa", "#e5e7eb", "#64748b"]
-const TRAITS := [["Graves", "bass", -0.8, 0.8, "Enxutos", "Encorpados"], ["Agudos", "treble", -1.5, 1.5, "Suaves", "Brilhantes"],
-	["Saturação", "drive", 0.0, 1.05, "Sutil", "Marcante"], ["Harmônicos pares", "asymmetry", 0.0, 0.11, "Discretos", "Presentes"]]
 
 var _rig: Rig
 var _device: Device
@@ -62,8 +60,9 @@ func _clear() -> void:
 		child.queue_free()
 
 
-static func _facts(device: Device) -> String:
-	return "%s %s %s %s" % [device.id, device.damaged(), device.audio_buffer, device.file_name]
+func _facts(device: Device) -> String:
+	var disc := _rig.records.on_platter(device)
+	return "%s %s %s %s %s" % [device.id, device.damaged(), device.audio_buffer, device.file_name, disc.uri if disc else ""]
 
 
 func _refresh() -> void:
@@ -132,7 +131,7 @@ func show_device(device: Device) -> void:
 	var state := Look.text("", 12, "accent", Look.SEMIBOLD, true)
 	_body.add_child(state)
 	_live.append(func() -> void:
-		var source := Readout.source(device) if device.powered else ""
+		var source := "" if not device.powered else "Spotify" if _rig.records.on_platter(device) else Readout.source(device)
 		var status := "Danificado" if device.damaged() else "" if not has_power else "Ligado" if device.powered else "Desligado"
 		state.text = " · ".join([status, source].filter(func(part: String) -> bool: return part != ""))
 		state.visible = state.text != "")
@@ -150,8 +149,12 @@ func show_device(device: Device) -> void:
 		_add_rotation(device)
 	var sources := SourceSections.new(self, _rig, device)
 	sources.add()
+	var records := RecordSections.new(self, _rig, device)
+	records.add_collection()
 	_add_controls(device)
-	if not SourceSections.replaces_playback(device):
+	if records.disc:
+		records.add_record()
+	elif not SourceSections.replaces_playback(device):
 		_add_playback(device)
 	sources.add_spectrum()
 	_add_listening(device)
@@ -243,58 +246,10 @@ func _add_specs(device: Device) -> void:
 func _add_character(device: Device) -> void:
 	var voice: Dictionary = Library.catalog.voicings.get(device.type, {})
 	if not voice.is_empty():
-		var box := section("Comportamento sonoro")
-		for item: Array in TRAITS:
-			var line := Kit.column(3)
-			line.add_child(Look.text(item[0], 12, "text", Look.SEMIBOLD))
-			var place := roundi(clampf((voice.get(item[1], 0.0) - item[2]) / (item[3] - item[2]), 0.0, 1.0) * 6.0)
-			var dots := _dots(7, place)
-			line.add_child(dots)
-			var ends := Kit.row()
-			ends.add_child(Look.text(item[4], 11, "muted"))
-			ends.add_child(Kit.spacer())
-			ends.add_child(Look.text(item[5], 11, "muted"))
-			line.add_child(ends)
-			box.add_child(line)
+		section("Comportamento sonoro").add_child(Portrait.traits(voice))
 	var profile: Dictionary = Library.catalog.profiles.get(device.type, {})
 	if profile.has("label"):
-		_add_signature(profile)
-
-
-func _add_signature(profile: Dictionary) -> void:
-	var box := section("Assinatura sonora")
-	box.add_child(Look.text(profile.label, 12, "text", Look.MEDIUM, true))
-	var curve := Response.curve(profile)
-	for band: Array in Response.BANDS:
-		var line := Kit.row(8)
-		var name_text := Look.text(band[0], 12, "secondary")
-		name_text.custom_minimum_size.x = 56
-		line.add_child(name_text)
-		var dots := _dots(5, Response.tone(curve, band[1], band[2]))
-		dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(dots)
-		var state := Look.text(Response.STATES[Response.tone(curve, band[1], band[2])], 12, "text", Look.SEMIBOLD)
-		state.custom_minimum_size.x = 84
-		line.add_child(state)
-		box.add_child(line)
-	var deep: bool = profile.has("highpass") or profile.has("bassAlignment")
-	var low: float = profile.get("curveMinDb", -24.0 if deep else -6.0)
-	var high: float = profile.get("curveMaxDb", 6.0)
-	var chart := Chart.new(low, high, 6.0 if low <= -12.0 else 3.0, 160.0)
-	chart.draw_curves([[curve, Look.color("accent"), 2.2]])
-	box.add_child(chart)
-
-
-## Row of dots with one of them marked.
-static func _dots(count: int, place: int) -> Control:
-	var dots := Control.new()
-	dots.custom_minimum_size.y = 12
-	dots.draw.connect(func() -> void:
-		for i in count:
-			var at := Vector2(6.0 + (dots.size.x - 12.0) * i / (count - 1), 6.0)
-			dots.draw_circle(at, 5.0 if i == place else 2.5, Look.color("accent") if i == place else Look.color("border", 0.8), true, -1.0, true))
-	return dots
+		section("Assinatura sonora").add_child(Portrait.signature(profile, 160.0))
 
 
 static func label_of(control: Dictionary) -> String:

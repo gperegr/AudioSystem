@@ -25,6 +25,8 @@ const PATHS := {
 	"pause": '<path fill="white" d="M6 4h4v16H6zm8 0h4v16h-4z"/>',
 	"back": '<path d="M5 8V4m0 4h4M5.4 8a8 8 0 1 1-1 8"/>',
 	"forward": '<path d="M19 8V4m0 4h-4M18.6 8a8 8 0 1 0 1 8"/>',
+	"power": '<path fill="white" d="M14 2 5 14h6l-1 8 9-12h-6Z"/>',
+	"shuffle": '<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2.5 0 4-2.5 5.4-5m3-2C16 8.5 17.5 6 20 6h1m-4-4 4 4-4 4"/>',
 	"repeat": '<path d="M4 9V7a3 3 0 0 1 3-3h11l-2.5-2.5M18 4l-2.5 2.5M20 15v2a3 3 0 0 1-3 3H6l2.5 2.5M6 20l-2.5-2.5"/>',
 	"mark": '<g transform="scale(.5)"><path d="M7 39 20.55 9.65c1.35-2.93 5.51-2.93 6.87 0L41 39" stroke-width="5.5"/><path d="M12 29h5.25c3.15 0 3.15-7.5 6.3-7.5s3.15 11 6.3 11H38" stroke-width="4.2"/></g>',
 	"zoom_out": '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M7.5 10.8h6.6"/>',

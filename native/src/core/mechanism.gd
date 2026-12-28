@@ -81,7 +81,7 @@ func turning() -> bool:
 
 
 func has_record() -> bool:
-	return device.state.tt.disc != "none" if kind == Kind.LINEAR else true
+	return device.state.tt.disc != "none" or _rig.records.on_platter(device) != null if kind == Kind.LINEAR else true
 
 
 func status() -> String:
@@ -106,7 +106,7 @@ static func rpm(of: Device) -> float:
 
 
 func duration() -> float:
-	return _rig.duration_of(device) if device.audio_buffer else DEMO_SECONDS
+	return _rig.duration_of(device) if _rig.plays_file(device) else DEMO_SECONDS
 
 
 func _lead_in() -> float:
@@ -285,7 +285,7 @@ func _move_pivot(delta: float) -> void:
 
 func _follow_groove() -> void:
 	var seconds := _rig.position_of(device)
-	if seconds >= duration() - 0.0001 and not device.state.get("repeat", false):
+	if seconds >= duration() - 0.0001 and not device.state.get("repeat", false) and _rig.records.on_platter(device) == null:
 		stop()
 	else:
 		_target = lerpf(_lead_in(), _lead_out(), fmod(seconds, duration()) / duration())

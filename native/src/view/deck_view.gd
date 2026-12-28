@@ -13,6 +13,7 @@ const OPEN_DEPTH := 300.0
 const TAPE := Color("4a3024")
 
 var device: Device
+var records: Records
 var headroom := INF ## Free height over the device, which stops the cover.
 var lean := Vector2(0.0, 0.17)
 
@@ -61,10 +62,47 @@ func animate(delta: float) -> void:
 	var mechanism := device.mechanism
 	if mechanism == null:
 		return
-	var now := [mechanism.arm, mechanism.lift, mechanism.platter, mechanism.strobe, mechanism.reels[0], mechanism.reels[1], mechanism.tape_position, device.state.get("tt"), device.is_running()]
+	var now := [mechanism.arm, mechanism.lift, mechanism.platter, mechanism.strobe, mechanism.reels[0], mechanism.reels[1], mechanism.tape_position, device.state.get("tt"), device.is_running(), records.on_platter(device) if records else null]
 	if now.hash() != _seen.hash():
 		_seen = now.duplicate(true)
 		queue_redraw()
+
+
+## Middle of what lies on the platter, in the coordinates of the device.
+static func platter_of(of: Device) -> Vector2:
+	var pieces: Dictionary = of.definition.get("pieces", {})
+	var place: Array = pieces.get("disc", pieces.get("record", {"rect": [0, 0, of.size.x, 0]})).rect
+	return Vector2(place[0] + place[2] / 2.0, place[1] + place[3] / 2.0)
+
+
+## A Spotify record seen from the front: its label shows a strip of the cover and the light slides over it.
+func _draw_record(turn: float) -> void:
+	var item := records.on_platter(device) if records else null
+	if item == null:
+		return
+	var middle := platter_of(device)
+	for part: Array in [[Vector2(Records.DISC / 2.0, 6.0), 0.0], [Vector2(Records.DISC * 0.17, 2.6), -2.2]]:
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		var places := PackedVector2Array()
+		for i in 48:
+			var spot := Vector2.from_angle(TAU * i / 48.0)
+			points.append(middle + Vector2(0, part[1]) + spot * part[0])
+			var down := spot.y * 0.5 + 0.5
+			colors.append(Color("76817f").lerp(Color("080c0d"), minf(1.0, down / 0.4)).lerp(Color("333b3a"), clampf((down - 0.4) / 0.34, 0.0, 1.0)) if part[1] == 0.0 else Color.WHITE)
+			places.append(Vector2(0.5, 0.5) + spot.rotated(-turn * TAU) * 0.5)
+		var art := records.spotify.cover(item.image) if records.spotify and part[1] else null
+		if art:
+			draw_polygon(points, colors, places, art)
+		else:
+			draw_polygon(points, colors if part[1] == 0.0 else PackedColorArray([Color("8a7151")]))
+	if device.is_running():
+		var glint := middle.x + (fmod(turn * 3.0, 1.0) * 2.0 - 1.0) * Records.DISC * 0.5
+		var half := Records.DISC / 2.0
+		for i in 12:
+			var x := glint + (i - 6.0) * 5.0
+			var tall := 5.0 * sqrt(maxf(0.0, 1.0 - pow((x - middle.x) / half, 2.0)))
+			draw_line(Vector2(x, middle.y - tall), Vector2(x, middle.y + tall), Color(1, 1, 1, 0.26 * (1.0 - absf(i - 6.0) / 6.0)), 5.0)
 
 
 func _piece(name: String, frame := 0) -> void:
@@ -89,6 +127,7 @@ func _draw() -> void:
 		"turntableLinear": _draw_linear(mechanism, turn)
 		"turntableAutomatic":
 			_strip("single" if int(device.state.tt.size) == 7 else "record", turn)
+			_draw_record(turn)
 			_draw_automatic_arm(mechanism)
 		_:
 			if device.type == "turntableBelt":
@@ -96,6 +135,7 @@ func _draw() -> void:
 			else:
 				_strip("platter", fposmod((mechanism.strobe if mechanism else 0.0) * STROBE_TRAVEL / 7.0, 1.0))
 			_strip("record", turn)
+			_draw_record(turn)
 			_draw_pivot_arm(mechanism)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -142,7 +182,7 @@ func _draw_automatic_arm(mechanism: Mechanism) -> void:
 	_piece("bearing")
 
 
-func _draw_linear(mechanism: Mechanism, _turn: float) -> void:
+func _draw_linear(mechanism: Mechanism, turn: float) -> void:
 	_strip("rim", fposmod((mechanism.platter if mechanism else 0.0) / 72.0 / 5.0, 1.0))
 	var disc: String = device.state.tt.disc
 	if disc != "none":
@@ -150,6 +190,8 @@ func _draw_linear(mechanism: Mechanism, _turn: float) -> void:
 		var wide := 0.5795 if disc == "single" else 1.0
 		draw_set_transform(Vector2(middle * (1.0 - wide), 0), 0.0, Vector2(wide, 1))
 		_piece("disc")
+		draw_set_transform(Vector2.ZERO)
+	_draw_record(turn)
 	var shift := (mechanism.arm if mechanism else Mechanism.LINEAR_REST) - Mechanism.LINEAR_REST
 	draw_set_transform(Vector2(shift, 0))
 	_piece("carriage")

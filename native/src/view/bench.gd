@@ -9,8 +9,10 @@ signal reviewed(from: Port, to: Port, verdict: Compatibility.Verdict) ## A conne
 signal message(text: String)
 signal dropped_outside(devices: Array) ## Released over the catalogue: discard.
 signal placement_ended
+signal put_away(item: Records.Item, place: Dictionary) ## A sleeve or record goes back to the collection.
+signal carrying(item: Records.Item) ## One is in hand, or none.
 
-enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING }
+enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING, BROWSING, CARRYING }
 
 const MIN_ZOOM := 0.175
 const MAX_ZOOM := 2.5
@@ -43,11 +45,13 @@ var _feet := FeetView.new()
 var _ground_layer := Node2D.new()
 var _device_layer := Node2D.new()
 var _cable_layer := Node2D.new()
+var _record_layer := Node2D.new()
 var _overlay := Node2D.new()
 var _views := {} ## Device -> DeviceView
 var _grounds := {} ## Device -> GroundView
 var _stood := {} ## Where everything was when the shadows between equipment were last sent.
 var _cable_views := {} ## Cable -> CableView
+var _record_views := {} ## Records.Item -> RecordView
 var _press := Vector2.ZERO
 var _pointer := Vector2.ZERO
 var _press_offset := Vector2.ZERO
@@ -69,6 +73,15 @@ var _turn_value := 0.0
 var _turn_anchor := Vector2.ZERO
 var _turn_fine := false
 var _hover_cable: Cable
+var _shelf: CoverflowView ## Being browsed.
+var _shelf_part := {}
+var _shelf_from := 0.0
+var _browsed := false
+var _panned := 0.0
+var _item: Records.Item ## Sleeve or record in hand.
+var _item_place := {} ## Where it was before.
+var _item_grab := Vector2.ZERO
+var _opened_lid: Device ## Opened by the record over it.
 var _flight: Tween
 var _wall_shift := Vector2.ZERO ## Wall lamps move with the wall, not with the bench.
 var _plain := [] ## Colours of a flat background; empty in a room.
@@ -84,11 +97,12 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	add_child(air.scenery)
 	add_child(air.beams)
 	add_child(_world)
-	for layer: Node2D in [_dots, _ground_layer, _feet, _device_layer, _cable_layer, _overlay]:
+	for layer: Node2D in [_dots, _ground_layer, _feet, _device_layer, _record_layer, _cable_layer, _overlay]:
 		_world.add_child(layer)
 	add_child(air.near_beams)
 	# Furniture is at 0, the sides of the equipment at 1 and its fronts at 2.
 	_feet.z_index = 1
+	_record_layer.z_index = 3
 	_cable_layer.z_index = 4
 	_overlay.z_index = 5
 	air.near_beams.z_index = 5
@@ -101,6 +115,7 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	rig.cable_added.connect(_on_cable_added)
 	rig.cable_removed.connect(_on_cable_removed)
 	rig.flow_changed.connect(_on_flow_changed)
+	rig.records.changed.connect(_on_records_changed)
 	resized.connect(func() -> void: move_view(zoom, offset))
 
 
@@ -375,6 +390,25 @@ func _on_flow_changed() -> void:
 	_restyle_cables()
 
 
+func _on_records_changed() -> void:
+	var items := rig.records.items
+	for item: Records.Item in _record_views.keys():
+		if item not in items:
+			_record_views[item].queue_free()
+			_record_views.erase(item)
+	for i in items.size():
+		if not _record_views.has(items[i]):
+			_record_views[items[i]] = RecordView.new(items[i], rig.records)
+			_record_layer.add_child(_record_views[items[i]])
+			air.changed = true
+		var view: RecordView = _record_views[items[i]]
+		if items[i] != _item and items[i].platter == null:
+			view.position = items[i].position
+		view.refresh()
+	for view: RecordView in _record_views.values(): # Records lie over sleeves.
+		view.z_index = 1 if view.item.is_disc else 0
+
+
 func _reshape_cables() -> void:
 	var bundles := {}
 	for cable: Cable in _cable_views:
@@ -497,7 +531,11 @@ func _gui_input(event: InputEvent) -> void:
 				else:
 					_pointer_up(button)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-				if button.pressed:
+				var shelf := _shelf_under(to_world(button.position))
+				if button.pressed and shelf:
+					shelf.shelf.shift(-1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+					shelf.refresh()
+				elif button.pressed:
 					var direction := -1.0 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
 					zoom_at(zoom * exp(-direction * 100.0 * maxf(0.05, button.factor) * 0.001), button.position)
 		accept_event()
@@ -505,6 +543,8 @@ func _gui_input(event: InputEvent) -> void:
 		_pointer_moved(event)
 	elif event is InputEventMagnifyGesture:
 		zoom_at(zoom * event.factor, event.position)
+	elif event is InputEventPanGesture and _shelf_under(to_world(event.position)):
+		_pan_shelf(event)
 	elif event is InputEventPanGesture: # Two fingers on the trackpad scroll like the wheel.
 		zoom_at(zoom * exp(-clampf(event.delta.y * 16.0, -160.0, 160.0) * 0.001), event.position)
 
@@ -515,6 +555,8 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 	var at := to_world(event.position)
 	if _mode == Mode.HOLDING:
 		_drop()
+		return
+	if _press_record(at, event):
 		return
 	var port := _port_under(at)
 	if port:
@@ -581,6 +623,10 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 			_move_patch(event)
 		Mode.TURNING:
 			_turn(event)
+		Mode.BROWSING:
+			_browse(event)
+		Mode.CARRYING:
+			_carry(event.position)
 		Mode.SEEKING:
 			_views[_pressed_device].seek_at(to_world(event.position) - _pressed_device.position)
 		Mode.IDLE:
@@ -591,6 +637,9 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 				_restyle_cables()
 			var view := _device_under(at)
 			var on_control := view != null and (not view.control_at(at - view.position).is_empty() or view.on_pair_button(at - view.position))
+			if _record_at(at) or _shelf_under(at):
+				mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				return
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on_control or cable or _port_under(at) else Control.CURSOR_DRAG if view else Control.CURSOR_ARROW
 
 
@@ -616,6 +665,10 @@ func _pointer_up(event: InputEventMouseButton) -> void:
 		Mode.TURNING:
 			_mode = Mode.IDLE
 			_overlay.queue_redraw()
+		Mode.BROWSING:
+			_end_browsing()
+		Mode.CARRYING:
+			_release_item()
 		Mode.HOLDING:
 			pass
 		_:
@@ -623,7 +676,7 @@ func _pointer_up(event: InputEventMouseButton) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _mode in [Mode.MOVING, Mode.PATCHING, Mode.TURNING, Mode.PANNING]:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _mode in [Mode.MOVING, Mode.PATCHING, Mode.TURNING, Mode.PANNING, Mode.BROWSING, Mode.CARRYING]:
 		cancel()
 
 
@@ -641,6 +694,11 @@ func cancel() -> bool:
 			return true
 		Mode.PATCHING:
 			_clear_patch()
+			return true
+		Mode.BROWSING:
+			_shelf.dragging = false
+		Mode.CARRYING:
+			_give_back()
 			return true
 		Mode.TURNING:
 			rig.set_value(_pressed_device, _pressed_control.path, _turn_value)
@@ -774,6 +832,216 @@ func _discard_guest() -> void:
 	_guest = null
 	_end_moving()
 	placement_ended.emit()
+
+
+# Sleeves and records
+
+func _record_at(at: Vector2) -> RecordView:
+	var views := _record_views.values()
+	views.sort_custom(func(a: RecordView, b: RecordView) -> bool: return rig.records.items.find(a.item) + a.z_index * 1000 > rig.records.items.find(b.item) + b.z_index * 1000)
+	for view: RecordView in views:
+		if view.part_at(at) != "":
+			return view
+	return null
+
+
+## The record on the platter of a turntable, under a point of the bench.
+func _platter_at(at: Vector2) -> Records.Item:
+	for item in rig.records.items:
+		if item.platter and _views.has(item.platter):
+			var middle: Vector2 = _views[item.platter].position + DeckView.platter_of(item.platter)
+			if Rect2(middle - Vector2(Records.DISC / 2.0, 14.0), Vector2(Records.DISC, 24.0)).has_point(at):
+				return item
+	return null
+
+
+func _shelf_under(at: Vector2) -> CoverflowView:
+	var view := _device_under(at)
+	return view.shelf if view and view.shelf and not view.shelf.part_at(at - view.position).is_empty() and _record_at(at) == null else null
+
+
+func _press_record(at: Vector2, event: InputEventMouseButton) -> bool:
+	var view := _record_at(at)
+	if view:
+		if view.item.is_disc:
+			_pick_up(view.item, at)
+		elif view.part_at(at) == "disc":
+			_take_disc(rig.records.describe(view.item), at)
+		else:
+			_pick_up(view.item, at)
+		return true
+	var item := _platter_at(at)
+	if item and _port_under(at) == null:
+		_pick_up(item, at)
+		return true
+	var shelf := _shelf_under(at)
+	if shelf == null or event.shift_pressed:
+		return false
+	var device := shelf.shelf.device
+	if device not in selected:
+		select([device])
+	_shelf = shelf
+	_shelf_part = shelf.part_at(at - _views[device].position)
+	if _shelf_part.part == "disc":
+		_take_disc(shelf.shelf.describe(_shelf_part.index), at)
+	else:
+		_shelf_from = shelf.shelf.center()
+		_browsed = false
+		_mode = Mode.BROWSING
+	return true
+
+
+func _browse(event: InputEventMouseMotion) -> void:
+	var travel := event.position - _press
+	if _shelf_part.part == "cover":
+		if travel.length() >= 9.0: # Takes the album out.
+			var data := _shelf.shelf.describe(_shelf_part.index)
+			_shelf.shelf.move_to(_shelf_part.index)
+			var item := _add_item(data, false, to_world(event.position))
+			if item:
+				_hold(item, item.size() / 2.0, {})
+				_carry(event.position)
+		return
+	if absf(travel.x) < DRAG_START and not _browsed:
+		return
+	_browsed = true
+	_shelf.shelf.move_to(_shelf_from - travel.x / (CoverflowView.PITCH * zoom))
+	_shelf.dragging = true
+
+
+func _end_browsing() -> void:
+	_mode = Mode.IDLE
+	if _browsed:
+		_shelf.shelf.move_to(roundf(_shelf.shelf.center()))
+		_shelf.dragging = false
+	else:
+		_shelf.shelf.press(_shelf_part.index)
+	_shelf.refresh()
+	rig.edited.emit()
+
+
+func _pan_shelf(event: InputEventPanGesture) -> void:
+	_panned += event.delta.x if absf(event.delta.x) > absf(event.delta.y) else event.delta.y
+	var steps := int(_panned / 0.8)
+	if steps:
+		_panned -= steps * 0.8
+		var shelf := _shelf_under(to_world(event.position))
+		shelf.shelf.shift(steps)
+		shelf.refresh()
+
+
+func _add_item(data: Dictionary, disc: bool, at: Vector2) -> Records.Item:
+	var middle := Vector2.ONE * (Records.DISC if disc else Records.SLEEVE) / 2.0
+	return rig.records.add(data.merged({"x": at.x - middle.x, "y": at.y - middle.y, "open": false, "id": "%s_%08x" % ["vinyl" if disc else "album", randi()]}, true), disc)
+
+
+## Takes the record out of a sleeve.
+func _take_disc(data: Dictionary, at: Vector2) -> void:
+	var item := _add_item(data, true, at)
+	if item:
+		_hold(item, item.size() / 2.0, {})
+
+
+func _pick_up(item: Records.Item, at: Vector2) -> void:
+	var place := rig.records.describe(item)
+	if item.platter:
+		var was := item.platter
+		rig.records.lift(item)
+		item.position = at - item.size() / 2.0
+		select([was])
+	_hold(item, at - item.position, place)
+
+
+## "place" tells where it goes back to; it is empty when it has just left the collection.
+func _hold(item: Records.Item, grab: Vector2, place: Dictionary) -> void:
+	_item = item
+	_item_grab = grab
+	_item_place = place
+	_browsed = false
+	_mode = Mode.CARRYING
+	var view: RecordView = _record_views[item]
+	view.held = true
+	view.position = item.position
+	view.refresh()
+	view.z_index = 2
+	carrying.emit(item)
+
+
+func _carry(at: Vector2) -> void:
+	if not _browsed and not _item_place.is_empty() and at.distance_to(_press) < 8.0:
+		return
+	_browsed = true
+	var pointer := to_world(at)
+	_record_views[_item].position = Records.clamp_place(_item, pointer - _item_grab)
+	var under := _device_under(pointer)
+	var deck := under.device if under and _item.is_disc and Library.in_group(under.device.type, "TURNTABLE_TYPES") else null
+	if deck != _opened_lid:
+		_close_lid()
+		if deck and deck.state.get("lidOpen") == false:
+			rig.set_value(deck, "lidOpen", true)
+			_opened_lid = deck
+
+
+func _close_lid() -> void:
+	if _opened_lid and _opened_lid in rig.devices:
+		rig.set_value(_opened_lid, "lidOpen", false)
+	_opened_lid = null
+
+
+func _let_go() -> Records.Item:
+	var item := _item
+	_item = null
+	_mode = Mode.IDLE
+	if _record_views.has(item):
+		_record_views[item].held = false
+	carrying.emit(null)
+	return item
+
+
+func _release_item() -> void:
+	var at: Vector2 = _record_views[_item].position
+	var moved := _browsed
+	var pointer := to_world(_pointer)
+	var place := _item_place if not _item_place.is_empty() else rig.records.describe(_item)
+	var fresh := _item_place.is_empty()
+	var item := _let_go()
+	if not moved and not fresh:
+		if not item.is_disc:
+			item.open = not item.open
+			rig.edited.emit()
+		if place.get("turntableId"): # Only touched.
+			rig.records.place(item, rig.find(place.turntableId), true)
+		rig.records.changed.emit()
+		return
+	var under := _device_under(pointer)
+	var kept: Device = _opened_lid
+	if item.is_disc and under:
+		item.position = at
+		if rig.records.place(item, under.device):
+			if kept == under.device:
+				_opened_lid = null
+			_close_lid()
+			select([under.device])
+			return
+	_close_lid()
+	if outside.is_valid() and outside.call(get_global_transform() * _pointer) or under and under.shelf:
+		put_away.emit(item, place)
+	else:
+		rig.records.put_down(item, at)
+
+
+## Escape: it goes back to where it was.
+func _give_back() -> void:
+	var place := _item_place
+	var item := _let_go()
+	_close_lid()
+	if place.is_empty():
+		rig.records.remove(item)
+		return
+	item.position = Vector2(place.x, place.y)
+	if place.get("turntableId") and rig.find(place.turntableId):
+		rig.records.place(item, rig.find(place.turntableId), true)
+	rig.records.changed.emit()
 
 
 # Controls on the front panels
@@ -925,6 +1193,8 @@ func _clear_patch() -> void:
 func _process(delta: float) -> void:
 	for view: DeviceView in _views.values():
 		view.animate(delta)
+	for view: RecordView in _record_views.values():
+		view.animate(delta)
 	_follow_feet(delta)
 	var world := Placement.world_size()
 	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
@@ -939,6 +1209,9 @@ func _process(delta: float) -> void:
 			view.light(air, global_position + offset, zoom)
 		for ground: GroundView in _grounds.values():
 			ground.light(air, global_position + offset, zoom)
+		for view: RecordView in _record_views.values():
+			for each: ShaderMaterial in view.materials():
+				air.light_material(each, global_position + offset, zoom)
 		_feet.modulate = air.ambient() if air.lighting else Color.WHITE
 		_cable_layer.modulate = Color.WHITE.lerp(air.ambient(), 0.45) if air.lighting else Color.WHITE
 		air.changed = false
@@ -1046,6 +1319,16 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if _mode != Mode.IDLE or not hints:
 		return ""
 	var at := to_world(at_position)
+	var record := _record_at(at)
+	if record:
+		return record.item.name + (" · arraste ao toca-discos ou de volta ao móvel" if record.item.is_disc else " · arraste ou clique para abrir")
+	var on_shelf := _shelf_under(at)
+	if on_shelf:
+		var part := on_shelf.part_at(at - on_shelf.get_parent().position)
+		if part.index < 0:
+			return ""
+		var album: Dictionary = on_shelf.shelf.albums()[part.index]
+		return "Retirar disco da capa" if part.part == "disc" else "%s — %s" % [album.name, album.by]
 	var port := _port_under(at)
 	if port:
 		return Compatibility.port_label(rig.network, port)

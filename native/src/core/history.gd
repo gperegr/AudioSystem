@@ -39,9 +39,12 @@ func moved(devices: Array, before: Array, after: Array) -> void:
 func remove(devices: Array) -> void:
 	if devices.is_empty():
 		return
-	var entry := {"kind": "remove", "devices": [], "cables": [], "media": {}}
+	var entry := {"kind": "remove", "devices": [], "cables": [], "media": {}, "records": {}}
 	for device: Device in devices:
 		entry.devices.append(ProjectFile.describe_device(_rig, device).duplicate(true))
+		var record := _rig.records.on_platter(device)
+		if record:
+			entry.records[device.id] = record.uri
 		if device.audio_buffer:
 			entry.media[device.media_key] = device.audio_bytes
 	for cable in _rig.network.cables:
@@ -49,6 +52,12 @@ func remove(devices: Array) -> void:
 			entry.cables.append(ProjectFile.describe_cable(cable))
 	_record(entry)
 	_delete(entry)
+
+
+## A sleeve or record put away. "place" is where it was when it was picked up.
+func put_away(item: Records.Item, place: Dictionary) -> void:
+	_record({"kind": "record", "disc": item.is_disc, "record": place})
+	_rig.records.remove(item)
 
 
 func undo() -> void:
@@ -60,7 +69,7 @@ func redo() -> void:
 
 
 func label(stack: Array[Dictionary]) -> String:
-	return "última ação" if stack.is_empty() else "movimento" if stack[-1].kind == "move" else "remoção de equipamento"
+	return "última ação" if stack.is_empty() else {"move": "movimento", "remove": "remoção de equipamento", "record": "remoção de álbum ou disco"}[stack[-1].kind]
 
 
 func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> void:
@@ -75,6 +84,14 @@ func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> v
 				_rig.device_changed.emit(device)
 		_separate(entry.ids)
 		_rig.edited.emit()
+	elif entry.kind == "record":
+		if forward:
+			var item := _rig.records.find(entry.record.uri, entry.disc)
+			if item:
+				_rig.records.remove(item)
+		else:
+			_rig.records.restore(entry.record, entry.disc)
+			_rig.edited.emit()
 	elif forward:
 		_delete(entry)
 	else:
@@ -86,6 +103,10 @@ func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> v
 			if _rig.find(saved.from) and _rig.find(saved.to):
 				_project.restore_cable(_rig, _json(saved))
 		ProjectFile.restore_pairs(_rig, entry.devices)
+		for id: String in entry.records:
+			var record := _rig.records.find(entry.records[id], true)
+			if record and record.platter == null and _rig.find(id):
+				_rig.records.place(record, _rig.find(id), true)
 		_separate(entry.devices.map(func(saved: Dictionary) -> String: return saved.id))
 	to.append(entry)
 	changed.emit()

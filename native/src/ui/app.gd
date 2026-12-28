@@ -12,6 +12,7 @@ var preferences := Preferences.new()
 var storage := "user://current" ## Folder of the project that is saved by itself.
 var bench := Bench.new(rig, history)
 
+var _spotify := Spotify.new()
 var _rain_sound := RainSound.new(rig)
 var _panels := Control.new()
 var _catalog: Catalog
@@ -42,6 +43,8 @@ func _ready() -> void:
 	_fit_window()
 	Look.apply_room("loftIllustrated", "dusk")
 	preferences.load_saved()
+	rig.records.spotify = _spotify
+	add_child(_spotify)
 	project.open_autosave(rig, storage)
 	Look.apply_room(project.ui.canvasBackdrop, project.ui.canvasTime, project.ui.canvasTheme)
 	add_child(bench)
@@ -98,6 +101,11 @@ func _connect_signals() -> void:
 	bench.dropped_outside.connect(func(devices: Array) -> void:
 		history.remove(devices)
 		bench.select([]))
+	bench.put_away.connect(func(item: Records.Item, place: Dictionary) -> void:
+		history.put_away(item, place)
+		say("Disco guardado na capa do álbum." if item.is_disc else "Álbum guardado na coleção."))
+	bench.carrying.connect(func(item: Records.Item) -> void: _catalog.offer(item))
+	rig.records.notice.connect(say)
 	bench.outside = func(at: Vector2) -> bool: return _catalog.covers(at)
 	history.changed.connect(_sync_toolbar)
 	rig.edited.connect(_save_soon)
@@ -644,7 +652,8 @@ func _clear_bench() -> void:
 	bench.select([])
 	for device in rig.devices.duplicate():
 		rig.remove_device(device)
-	project.carried = {"devices": [], "connections": [], "vinyls": [], "albums": []}
+	rig.records.clear()
+	project.carried = {"devices": [], "connections": []}
 	_opened_path = ""
 	history.clear()
 

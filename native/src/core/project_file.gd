@@ -14,7 +14,7 @@ var warnings: Array[String] = []
 var media := {} ## mediaKey -> PackedByteArray of the opened project.
 var ui := DEFAULT_UI.duplicate()
 var view := {}
-var carried := {"devices": [], "connections": [], "vinyls": [], "albums": []}
+var carried := {"devices": [], "connections": []}
 
 
 # Writing
@@ -46,7 +46,7 @@ func capture(rig: Rig) -> Dictionary:
 		"format": FORMAT, "version": VERSION,
 		"devices": rig.devices.map(func(device: Device) -> Dictionary: return describe_device(rig, device)) + carried.devices,
 		"connections": rig.network.cables.map(describe_cable) + carried.connections,
-		"vinyls": carried.vinyls, "albums": carried.albums,
+		"vinyls": rig.records.capture(true), "albums": rig.records.capture(false),
 		"view": view, "world": {"width": world.x, "height": world.y}, "ui": saved_ui,
 	}
 
@@ -162,7 +162,8 @@ func restore(rig: Rig, data: Dictionary) -> void:
 	warnings = []
 	for device in rig.devices.duplicate():
 		rig.remove_device(device)
-	carried = {"devices": [], "connections": [], "vinyls": _list(data, "vinyls"), "albums": _list(data, "albums")}
+	rig.records.clear()
+	carried = {"devices": [], "connections": []}
 	view = data.view if data.get("view") is Dictionary else {}
 	ui = DEFAULT_UI.duplicate()
 	if data.get("ui") is Dictionary:
@@ -185,6 +186,10 @@ func restore(rig: Rig, data: Dictionary) -> void:
 	for saved: Dictionary in data.connections:
 		restore_cable(rig, saved)
 	restore_pairs(rig, data.devices)
+	for record: Variant in _list(data, "vinyls").slice(0, Records.LIMIT):
+		rig.records.restore(record, true)
+	for record: Variant in _list(data, "albums").slice(0, Records.LIMIT):
+		rig.records.restore(record, false)
 
 
 static func _list(data: Dictionary, key: String) -> Array:

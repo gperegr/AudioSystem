@@ -12,6 +12,7 @@ var powered := true
 var selected_source := "" ## "A" or "B" on selectors.
 var grille_off := false
 var paired: Device = null
+var track_wanted := -1 ## Track of a Spotify record to begin with.
 var ports: Array[Port] = []
 var circuit: Circuit
 var mechanism: Mechanism ## Only on turntables and tape decks.
@@ -157,7 +158,7 @@ func is_running() -> bool:
 ## Solid parts used for placement; furniture is only solid where it has boards and legs.
 func shapes(at: Vector2) -> Array[Rect2]:
 	var result: Array[Rect2] = []
-	if Library.is_furniture(type) and not definition.parts.is_empty():
+	if Library.is_furniture(type) and type != Shelf.TYPE and not definition.parts.is_empty(): # The collection fills its furniture.
 		for part: Array in definition.parts:
 			result.append(Rect2(at + Vector2(part[0], part[1]), Vector2(part[2], part[3])))
 	else:

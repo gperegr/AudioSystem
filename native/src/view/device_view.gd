@@ -30,6 +30,7 @@ var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the pi
 var _deck: DeckView ## Moving parts of turntables and tape decks.
 var _display: DisplayView
 var _scene: BenchScene
+var shelf: CoverflowView
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _needles := {} ## index -> angle
@@ -66,6 +67,9 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 		_body.visible = false
 		_add_model(FurnitureView.new(device, false))
 		_add_model(FurnitureView.new(device, true))
+	if device.type == Shelf.TYPE:
+		shelf = CoverflowView.new(device, rig.records)
+		add_child(shelf)
 	if HeadphoneView.models(device.type):
 		_body.visible = false
 		_add_model(HeadphoneView.new(device))
@@ -79,6 +83,7 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	add_child(_front)
 	if device.definition.has("pieces"):
 		_deck = DeckView.new(device, _atlas)
+		_deck.records = rig.records
 		add_child(_deck)
 	if DisplayView.made_for(device):
 		_display = DisplayView.create(device, rig)
@@ -183,11 +188,15 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	for model in _models:
 		air.light_material(model.material, origin, zoom)
 		model.cast_shadow(cast)
-	if _deck or _scene: # The same direction as in lights.gdshaderinc.
+	if _deck or _scene or shelf: # The same direction as in lights.gdshaderinc.
 		var middle := origin + center * zoom
 		var lean := ((middle - air.view_middle) / 1500.0).clampf(-0.42, 0.42) + Vector2(0, 0.17) - air.eye * air.depth * 0.1
 		if _deck:
 			_deck.look_from(lean)
+		elif shelf:
+			shelf.look_from(lean)
+			for each: ShaderMaterial in shelf.materials():
+				air.light_material(each, origin, zoom)
 		else:
 			_scene.look_from(lean)
 			for each: ShaderMaterial in _scene.materials():
@@ -275,6 +284,8 @@ func refresh() -> void:
 		_display.queue_redraw()
 	if _scene:
 		_scene.refresh()
+	if shelf:
+		shelf.refresh()
 
 
 ## Pictures of the parts that a setting changes. Displays shine by themselves; the rest follows the room.
@@ -335,6 +346,8 @@ func animate(delta: float) -> void:
 		_deck.animate(delta)
 	if _display:
 		_display.animate(delta)
+	if shelf:
+		shelf.animate(delta)
 	if not has_instruments():
 		return
 	for side in 2:
