@@ -159,7 +159,7 @@ func _build_panels() -> void:
 	_settings.visible = false
 	_settings.guide_requested.connect(func() -> void:
 		_settings.visible = false
-		start_guide())
+		_open_guide())
 	_settings.examples_requested.connect(func() -> void:
 		_settings.visible = false
 		_show_examples())
@@ -367,6 +367,7 @@ func _calibrate() -> void:
 		_apply_preferences()
 		_apply_sounds())
 	_calibration.finished.connect(func() -> void:
+		_calibration.visible = false
 		_calibration.queue_free()
 		_calibration = null
 		preferences.store("calibrated", true)
@@ -433,12 +434,22 @@ func _drift_home(delta: float) -> void:
 # Guided access and examples
 
 func _offer_guide() -> void:
-	_show_dialog("Quer conhecer o programa?", "Aprenda montando: conexões e arquivos MP3.", [["Agora não", Callable()], ["Começar tutorial", start_guide]])
+	_show_dialog("Quer conhecer o programa?", "Aprenda montando: conexões, Spotify, entrada externa e MP3.", [["Agora não", Callable()], ["Começar tutorial", start_guide]])
 
 
-func start_guide() -> void:
+func _open_guide() -> void:
+	var again := func() -> void: start_guide()
+	if preferences.values.guide[0] + preferences.values.guide[1] == 0 or _guide:
+		again.call()
+	else:
+		_show_dialog("Acesso guiado", "Pratique no projeto atual. As alterações que você fizer ficam na montagem.", [["Agora não", Callable()], ["Recomeçar", again], ["Continuar", start_guide.bind(preferences.values.guide)]])
+
+
+func start_guide(from: Array = [0, 0]) -> void:
 	stop_guide()
 	_guide = _make_guide()
+	var lesson := clampi(from[0], 0, Guide.TOPICS.size() - 1)
+	_guide.move_to(lesson, clampi(from[1], 0, Guide.TOPICS[lesson].steps.size() - 1))
 	_arrange()
 
 
@@ -453,7 +464,9 @@ func stop_guide() -> void:
 func _make_guide() -> Guide:
 	var result := Guide.new(rig, func() -> Array: return bench.selected)
 	result.closed.connect(stop_guide)
+	result.moved.connect(func(place: Array) -> void: preferences.store("guide", place))
 	result.finished.connect(func() -> void:
+		preferences.store("guide", [0, 0])
 		stop_guide()
 		_show_dialog("Tutorial concluído", "Sua montagem fica no projeto. As montagens de exemplo estão nas configurações.", [["Fechar", Callable()]]))
 	_panels.add_child(result)
@@ -467,6 +480,7 @@ func _follow_guide() -> void:
 		area = Rect2(bench.position + bench.offset + target.position * bench.zoom, target.size * bench.zoom).intersection(Rect2(bench.position, bench.size).grow(-6.0))
 	elif target is String:
 		area = Rect2(_catalog.position + Vector2(Catalog.BAY + 8.0, Catalog.INSET + 8.0), _catalog.size - Vector2(Catalog.BAY + 16.0, Catalog.INSET + 14.0)) if target == "catalog" else Rect2(_inspector.position, _inspector.size)
+	_spotlight.z_index = 19 if target is Device else 25 # The bench is behind the panels.
 	_spotlight.show_at(area)
 
 
@@ -790,6 +804,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	var command := key.is_command_or_control_pressed()
 	var used := true
+	if _calibration:
+		if key.keycode == KEY_ESCAPE:
+			_calibration.finished.emit()
+			get_viewport().set_input_as_handled()
+		return
 	if _home and not _dialog and key.keycode != KEY_O:
 		if key.keycode == KEY_ESCAPE:
 			_home.go_back()

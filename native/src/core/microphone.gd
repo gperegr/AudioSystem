@@ -10,6 +10,8 @@ const PATIENCE := 3.0 ## Seconds of digital silence that suggest a refused permi
 
 var message := "Escolha uma entrada e inicie a captura. O macOS pede a permissão do microfone na primeira vez."
 
+var chosen := false ## An input was picked, instead of the one of the system.
+
 var _audio: LabAudio
 var _users: Array[Device] = []
 var _place := 0.0 ## Reading position between two frames, when the rates differ.
@@ -32,12 +34,17 @@ func current() -> String:
 
 func choose(name: String) -> void:
 	var running := not _users.is_empty()
+	chosen = true
 	if running:
 		AudioServer.set_input_device_active(false)
 	AudioServer.input_device = name
 	if running:
 		_begin()
 	changed.emit()
+
+
+func hears(device: Device) -> bool:
+	return device in _users
 
 
 func start(device: Device) -> bool:

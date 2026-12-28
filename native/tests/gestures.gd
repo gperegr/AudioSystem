@@ -175,6 +175,13 @@ func _check_start() -> void:
 	check(app._home != null and app._music.playing and not app._catalog.visible, "the app opens on the start menu, with music")
 	click(app._home._continue.get_global_rect().get_center())
 	check(app._home == null and app._catalog.visible and not app._music.playing, "the first button enters the studio")
+	check(app._calibration != null, "the listening adjustment comes first")
+	for step in Calibration.STEPS.size() + 1:
+		app._calibration._go_on()
+		app._calibration._sliding.custom_step(1.0)
+	check(app._calibration._done(), "every step of the listening adjustment opens")
+	key(KEY_ESCAPE)
+	check(app._calibration == null, "escape leaves the listening adjustment")
 	check(app._dialog != null, "the lessons are offered once")
 	key(KEY_ESCAPE)
 	for spec: Dictionary in Example.available():
@@ -200,7 +207,7 @@ func _check_start() -> void:
 ## Saving and opening gives the same project, including equipment that this edition does not have yet.
 func _check_project() -> void:
 	var project: ProjectFile = app.project
-	project.carried.devices = [{"id": "dev_later", "type": "furnitureCoverflow", "x": 5000, "y": 1200, "settings": {"volume": 0.8}}]
+	project.carried.devices = [{"id": "dev_later", "type": "hardwareDemo", "x": 5000, "y": 1200, "settings": {"volume": 0.8}}]
 	var source := rig.devices.filter(func(device: Device) -> bool: return device.type == "cdPlayer")[0] as Device
 	check(rig.load_file(source, RainSound._noise(1), "ruido.wav"), "a WAV file loads")
 	var first := JSON.stringify(project.capture(rig), "", true)

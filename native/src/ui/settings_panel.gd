@@ -39,7 +39,7 @@ func _init(project: ProjectFile, preferences: Preferences, in_studio := true) ->
 	Momentum.new(_scroll, _list, false)
 	_list.add_child(_make_language())
 	if in_studio:
-		_add_offer("Acesso guiado", "Pratique no seu projeto: conexões e MP3.", "Abrir tutorial", guide_requested)
+		_add_offer("Acesso guiado", "Pratique no seu projeto: conexões, Spotify, entrada externa e MP3.", "Abrir tutorial", guide_requested)
 		_add_offer("Montagens de exemplo", "Sistemas em móveis. Substitui a montagem atual.", "Escolher montagem", examples_requested)
 		_add_section("Visual", "visual", _make_visual())
 	_add_section("Interação", "touch", _make_interaction())
