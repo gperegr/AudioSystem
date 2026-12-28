@@ -123,6 +123,8 @@ const assert=require('node:assert/strict');
         near(protected.speakerAR.frequency,2200);
         assert.equal(await page.evaluate(()=>__equipment.appState.project.devices.r220.channelLoads.L),4);
         await page.locator('#r220 [data-aurenne-switch="speakerA"]').click();
+        // The same gate closes the other output here, so it needs the same time.
+        await page.waitForTimeout(400);
         const alternate=await measure();
         near(alternate.speakerBL.frequency,1100);
         assert(alternate.speakerAL.rms<.00001);
