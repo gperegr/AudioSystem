@@ -28,6 +28,11 @@ var _toast_timer := Timer.new()
 var _dialog: Control
 var _save_timer := Timer.new()
 var _meter_time := 0.0
+var _home: HomeMenu ## Open at the start and from the brand in the top bar.
+var _music := MenuMusic.new(rig)
+var _drift := 0.0
+var _guide: Guide
+var _spotlight := Guide.Spotlight.new()
 var _opened_path := ""
 
 
@@ -38,12 +43,14 @@ func _ready() -> void:
 	Look.apply_room("loftIllustrated", "dusk")
 	preferences.load_saved()
 	project.open_autosave(rig, storage)
-	Look.apply_room(project.ui.canvasBackdrop, project.ui.canvasTime)
+	Look.apply_room(project.ui.canvasBackdrop, project.ui.canvasTime, project.ui.canvasTheme)
 	add_child(bench)
 	_panels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panels.z_index = 20 # Over everything on the bench.
 	add_child(_panels)
+	_spotlight.z_index = 25
+	add_child(_spotlight)
 	for timer: Timer in [_save_timer, _toast_timer]:
 		timer.one_shot = true
 		add_child(timer)
@@ -59,8 +66,7 @@ func _ready() -> void:
 	_start_sound()
 	resized.connect(_arrange)
 	_arrange()
-	_restore_view()
-	bench.grab_focus()
+	open_home()
 	if not project.warnings.is_empty():
 		say(project.warnings[0])
 
@@ -85,7 +91,8 @@ func _connect_signals() -> void:
 	bench.selection_changed.connect(_show_selection)
 	bench.view_changed.connect(func() -> void:
 		_zoom_label.text = "%d%%" % roundi(bench.zoom * 100.0)
-		project.view = {"x": bench.offset.x, "y": bench.offset.y, "zoom": bench.zoom})
+		if not _home:
+			project.view = {"x": bench.offset.x, "y": bench.offset.y, "zoom": bench.zoom})
 	bench.message.connect(say)
 	bench.reviewed.connect(_review)
 	bench.dropped_outside.connect(func(devices: Array) -> void:
@@ -131,19 +138,40 @@ func _build_panels() -> void:
 		bench.hold_new(type, bench.get_local_mouse_position(), dragging)
 		bench.grab_focus())
 	_panels.add_child(_catalog)
-	_settings = SettingsPanel.new(project, preferences)
+	_settings = _make_settings(true)
 	_settings.visible = false
-	_settings.scene_changed.connect(_on_scene_changed)
-	_settings.preference_changed.connect(func(key: String, value: Variant) -> void:
-		preferences.store(key, value)
-		_apply_preferences())
+	_settings.guide_requested.connect(func() -> void:
+		_settings.visible = false
+		start_guide())
+	_settings.examples_requested.connect(func() -> void:
+		_settings.visible = false
+		_show_examples())
+	_settings.clear_requested.connect(func() -> void:
+		_settings.visible = false
+		_ask_new())
+	_settings.section_toggled.connect(_arrange)
 	_panels.add_child(_settings)
+	if _guide:
+		var place := [_guide.topic, _guide.step]
+		_guide = _make_guide()
+		_guide.move_to(place[0], place[1])
 	_toast = Kit.panel(Look.raised(Look.color("top"), 10, Look.color("border", 0.7), Vector2(16, 10)))
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.visible = false
 	_toast.add_child(Look.text("", 13))
 	_panels.add_child(_toast)
 	_sync_toolbar()
+	if _home:
+		_home = _make_home()
+
+
+func _make_settings(in_studio: bool) -> SettingsPanel:
+	var result := SettingsPanel.new(project, preferences, in_studio)
+	result.scene_changed.connect(_on_scene_changed)
+	result.preference_changed.connect(func(key: String, value: Variant) -> void:
+		preferences.store(key, value)
+		_apply_preferences())
+	return result
 
 
 func _make_top_bar() -> Control:
@@ -152,17 +180,24 @@ func _make_top_bar() -> Control:
 	bar.custom_minimum_size.y = TOP
 	var line := Kit.row(6)
 	bar.add_child(line)
-	var mark := TextureRect.new()
-	mark.texture = Icons.get_icon("mark", 24)
-	mark.modulate = Look.color("accent")
-	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	line.add_child(mark)
-	line.add_child(Look.text("Audio Lab", 16, "text", Look.BOLD))
+	var brand := Button.new()
+	brand.icon = Icons.get_icon("mark", 26)
+	brand.text = "Audio Lab"
+	brand.tooltip_text = "Menu inicial"
+	brand.focus_mode = Control.FOCUS_NONE
+	brand.add_theme_font_override("font", Look.BOLD)
+	brand.add_theme_font_size_override("font_size", 16)
+	brand.add_theme_constant_override("h_separation", 9)
+	for state in ["normal", "hover", "pressed"]:
+		brand.add_theme_stylebox_override(state, Look.box(Look.color("hover", 0.6) if state == "hover" else Color.TRANSPARENT, 8, Color.TRANSPARENT, Vector2(6, 4)))
+		brand.add_theme_color_override("icon_%s_color" % state, Look.color("accent"))
+	brand.pressed.connect(open_home)
+	line.add_child(brand)
 	line.add_child(Kit.spacer())
 	line.add_child(Kit.icon_button("new", "Novo projeto", _ask_new))
 	line.add_child(Kit.icon_button("open", "Abrir projeto (⌘O)", _choose_project))
 	line.add_child(Kit.icon_button("save", "Exportar projeto (⌘S)", _choose_destination))
-	line.add_child(Kit.icon_button("settings", "Ajustes", func() -> void:
+	line.add_child(Kit.icon_button("settings", "Configurações", func() -> void:
 		_settings.visible = not _settings.visible
 		_arrange()))
 	return bar
@@ -177,12 +212,12 @@ func _make_toolbar() -> PanelContainer:
 	line.add_child(_undo)
 	line.add_child(_redo)
 	line.add_child(Kit.icon_button("fit", "Enquadrar", bench.fit))
-	line.add_child(Kit.icon_button("minus", "Afastar", func() -> void: bench.zoom_at(bench.zoom / 1.15, bench.size / 2.0)))
+	line.add_child(Kit.icon_button("zoom_out", "Diminuir zoom", func() -> void: bench.zoom_at(bench.zoom / 1.15, bench.size / 2.0)))
 	_zoom_label = Look.text("%d%%" % roundi(bench.zoom * 100.0), 12, "text", Look.SEMIBOLD)
 	_zoom_label.custom_minimum_size.x = 44
 	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_child(_zoom_label)
-	line.add_child(Kit.icon_button("plus", "Aproximar", func() -> void: bench.zoom_at(bench.zoom * 1.15, bench.size / 2.0)))
+	line.add_child(Kit.icon_button("zoom_in", "Aumentar zoom", func() -> void: bench.zoom_at(bench.zoom * 1.15, bench.size / 2.0)))
 	_status_label = Look.text("", 12, "secondary")
 	_status_label.custom_minimum_size.x = 116
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -193,21 +228,31 @@ func _make_toolbar() -> PanelContainer:
 
 
 func _arrange() -> void:
-	bench.position = Vector2(0, TOP)
-	bench.size = Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT + Catalog.INSET))
+	for child: Control in _panels.get_children(): # The start menu has the room to itself.
+		if child not in [_toast, _settings, _inspector] and not child.is_queued_for_deletion():
+			child.visible = child == _home if _home else true
+	bench.bare = _home != null
+	bench.position = Vector2.ZERO if _home else Vector2(0, TOP)
+	bench.size = size if _home else Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT + Catalog.INSET))
 	_catalog.position = Vector2(0, size.y - Catalog.HEIGHT)
 	_catalog.size = Vector2(size.x, Catalog.HEIGHT)
 	_toolbar.reset_size()
 	_toolbar.position = Vector2(roundf((size.x - _toolbar.size.x) / 2.0), TOP + GAP)
-	_settings.reset_size()
+	_settings.fit(bench.size.y - GAP * 2.0)
 	_settings.position = Vector2(size.x - _settings.size.x - GAP, TOP + GAP)
 	_inspector.fit(bench.size.y - GAP * 2.0)
 	_inspector.position = Vector2(size.x - Inspector.WIDTH - GAP, TOP + GAP)
+	if _guide:
+		_guide.reset_size()
+		_guide.position = Vector2(GAP, TOP + GAP)
 	_toast.reset_size()
-	_toast.position = Vector2(roundf((size.x - _toast.size.x) / 2.0), size.y - Catalog.HEIGHT + Catalog.INSET - _toast.size.y - GAP)
+	_toast.position = Vector2(roundf((size.x - _toast.size.x) / 2.0), (size.y if _home else size.y - Catalog.HEIGHT + Catalog.INSET) - _toast.size.y - GAP)
 
 
 func _restore_view() -> void:
+	if _home:
+		_frame_home()
+		return
 	var saved := project.view
 	if saved.get("zoom") is float and saved.get("x") is float and saved.get("y") is float:
 		bench.move_view(saved.zoom, Vector2(saved.x, saved.y))
@@ -244,6 +289,180 @@ func say(text: String) -> void:
 	_arrange()
 
 
+# Start menu
+
+func open_home() -> void:
+	bench.cancel()
+	bench.select([])
+	stop_guide()
+	_settings.visible = false
+	HomeMenu.in_settings = false
+	if _home:
+		_home.queue_free()
+	_home = _make_home()
+	_arrange()
+	_frame_home()
+	_play_music()
+
+
+func enter_studio() -> void:
+	if not _home:
+		return
+	_home.visible = false
+	_home.queue_free()
+	_home = null
+	_music.stop()
+	get_tree().create_timer(0.5).timeout.connect(_music.silence)
+	_arrange()
+	bench.opening_view()
+	bench.grab_focus()
+	if not preferences.values.invited:
+		preferences.store("invited", true)
+		_offer_guide()
+
+
+func _make_home() -> HomeMenu:
+	var settings := _make_settings(false)
+	var result := HomeMenu.new(project, preferences, settings, not rig.devices.is_empty())
+	_panels.add_child(result)
+	result.entered.connect(enter_studio)
+	result.new_requested.connect(_ask_new)
+	result.open_requested.connect(_choose_project)
+	result.scene_changed.connect(_on_scene_changed)
+	result.showcase_requested.connect(func() -> void: _confirm_example(Example.named(Example.SHOWCASE)))
+	result.guide_requested.connect(func() -> void:
+		preferences.store("invited", true)
+		enter_studio()
+		_offer_guide())
+	result.music_toggled.connect(func(on: bool) -> void:
+		preferences.store("music", on)
+		if on and preferences.values.music_volume <= 0.0:
+			preferences.store("music_volume", Preferences.DEFAULTS.music_volume)
+		_play_music())
+	result.music_volume_changed.connect(func(value: float) -> void:
+		preferences.store("music_volume", value)
+		_play_music())
+	return result
+
+
+func _play_music() -> void:
+	if _home and preferences.values.music and preferences.values.music_volume > 0.0:
+		_music.play(preferences.values.music_volume)
+	else:
+		_music.stop()
+
+
+## The system stands in the open right-hand side of the menu; an empty room drifts slowly instead.
+func _frame_home() -> void:
+	if rig.devices.is_empty():
+		_drift_home(0.0)
+		return
+	var bounds := rig.devices[0].rect()
+	for device in rig.devices:
+		bounds = bounds.merge(device.rect())
+	var area := Rect2(size.x * 0.3, size.y * 0.06, size.x * 0.66, size.y * 0.82)
+	var goal := minf(1.0, minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y))
+	bench.move_view(goal, area.get_center() - bounds.get_center() * goal)
+
+
+func _drift_home(delta: float) -> void:
+	_drift += delta
+	var world := Placement.world_size()
+	var phase := 0.5 - 0.5 * cos(_drift * PI / 48.0)
+	var goal := maxf(size.x / world.x, size.y / world.y) * lerpf(1.25, 1.36, phase)
+	bench.move_view(goal, size / 2.0 - world * Vector2(lerpf(0.54, 0.57, phase), 0.6) * goal)
+
+
+# Guided access and examples
+
+func _offer_guide() -> void:
+	_show_dialog("Quer conhecer o programa?", "Aprenda montando: conexões e arquivos MP3.", [["Agora não", Callable()], ["Começar tutorial", start_guide]])
+
+
+func start_guide() -> void:
+	stop_guide()
+	_guide = _make_guide()
+	_arrange()
+
+
+func stop_guide() -> void:
+	if _guide:
+		_guide.visible = false
+		_guide.queue_free()
+		_guide = null
+		_spotlight.show_at(Rect2())
+
+
+func _make_guide() -> Guide:
+	var result := Guide.new(rig, func() -> Array: return bench.selected)
+	result.closed.connect(stop_guide)
+	result.finished.connect(func() -> void:
+		stop_guide()
+		_show_dialog("Tutorial concluído", "Sua montagem fica no projeto. As montagens de exemplo estão nas configurações.", [["Fechar", Callable()]]))
+	_panels.add_child(result)
+	return result
+
+
+func _follow_guide() -> void:
+	var target: Variant = _guide.check()
+	var area := Rect2()
+	if target is Device:
+		area = Rect2(bench.position + bench.offset + target.position * bench.zoom, target.size * bench.zoom).intersection(Rect2(bench.position, bench.size).grow(-6.0))
+	elif target is String:
+		area = Rect2(_catalog.position + Vector2(Catalog.BAY + 8.0, Catalog.INSET + 8.0), _catalog.size - Vector2(Catalog.BAY + 16.0, Catalog.INSET + 14.0)) if target == "catalog" else Rect2(_inspector.position, _inspector.size)
+	_spotlight.show_at(area)
+
+
+func _show_examples() -> void:
+	var cards := Kit.column(8)
+	for spec: Dictionary in Example.available():
+		var card := Kit.button("", func() -> void: _confirm_example(spec))
+		card.custom_minimum_size.y = 74
+		card.accessibility_name = spec.name
+		var line := Kit.row(14)
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var picture := HomeMenu.make_mark(24)
+		picture.texture = Icons.get_icon(spec.icon, 24)
+		line.add_child(picture)
+		var words := Kit.column(2)
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_child(Look.text(spec.name, 13, "text", Look.SEMIBOLD))
+		words.add_child(Look.text(spec.diagram, 12, "secondary"))
+		words.add_child(Look.text(spec.needs, 11, "muted"))
+		line.add_child(words)
+		card.add_child(line)
+		cards.add_child(card)
+	_show_dialog("Montagens de exemplo", "Cada exemplo substitui a montagem atual.", [["Fechar", Callable()]], cards)
+
+
+func _confirm_example(spec: Dictionary) -> void:
+	if rig.devices.is_empty():
+		_load_example(spec)
+	else:
+		_ask("Substituir a montagem?", "Todo o conteúdo da sala será removido para carregar “%s”. Exporte seu projeto antes se quiser guardá-lo." % spec.name, "Substituir", _load_example.bind(spec))
+
+
+func _load_example(spec: Dictionary) -> void:
+	_clear_bench()
+	var gear := Example.build(rig, spec)
+	history.clear()
+	if spec.has("time"):
+		project.ui.canvasTheme = "scene"
+		project.ui.canvasTime = spec.time
+		_apply_scene()
+	preferences.store("invited", true)
+	enter_studio()
+	bench.fit()
+	if spec.has("autoplay"):
+		rig.set_value(gear[spec.autoplay], "playing", true)
+	else:
+		bench.select([gear[0]])
+	_autosave()
+	_show_dialog(spec.name, spec.hint, [["Explorar", Callable()]])
+
+
 # Room and listening
 
 func _on_scene_changed(key: String, value: Variant) -> void:
@@ -255,8 +474,8 @@ func _on_scene_changed(key: String, value: Variant) -> void:
 func _apply_scene() -> void:
 	var ui := project.ui
 	var before := Look.palette.duplicate()
-	Look.apply_room(ui.canvasBackdrop, ui.canvasTime)
-	bench.set_scene(ui.canvasBackdrop, ui.canvasTime)
+	Look.apply_room(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
+	bench.set_scene(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
 	bench.grid = ui.canvasGrid
 	bench.cables_hidden = ui.hideCables
 	if Look.palette != before: # Every colour of the interface follows the room.
@@ -264,7 +483,11 @@ func _apply_scene() -> void:
 		_build_panels()
 		_settings.visible = open
 		_show_selection()
-	Kit.sync(_settings)
+	elif _home: # Marks the chosen room.
+		_home.queue_free()
+		_home = _make_home()
+		_arrange()
+	Kit.sync(_panels)
 	_sync_toolbar()
 
 
@@ -288,13 +511,17 @@ func _apply_preferences() -> void:
 	air.lighting = values.lighting
 	air.changed = true
 	bench.move_view(bench.zoom, bench.offset)
-	_rain_sound.set_intensity(air.rain_goal if values.rain_sound else 0.0, values.output_level)
-	Kit.sync(_settings)
+	Compatibility.guided = values.guided
+	bench.hints = values.hints
+	bench.right_angles = values.right_angles
+	_rain_sound.set_intensity(air.rain_goal if values.rain_sound and not air.plain else 0.0, values.output_level)
+	Kit.sync(_panels)
 
 
 # Dialogs
 
-func _ask(title: String, text: String, confirm: String, action: Callable) -> void:
+## "buttons" are [label, action]; the last one is the suggestion. Every button closes the dialog first.
+func _show_dialog(title: String, text: String, buttons: Array, content: Control = null) -> void:
 	_close_dialog()
 	_dialog = ColorRect.new()
 	_dialog.color = Color(0, 0, 0, 0.5)
@@ -309,21 +536,30 @@ func _ask(title: String, text: String, confirm: String, action: Callable) -> voi
 	card.add_child(box)
 	box.add_child(Look.text(title, 17, "text", Look.BOLD, true))
 	box.add_child(Look.text(text, 13, "secondary", Look.MEDIUM, true))
+	if content:
+		box.add_child(content)
 	var line := Kit.row(10)
-	line.add_child(Kit.button("Cancelar", _close_dialog))
-	var accept := Kit.button(confirm, func() -> void:
-		_close_dialog()
-		action.call())
-	accept.add_theme_stylebox_override("normal", Look.box(Look.color("active"), 8, Look.color("accent", 0.8), Vector2(12, 8)))
-	line.add_child(accept)
+	var last: Button
+	for each: Array in buttons:
+		last = Kit.button(each[0], func() -> void:
+			_close_dialog()
+			if each[1].is_valid():
+				each[1].call())
+		line.add_child(last)
+	last.add_theme_stylebox_override("normal", Look.box(Look.color("active"), 8, Look.color("accent", 0.8), Vector2(12, 8)))
 	box.add_child(line)
 	_dialog.z_index = 30
 	add_child(_dialog)
-	accept.grab_focus()
+	last.grab_focus()
+
+
+func _ask(title: String, text: String, confirm: String, action: Callable) -> void:
+	_show_dialog(title, text, [["Cancelar", Callable()], [confirm, action]])
 
 
 func _close_dialog() -> void:
 	if _dialog:
+		_dialog.visible = false
 		_dialog.queue_free()
 		_dialog = null
 		bench.grab_focus()
@@ -376,6 +612,7 @@ func open_project(path: String) -> void:
 	_opened_path = path
 	history.clear()
 	_adopt_acoustics()
+	enter_studio()
 	_apply_scene()
 	_restore_view()
 	_autosave()
@@ -394,16 +631,22 @@ func save_project(path: String) -> void:
 
 func _ask_new() -> void:
 	if rig.devices.is_empty():
+		enter_studio()
 		return
-	_ask("Começar um projeto novo?", "Todos os aparelhos e cabos da sala serão retirados. Exporte o projeto antes se quiser guardá-lo.", "Começar", func() -> void:
-		bench.select([])
-		for device in rig.devices.duplicate():
-			rig.remove_device(device)
-		project.carried = {"devices": [], "connections": [], "vinyls": [], "albums": []}
-		_opened_path = ""
-		history.clear()
-		bench.opening_view()
-		_autosave())
+	_ask("Nova montagem", "Substituir a montagem atual? Exporte uma cópia se quiser guardá-la.", "Começar nova montagem", func() -> void:
+		_clear_bench()
+		_autosave()
+		enter_studio()
+		bench.opening_view())
+
+
+func _clear_bench() -> void:
+	bench.select([])
+	for device in rig.devices.duplicate():
+		rig.remove_device(device)
+	project.carried = {"devices": [], "connections": [], "vinyls": [], "albums": []}
+	_opened_path = ""
+	history.clear()
 
 
 func load_audio(device: Device, path: String) -> void:
@@ -460,6 +703,10 @@ func _process(delta: float) -> void:
 	if _meter_time >= 0.08:
 		_meter_time = 0.0
 		rig.measure()
+		if _guide:
+			_follow_guide()
+	if _home and rig.devices.is_empty():
+		_drift_home(delta)
 
 
 func _input(event: InputEvent) -> void:
@@ -473,10 +720,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	var command := key.is_command_or_control_pressed()
 	var used := true
+	if _home and not _dialog and key.keycode != KEY_O:
+		if key.keycode == KEY_ESCAPE:
+			_home.go_back()
+			get_viewport().set_input_as_handled()
+		return
 	match key.keycode:
 		KEY_ESCAPE:
 			if _dialog:
 				_close_dialog()
+			elif _guide:
+				stop_guide()
 			elif _settings.visible:
 				_settings.visible = false
 			else:

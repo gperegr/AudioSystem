@@ -88,6 +88,7 @@ func _process(_delta: float) -> bool:
 func _run() -> void:
 	bench = app.bench
 	rig = app.rig
+	_check_start()
 	for device in rig.devices.duplicate():
 		rig.remove_device(device)
 	app.history.clear()
@@ -167,6 +168,33 @@ func _run() -> void:
 	amp = rig.find(amp.id)
 	check(amp != null and rig.network.cables.size() == 3 and is_equal_approx(amp.state.volume, 0.7), "undo brings back the device, its cables and settings")
 	_check_project()
+
+
+## The start menu, the ready-made systems and the lessons.
+func _check_start() -> void:
+	check(app._home != null and app._music.playing and not app._catalog.visible, "the app opens on the start menu, with music")
+	click(app._home._continue.get_global_rect().get_center())
+	check(app._home == null and app._catalog.visible and not app._music.playing, "the first button enters the studio")
+	check(app._dialog != null, "the lessons are offered once")
+	key(KEY_ESCAPE)
+	for spec: Dictionary in Example.available():
+		app._clear_bench()
+		var gear := Example.build(rig, spec)
+		check(rig.network.cables.size() == spec.links.size(), "%s: every cable fits" % spec.id)
+		for device: Device in rig.devices:
+			check(Placement.can_place(rig.devices, device, device.position), "%s: %s stands free" % [spec.id, device.type])
+		if spec.id == Example.SHOWCASE:
+			rig.set_value(gear[spec.autoplay], "playing", true)
+			check(rig.network.cables.all(Rig.carries_signal), "the showcase plays")
+			app.start_guide()
+			app.bench.select([gear[spec.autoplay]])
+			for step in 4:
+				app._guide.move_to(0, step)
+				check(app._guide.check() == null, "lesson step %d is recognised" % step)
+			app.stop_guide()
+	app.open_home()
+	key(KEY_ESCAPE)
+	check(app._home == null, "escape leaves the start menu")
 
 
 ## Saving and opening gives the same project, including equipment that this edition does not have yet.

@@ -15,6 +15,9 @@ const PLUG_NAMES := {"rca-r": "RCA direito", "rca-l": "RCA esquerdo", "rca": "RC
 const LOW_LEVEL := ["line", "phono", "headphone"]
 
 
+static var guided := true ## Off: any plug that fits may be joined, without advice.
+
+
 class Verdict:
 	var compatible := false
 	var reason := ""
@@ -107,6 +110,8 @@ static func check(network: Network, devices: Array, a: Port, b: Port, check_netw
 	var input := b if a.is_output else a
 	if network.closes_loop(output, input):
 		return Verdict.new(false, "Esta ligação fecha um ciclo de realimentação. Mantenha o percurso da fonte até a saída de escuta.")
+	if not guided:
+		return Verdict.new(true, "Conector compatível.")
 	var prospective := Cable.new(output, input)
 	var danger := _find_damage(network, prospective)
 	if danger:

@@ -80,7 +80,7 @@ static func _outline(width: float) -> PackedVector2Array:
 func _draw() -> void:
 	var points := _outline(size.x)
 	for i in 5:
-		draw_polyline(points.slice(1, points.size() - 1), Color(0, 0, 0, 0.05), 3.0 + i * 3.0, true)
+		draw_polyline(points.slice(1, points.size() - 1), Color(0, 0, 0, 0.05 * Look.depth()), 3.0 + i * 3.0, true)
 	draw_colored_polygon(points, Look.color("side"))
 	draw_polyline(points.slice(1, points.size() - 1), Look.color("border", 0.5), 1.0, true)
 
@@ -209,5 +209,5 @@ class Bay extends Control:
 			edge.append(point.min(Vector2(BAY, HEIGHT)))
 		edge.append(Vector2(BAY, HEIGHT))
 		for i in 8:
-			draw_rect(Rect2(BAY, INSET + 1.0, 8.0 - i, HEIGHT), Color(0, 0, 0, 0.035))
+			draw_rect(Rect2(BAY, INSET + 1.0, 8.0 - i, HEIGHT), Color(0, 0, 0, 0.035 * Look.depth()))
 		draw_colored_polygon(edge, Look.color("side").lerp(Look.color("panel"), 0.18))

@@ -59,7 +59,11 @@ static func hang(from: Vector2, to: Vector2, pull := Vector2.ZERO, offset := 0.0
 
 
 func shape(from: Vector2, to: Vector2) -> void:
-	path = hang(from, to, swing, bundle, slack)
+	follow(hang(from, to, swing, bundle, slack))
+
+
+func follow(points: PackedVector2Array) -> void:
+	path = points
 	_jacket.points = path
 	_core.points = path
 	queue_redraw()

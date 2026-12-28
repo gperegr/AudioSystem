@@ -30,6 +30,7 @@ var rain_goal := 0.0
 var dust := 0.0
 var depth := 1.0
 var lighting := true
+var plain := false: set = set_plain ## A flat background instead of a room.
 var clock := 0.0
 var eye := Vector2.ZERO
 var now := {} ## Interpolated entry of TIMES.
@@ -71,6 +72,12 @@ func set_scene(backdrop: String, time: String, at_once := false) -> void:
 	changed = true
 
 
+func set_plain(value: bool) -> void:
+	plain = value
+	scenery.visible = not value
+	changed = true
+
+
 func advance(delta: float, pointer: Vector2, camera: Vector2) -> void:
 	var step := 1.0 - exp(-delta * 1.7)
 	for key: String in _goal:
@@ -104,7 +111,7 @@ func _apply() -> void:
 		each.set_shader_parameter("tint", now.window)
 		each.set_shader_parameter("strength", now.shaft * (1.0 - rain * 0.55) if lighting else 0.0)
 		each.set_shader_parameter("dust", dust)
-	near_beams.visible = lighting or dust > 0.0
+	near_beams.visible = not plain and (lighting or dust > 0.0)
 	beams.visible = near_beams.visible
 
 
@@ -113,7 +120,7 @@ func arrange(area: Rect2, lamps: Array) -> void:
 	_lights.clear()
 	_colors.clear()
 	var ratio := area.size / PICTURE
-	for window: Rect2 in ROOMS[room].windows:
+	for window: Rect2 in ([] if plain else ROOMS[room].windows):
 		var center := area.position + window.get_center() * ratio
 		_lights.append(Vector4(center.x, center.y, 3900.0, now.power * (1.0 - rain * 0.4)))
 		_colors.append(Color(now.window, 0.0))
@@ -122,7 +129,7 @@ func arrange(area: Rect2, lamps: Array) -> void:
 	for lamp: Array in lamps.slice(0, MAX_LAMPS): # [type, world position]
 		var spec: Array = LAMPS[lamp[0]]
 		var at: Vector2 = lamp[1] + spec[0]
-		_lights.append(Vector4(at.x, at.y, spec[2], spec[3] * lerpf(0.32, 0.95, now.night)))
+		_lights.append(Vector4(at.x, at.y, spec[2], spec[3] * lerpf(0.32, 0.95, 0.0 if plain else now.night)))
 		_colors.append(Color(spec[1], spec[4]))
 		var spot := (at - area.position) / ratio
 		spots.append(Vector4(spot.x, spot.y, spec[2] / ratio.x, spec[3] * lerpf(0.55, 1.25, now.night)))
@@ -150,7 +157,11 @@ func light_material(material: ShaderMaterial, origin: Vector2, zoom: float) -> v
 	tints.resize(MAX_LIGHTS)
 	material.set_shader_parameter("lights", placed)
 	material.set_shader_parameter("light_colors", tints)
-	material.set_shader_parameter("ambient", now.ambient)
+	material.set_shader_parameter("ambient", ambient())
+
+
+func ambient() -> Color:
+	return Color(0.96, 0.96, 0.96) if plain else now.ambient
 
 
 ## Direction in which a shadow falls, longer when one light dominates.

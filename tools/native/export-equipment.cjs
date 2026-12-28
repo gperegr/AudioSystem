@@ -292,10 +292,12 @@ function describeCatalog(){
     const set=name=>[...app(name)];
     const names=plain('DEVICE_NAMES');
     const palettes={};
-    for(const room of ['studioIllustrated','listeningIllustrated','loftIllustrated'])for(const time of ['dawn','dusk','night']){
-        document.documentElement.dataset.uiPalette=`scene-${room}-${time}`;const style=getComputedStyle(document.documentElement);
-        palettes[`${room.replace('Illustrated','')}-${time}`]=Object.fromEntries(['top','side','panel','control','hover','active','border','text','secondary','muted','accent'].map(key=>[key,style.getPropertyValue('--ui-'+key).trim()]));
-    }
+    const readPalette=(key,name)=>{
+        document.documentElement.dataset.uiPalette=name;const style=getComputedStyle(document.documentElement);
+        palettes[key]=Object.fromEntries(['top','side','panel','control','hover','active','border','text','secondary','muted','accent'].map(token=>[token,style.getPropertyValue('--ui-'+token).trim()]));
+    };
+    for(const room of ['studioIllustrated','listeningIllustrated','loftIllustrated'])for(const time of ['dawn','dusk','night'])readPalette(`${room.replace('Illustrated','')}-${time}`,`scene-${room}-${time}`);
+    for(const theme of ['light','graphite','midnight','sepia'])readPalette(theme,theme);
     // The illustration that selects groups of equipment, with the catalog categories behind each drawing.
     const sections=[...new Set(items.map(item=>item.category))];
     const setup=app('setupCategories').map(({id,label,box,art,matches})=>({id,label,box,art,categories:sections.filter(name=>matches(name))}));

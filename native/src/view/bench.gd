@@ -22,6 +22,12 @@ var rig: Rig
 var history: History
 var zoom := 0.175
 var offset := Vector2.ZERO
+var right_angles := false: set = set_right_angles ## Cables in horizontal and vertical segments.
+var bare := false: ## Without the grid, behind the start menu.
+	set(value):
+		bare = value
+		_dots.visible = not value
+var hints := true ## Names and values shown under a resting pointer.
 var cables_hidden := false: set = set_cables_hidden
 var grid := "dots": set = set_grid
 var selected: Array[Device] = []
@@ -60,6 +66,7 @@ var _turn_fine := false
 var _hover_cable: Cable
 var _flight: Tween
 var _wall_shift := Vector2.ZERO ## Wall lamps move with the wall, not with the bench.
+var _plain := [] ## Colours of a flat background; empty in a room.
 var _picture := Rect2() ## The room picture in world coordinates.
 
 
@@ -93,12 +100,21 @@ func _init(new_rig: Rig, new_history: History) -> void:
 
 # Room and camera
 
-func set_scene(backdrop: String, time: String) -> void:
+func set_scene(backdrop: String, time: String, theme_name := "scene") -> void:
 	air.set_scene(backdrop, time)
+	_plain = Look.PLAIN.get(theme_name, [])
+	air.plain = not _plain.is_empty()
+	queue_redraw()
+	_dots.queue_redraw()
 	for view: DeviceView in _views.values():
 		view.refresh()
 	for view: CableView in _cable_views.values():
 		view.restyle()
+
+
+func _draw() -> void:
+	if not _plain.is_empty():
+		draw_rect(Rect2(Vector2.ZERO, size), _plain[0])
 
 
 func set_grid(value: String) -> void:
@@ -112,6 +128,12 @@ func set_cables_hidden(value: bool) -> void:
 		select_cable(null)
 	_restyle_cables()
 	_overlay.queue_redraw()
+
+
+func set_right_angles(value: bool) -> void:
+	if value != right_angles:
+		right_angles = value
+		_reshape_cables()
 
 
 func to_world(at: Vector2) -> Vector2:
@@ -231,7 +253,7 @@ func _draw_grid() -> void:
 		step *= 2.0
 	var seen := Rect2(-offset / zoom, size / zoom)
 	var first := (seen.position / step).floor() * step
-	var tint := Color(0.863, 0.906, 0.875, (0.3 if grid == "dots" else 0.16) * (1.0 - 0.5 * air.now.night))
+	var tint := Color(0.863, 0.906, 0.875, (0.3 if grid == "dots" else 0.16) * (1.0 - 0.5 * air.now.night)) if _plain.is_empty() else Color(_plain[1], 1.0 if grid == "dots" else 0.6)
 	if grid == "lines":
 		var x := first.x
 		while x < seen.end.x:
@@ -334,12 +356,18 @@ func _reshape_cables() -> void:
 		var ends := [cable.from.device.id, cable.to.device.id]
 		ends.sort()
 		bundles.get_or_add("|".join(ends), []).append(cable)
+	var route := CableRoute.new(_views) if right_angles else null
 	for bundle: Array in bundles.values():
 		for i in bundle.size():
 			var view: CableView = _cable_views[bundle[i]]
 			view.bundle = (i - (bundle.size() - 1) / 2.0) * 14.0
 			view.slack = bundle[i].slack
-			view.shape(_port_position(bundle[i].from), _port_position(bundle[i].to))
+			var from := _port_position(bundle[i].from)
+			var to := _port_position(bundle[i].to)
+			if route:
+				view.follow(route.find(from, to, bundle[i].from.device, bundle[i].to.device, view.bundle))
+			else:
+				view.shape(from, to)
 	_restyle_cables()
 	_overlay.queue_redraw()
 
@@ -848,8 +876,8 @@ func _process(delta: float) -> void:
 		_arrange_lights()
 		for view: DeviceView in _views.values():
 			view.light(air, global_position + offset, zoom)
-		_feet.modulate = air.now.ambient if air.lighting else Color.WHITE
-		_cable_layer.modulate = Color.WHITE.lerp(air.now.ambient, 0.45) if air.lighting else Color.WHITE
+		_feet.modulate = air.ambient() if air.lighting else Color.WHITE
+		_cable_layer.modulate = Color.WHITE.lerp(air.ambient(), 0.45) if air.lighting else Color.WHITE
 		air.changed = false
 	if _mode == Mode.PATCHING:
 		var steps := clampf(delta * 60.0, 0.2, 3.0)
@@ -918,7 +946,7 @@ func _draw_readout() -> void:
 
 
 func _get_tooltip(at_position: Vector2) -> String:
-	if _mode != Mode.IDLE:
+	if _mode != Mode.IDLE or not hints:
 		return ""
 	var at := to_world(at_position)
 	var port := _port_under(at)

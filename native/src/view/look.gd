@@ -7,18 +7,27 @@ const SEMIBOLD := preload("res://assets/fonts/Inter-SemiBold.otf")
 const BOLD := preload("res://assets/fonts/Inter-Bold.otf")
 const MONO := preload("res://assets/fonts/IBMPlexMono-Medium.ttf")
 const ROOMS := {"studioIllustrated": "studio", "listeningIllustrated": "listening", "loftIllustrated": "loft"}
+## Plain backgrounds: colour of the bench and of its grid.
+const PLAIN := {"light": [Color("f5f5f7"), Color("c3cad0")], "graphite": [Color("24272b"), Color("42464d")], "midnight": [Color("141e2e"), Color("30415b")], "sepia": [Color("e4dac5"), Color("b9ac94")]}
 
 static var palette := {}
 
 
-static func apply_room(backdrop: String, time: String) -> void:
-	var source: Dictionary = Library.catalog.palettes[ROOMS.get(backdrop, "loft") + "-" + (time if time in ["dawn", "dusk", "night"] else "dusk")]
+## "theme" is "scene" or one of the plain backgrounds.
+static func apply_room(backdrop: String, time: String, theme_name := "scene") -> void:
+	var name: String = theme_name if PLAIN.has(theme_name) else ROOMS.get(backdrop, "loft") + "-" + (time if time in ["dawn", "dusk", "night"] else "dusk")
+	var source: Dictionary = Library.catalog.palettes[name]
 	for key: String in source:
 		palette[key] = Color(source[key])
 
 
 static func color(key: String, alpha := 1.0) -> Color:
 	return Color(palette[key], alpha)
+
+
+## How dark shadows of panels are: light interfaces need much less.
+static func depth() -> float:
+	return 0.35 if palette.side.get_luminance() > 0.5 else 1.0
 
 
 static func box(fill: Color, radius := 8.0, border := Color.TRANSPARENT, margin := Vector2.ZERO) -> StyleBoxFlat:
@@ -38,7 +47,7 @@ static func box(fill: Color, radius := 8.0, border := Color.TRANSPARENT, margin 
 
 static func raised(fill: Color, radius: float, border: Color, margin := Vector2.ZERO) -> StyleBoxFlat:
 	var style := box(fill, radius, border, margin)
-	style.shadow_color = Color(0, 0, 0, 0.34)
+	style.shadow_color = Color(0, 0, 0, 0.34 * depth())
 	style.shadow_size = 14
 	style.shadow_offset = Vector2(0, 5)
 	return style

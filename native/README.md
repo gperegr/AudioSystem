@@ -6,8 +6,8 @@ Edição nativa do simulador, escrita em [Godot 4.8](https://godotengine.org). A
 
 - `extension/`: motor de áudio em C++, com os mesmos filtros, compressores e limites do Web Audio.
 - `src/core/`: regras. Aparelhos, cabos, cargas elétricas, Bluetooth, encaixe, histórico e arquivos de projeto. Não desenha nada.
-- `src/view/`: a sala, os aparelhos e os cabos em 2D, com chuva, luz e paralaxe em shaders. Uma futura vista 3D substitui esta pasta.
-- `src/ui/`: catálogo, propriedades e ajustes.
+- `src/view/`: a sala, os aparelhos e os cabos, com chuva, luz e paralaxe em shaders. Caixas, fones, móveis e laterais dos aparelhos são sólidos calculados em `cabinets.gdshader`, `headphones.gdshader` e `furniture.gdshader`. Uma futura vista 3D substitui esta pasta.
+- `src/ui/`: menu inicial, catálogo, propriedades, configurações e tutorial.
 - `assets/`: gerados a partir da edição do navegador por `tools/native/`.
 
 ## Gerar o aplicativo
@@ -40,6 +40,7 @@ python3 tools/native/pack-equipment.py /tmp/equipment native/assets/equipment
 python3 tools/native/make-room-layers.py native/assets/rooms
 python3 tools/native/make-night-views.py native/assets/rooms
 cp /tmp/equipment/catalog.json native/assets/catalog.json
+cp assets/audio/* native/assets/audio/
 ```
 
 O exportador tira das imagens os botões, conectores e letreiros. `src/view/controls.gdshader` modela os botões em 3D, e `pack-equipment.py` define acabamento, fonte, tamanho e cor de cada letreiro.
