@@ -1306,7 +1306,7 @@ func _draw_overlay() -> void:
 
 func _draw_readout() -> void:
 	var area: Array = _pressed_control.rect
-	var content := "%s  %s" % [_pressed_control.label, Readout.of(_pressed_device, _pressed_control.path)]
+	var content := "%s  %s" % [English.of(_pressed_control.label), English.of(Readout.of(_pressed_device, _pressed_control.path))]
 	var width := Look.SEMIBOLD.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 20.0
 	var at: Vector2 = _pressed_device.position + Vector2(area[0] + area[2] / 2.0, area[1] - 8.0)
 	_overlay.draw_set_transform(at, 0.0, Vector2.ONE / zoom)

@@ -43,6 +43,7 @@ func _ready() -> void:
 	_fit_window()
 	Look.apply_room("loftIllustrated", "dusk")
 	preferences.load_saved()
+	English.use(preferences.values.language)
 	rig.records.spotify = _spotify
 	add_child(_spotify)
 	project.open_autosave(rig, storage)
@@ -177,9 +178,20 @@ func _make_settings(in_studio: bool) -> SettingsPanel:
 	var result := SettingsPanel.new(project, preferences, in_studio)
 	result.scene_changed.connect(_on_scene_changed)
 	result.preference_changed.connect(func(key: String, value: Variant) -> void:
+		if key == "language":
+			_use_language(value)
+			return
 		preferences.store(key, value)
 		_apply_preferences())
 	return result
+
+
+func _use_language(language: String) -> void:
+	preferences.store("language", language)
+	English.use(language)
+	bench.propagate_call("queue_redraw") # Lettering and displays of the equipment.
+	Kit.sync(_panels)
+	_arrange.call_deferred()
 
 
 func _make_top_bar() -> Control:
@@ -285,7 +297,7 @@ func _sync_toolbar() -> void:
 	_undo.tooltip_text = "Desfazer %s (⌘Z)" % history.label(history.done)
 	_redo.tooltip_text = "Refazer %s (⇧⌘Z)" % history.label(history.undone)
 	var count := bench.selected.size()
-	_status_label.text = "Cabo selecionado" if bench.selected_cable else "%d selecionado%s" % [count, "s" if count > 1 else ""] if count else "%d aparelho%s" % [rig.devices.size(), "" if rig.devices.size() == 1 else "s"]
+	_status_label.text = "Cabo selecionado" if bench.selected_cable else ("%d selecionados" if count > 1 else "%d selecionado") % count if count else ("%d aparelho" if rig.devices.size() == 1 else "%d aparelhos") % rig.devices.size()
 	_eye.icon = Icons.get_icon("eye_off" if project.ui.hideCables else "eye", 18)
 	_eye.tooltip_text = "Mostrar cabos" if project.ui.hideCables else "Ocultar cabos"
 
@@ -342,6 +354,7 @@ func _make_home() -> HomeMenu:
 		preferences.store("invited", true)
 		enter_studio()
 		_offer_guide())
+	result.language_chosen.connect(_use_language)
 	result.music_toggled.connect(func(on: bool) -> void:
 		preferences.store("music", on)
 		if on and preferences.values.music_volume <= 0.0:

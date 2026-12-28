@@ -4,7 +4,7 @@ extends RefCounted
 
 const DEFAULTS := {"rain": true, "rain_level": 0.5, "rain_sound": true, "dust": 0.5, "dust_level": 0.5, "parallax": true, "lighting": true,
 	"output_level": 1.0, "bass": 0.0, "treble": 0.0, "room": "small", "room_intensity": 5.0, "favorites": [],
-	"guided": true, "hints": true, "right_angles": false, "music": true, "music_volume": 0.22, "invited": false}
+	"guided": true, "hints": true, "right_angles": false, "music": true, "music_volume": 0.22, "language": "pt", "invited": false}
 
 var path := "user://preferences.json"
 var values := DEFAULTS.duplicate(true)

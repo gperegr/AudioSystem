@@ -36,6 +36,7 @@ func _init(project: ProjectFile, preferences: Preferences, in_studio := true) ->
 	padding.add_child(_list)
 	_scroll.add_child(padding)
 	Momentum.new(_scroll, _list, false)
+	_list.add_child(_make_language())
 	if in_studio:
 		_add_offer("Acesso guiado", "Pratique no seu projeto: conexões e MP3.", "Abrir tutorial", guide_requested)
 		_add_offer("Montagens de exemplo", "Sistemas em móveis. Substitui a montagem atual.", "Escolher montagem", examples_requested)
@@ -95,6 +96,20 @@ func _from_scene(key: String) -> Array:
 
 func _from_preferences(key: String) -> Array:
 	return [func() -> Variant: return _values[key], func(value: Variant) -> void: preference_changed.emit(key, value)]
+
+
+func _make_language() -> Control:
+	var line := Kit.row(9)
+	var globe := TextureRect.new()
+	globe.texture = Icons.get_icon("globe", 18)
+	globe.modulate = Look.color("secondary")
+	globe.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	line.add_child(globe)
+	line.add_child(Look.text("Idioma", 13, "text", Look.SEMIBOLD))
+	line.add_child(Kit.spacer())
+	var link := _from_preferences("language")
+	line.add_child(Kit.languages(link[0], link[1]))
+	return line
 
 
 func _make_visual() -> Control:

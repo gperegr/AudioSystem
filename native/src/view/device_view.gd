@@ -448,7 +448,7 @@ func _text_of(key: String) -> String:
 
 
 func _draw_text(item: Dictionary) -> void:
-	var content := _text_of(item.key)
+	var content := English.of(_text_of(item.key))
 	if content == "":
 		return
 	var line := TextLine.new()

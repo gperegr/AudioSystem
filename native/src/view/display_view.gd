@@ -124,7 +124,7 @@ func write(text: String, area: Rect2, size: float, ink: Color, along := 0.0, fon
 		spaced.base_font = font
 		spaced.spacing_glyph = roundi(spacing * text_scale)
 		font = spaced
-	line.add_string(text, font, maxi(1, roundi(size * text_scale)))
+	line.add_string(English.of(text), font, maxi(1, roundi(size * text_scale)))
 	var width := line.get_line_width() / text_scale
 	if width > area.size.x and area.size.x > 0.0:
 		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

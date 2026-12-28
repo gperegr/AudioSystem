@@ -56,6 +56,18 @@ static func button(text: String, action: Callable, on := false) -> Button:
 	return result
 
 
+## Portuguese or English, as in the settings and the start menu.
+static func languages(read: Callable, write: Callable) -> GridContainer:
+	var result := choices([["pt", "PT"], ["en", "EN"]], 2, read, write)
+	for i in 2:
+		var each: Button = result.get_child(i)
+		each.tooltip_text = ["Português", "English"][i]
+		each.accessibility_name = each.tooltip_text
+		each.custom_minimum_size = Vector2(46, 34)
+		each.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return result
+
+
 ## Buttons of which one is active. "read" returns the current value.
 static func choices(options: Array, columns: int, read: Callable, write: Callable) -> GridContainer:
 	var grid := GridContainer.new()

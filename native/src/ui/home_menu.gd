@@ -8,6 +8,7 @@ signal open_requested
 signal showcase_requested
 signal guide_requested
 signal scene_changed(key: String, value: Variant)
+signal language_chosen(language: String)
 signal music_toggled(on: bool)
 signal music_volume_changed(value: float)
 
@@ -284,6 +285,7 @@ func _make_footer() -> Control:
 	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	volume.value_changed.connect(func(value: float) -> void: music_volume_changed.emit(value))
 	line.add_child(volume)
+	line.add_child(Kit.languages(func() -> String: return _preferences.values.language, func(language: String) -> void: language_chosen.emit(language)))
 	box.add_child(line)
 	sync_music()
 	return box

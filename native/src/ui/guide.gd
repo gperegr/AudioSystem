@@ -220,4 +220,4 @@ class Spotlight extends Control:
 		draw_style_box(ring, area.grow(5.0))
 		var at := area.position + Vector2(-5, -31)
 		draw_style_box(Look.box(Look.color("accent"), 6), Rect2(at, Vector2(44, 21)))
-		draw_string(Look.BOLD, at + Vector2(9, 15), "Aqui", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Look.color("side"))
+		draw_string(Look.BOLD, at + Vector2(9, 15), English.of("Aqui"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Look.color("side"))

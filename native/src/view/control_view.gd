@@ -197,7 +197,7 @@ func _write(on: Node2D, text: String, face: Font, size: float, ink: Color, left:
 	var spaced := FontVariation.new()
 	spaced.base_font = face
 	spaced.spacing_glyph = roundi(pixels * SPACING)
-	line.add_string(text, spaced, pixels)
+	line.add_string(English.of(text), spaced, pixels)
 	var ratio := size / pixels
 	var width := line.get_line_width() * ratio - pixels * SPACING * ratio
 	# Capitals sit in the middle of the place, whatever the ascent of the family.

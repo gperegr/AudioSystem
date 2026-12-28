@@ -87,7 +87,7 @@ func _draw_return() -> void:
 	var lines := [["Solte para guardar %s" if over else "Arraste aqui para guardar %s", Look.BOLD, 16, "text"], ["O vinil volta para a capa do álbum na coleção." if disc else "A capa volta para a Coleção de Discos Spotify.", Look.MEDIUM, 13, "secondary"]]
 	lines[0][0] = lines[0][0] % ("o disco" if disc else "a capa")
 	for i in 2:
-		_return.draw_string(lines[i][1], Vector2(0, _return.size.y / 2.0 - 4.0 + i * 24.0), lines[i][0], HORIZONTAL_ALIGNMENT_CENTER, _return.size.x, lines[i][2], Look.color(lines[i][3]))
+		_return.draw_string(lines[i][1], Vector2(0, _return.size.y / 2.0 - 4.0 + i * 24.0), English.of(lines[i][0]), HORIZONTAL_ALIGNMENT_CENTER, _return.size.x, lines[i][2], Look.color(lines[i][3]))
 
 
 func _process(_delta: float) -> void:
