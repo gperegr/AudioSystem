@@ -20,6 +20,7 @@ const ROOMS := {
 ## Filament position in the device, colour, reach, strength and whether a shade covers it.
 const LAMPS := {
 	"pendantLamp": [Vector2(252, 237), Color(1.0, 0.75, 0.36), 1550.0, 1.5, 1.0],
+	"benchLamp": [Vector2.ZERO, Color(1.0, 0.78, 0.45), 1100.0, 1.1, 1.0],
 	"wallLampCage": [Vector2(115, 172), Color(1.0, 0.76, 0.43), 1300.0, 1.1, 0.0],
 	"wallLampDome": [Vector2(170, 203), Color(1.0, 0.78, 0.48), 1300.0, 1.4, 1.0],
 }

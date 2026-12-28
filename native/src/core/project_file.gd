@@ -208,6 +208,9 @@ func restore_device(rig: Rig, saved: Dictionary, world_height := 0.0) -> Device:
 	device.state.playing = false
 	if device.type in Radio.RECEIVERS:
 		device.state.receiverInput = "line1" if device.state.get("receiverInput") == "fm" else device.state.get("receiverInput")
+	if Device.turns(device.type):
+		device.turn(device.state.get("adapterRotation", 0))
+		rig.device_turned.emit(device)
 	device.selected_source = "B" if saved.get("selectedSource") == "B" else "A" if Library.is_switch(device.type) else ""
 	device.grille_off = saved.get("grilleOff") == true
 	device.track_title = saved.trackTitle if saved.get("trackTitle") is String else ""

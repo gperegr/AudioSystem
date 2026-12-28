@@ -54,6 +54,35 @@ func _init(new_id: String, new_type: String, audio: LabAudio) -> void:
 		ports.append(Port.new(self, data, circuit.global_id))
 
 
+static func turns(of_type: String) -> bool:
+	return of_type.begins_with("adapter")
+
+
+## Lies the adapter in another direction, in steps of 90 degrees; its connectors follow it.
+func turn(angle: float) -> void:
+	var quarters := posmod(roundi(angle / 90.0), 4)
+	state.adapterRotation = quarters * 90
+	definition = Library.definition(type)
+	if quarters:
+		definition = definition.duplicate(true)
+		for i in quarters:
+			_turn_definition()
+	size = Vector2(definition.size[0], definition.size[1])
+	for i in ports.size():
+		var place: Array = definition.ports[i].rect
+		ports[i].rect = Rect2(place[0], place[1], place[2], place[3])
+
+
+func _turn_definition() -> void:
+	var height: float = definition.size[1]
+	definition.size = [height, definition.size[0]]
+	for data: Dictionary in definition.ports:
+		data.rect = [height - data.rect[1] - data.rect[3], data.rect[0], data.rect[3], data.rect[2]]
+	var area: Array = definition.atlas[0]
+	definition.origin = [height - definition.origin[1] - area[3] / definition.scale, definition.origin[0]]
+	definition.atlas = [[0, 0, area[3], area[2]]]
+
+
 func rect() -> Rect2:
 	return Rect2(position, size)
 

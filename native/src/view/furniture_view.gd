@@ -4,7 +4,8 @@ extends Node2D
 
 const SOLIDS := preload("res://src/view/furniture.gdshader")
 const MAX_BOARDS := 20
-enum {METAL, WOOD, PANEL}
+enum {METAL, WOOD, PANEL, FELT, STUDIO}
+const TOPS := {"felt": FELT, "studio": STUDIO} ## Coverings of the bench.
 const DEPTH := 150.0
 const TABLE_DEPTH := 210.0
 const LEG := 40.0
@@ -69,7 +70,7 @@ static func boxes_of(of: Device) -> Array:
 			result.append(box + [10.0, 30.0, METAL])
 			result.append(box + [deep - 30.0, deep - 10.0, METAL])
 		else:
-			result.append(box + [0.0, deep, WOOD])
+			result.append(box + [0.0, deep, TOPS.get(of.state.get("benchSurface", "wood"), WOOD) if BenchScene.made_for(of.type) else WOOD])
 	if config.get("back", false):
 		result.append([4.0, 4.0, of.size.x - 8.0, low - 8.0, deep - 6.0, deep, PANEL])
 	return result
@@ -80,6 +81,8 @@ func cast_shadow(direction: Vector2) -> void:
 
 
 func _paint(boxes: Array) -> void:
+	if BenchScene.made_for(device.type): # Its covering may have changed.
+		boxes = boxes_of(device)
 	var finish: String = device.state.get("material", "black")
 	var wooden := finish in ["lightWood", "darkWood"]
 	var whole_wood: bool = wooden or not Library.catalog.furniture[device.type].get("back", false)
@@ -91,6 +94,6 @@ func _paint(boxes: Array) -> void:
 		ranges.append(Vector4(box[4], box[5], kind, 1.0 if wooden else 0.0))
 	ranges.resize(MAX_BOARDS)
 	material.set_shader_parameter("ranges", ranges)
-	material.set_shader_parameter("tints", FINISHES.get(finish, FINISHES.black))
+	material.set_shader_parameter("tints", FINISHES.get(finish, FINISHES.black) + [Color("4a6054"), Color("3b444f")])
 	var reach := depth_of(device.type) * 0.45 + 4.0
 	draw_rect(Rect2(Vector2.ZERO, device.size).grow(0.0 if material.get_shader_parameter("front_only") else reach), Color.WHITE)

@@ -29,6 +29,7 @@ var _controls: ControlView
 var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
 var _deck: DeckView ## Moving parts of turntables and tape decks.
 var _display: DisplayView
+var _scene: BenchScene
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _needles := {} ## index -> angle
@@ -40,7 +41,7 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	device = new_device
 	rig = new_rig
 	z_index = 0 if Library.is_furniture(device.type) or Library.is_wall_lamp(device.type) else 2 # Their sides are at 1.
-	_atlas = load("res://assets/equipment/%s.webp" % device.type)
+	_atlas = _sheet(device)
 	_on = _region(int(device.definition.body.on))
 	_off = _region(int(device.definition.body.get("off", device.definition.body.on)))
 	var off_shift := (_off.position - _on.position) / _atlas.get_size()
@@ -58,6 +59,9 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_halo.material.set_shader_parameter("off_shift", off_shift)
 	if CabinetView.models(device.type):
 		_add_model(CabinetView.new(device, _atlas, _front_area(), false))
+	if BenchScene.made_for(device.type):
+		_scene = BenchScene.new(device)
+		add_child(_scene)
 	if FurnitureView.models(device.type):
 		_body.visible = false
 		_add_model(FurnitureView.new(device, false))
@@ -82,6 +86,28 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	material = ShaderMaterial.new()
 	material.shader = LIT
 	refresh()
+
+
+static var _turned := {} ## Pictures of adapters lying in other directions.
+
+
+static func _sheet(of: Device) -> Texture2D:
+	var sheet: Texture2D = load("res://assets/equipment/%s.webp" % of.type)
+	var angle := int(of.state.get("adapterRotation", 0))
+	if angle == 0:
+		return sheet
+	var key := "%s %d" % [of.type, angle]
+	if not _turned.has(key):
+		var area: Array = Library.definition(of.type).atlas[0]
+		var image := sheet.get_image()
+		if image.is_compressed():
+			image.decompress()
+		image = image.get_region(Rect2i(area[0], area[1], area[2], area[3]))
+		image.clear_mipmaps()
+		for i in angle / 90:
+			image.rotate_90(CLOCKWISE)
+		_turned[key] = ImageTexture.create_from_image(image)
+	return _turned[key]
 
 
 func is_lamp() -> bool:
@@ -157,9 +183,15 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	for model in _models:
 		air.light_material(model.material, origin, zoom)
 		model.cast_shadow(cast)
-	if _deck: # The same direction as in lights.gdshaderinc.
+	if _deck or _scene: # The same direction as in lights.gdshaderinc.
 		var middle := origin + center * zoom
-		_deck.look_from(((middle - air.view_middle) / 1500.0).clampf(-0.42, 0.42) + Vector2(0, 0.17) - air.eye * air.depth * 0.1)
+		var lean := ((middle - air.view_middle) / 1500.0).clampf(-0.42, 0.42) + Vector2(0, 0.17) - air.eye * air.depth * 0.1
+		if _deck:
+			_deck.look_from(lean)
+		else:
+			_scene.look_from(lean)
+			for each: ShaderMaterial in _scene.materials():
+				air.light_material(each, origin, zoom)
 	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
 	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
 	# The walls are far behind; only wall lamps darken them. The rest stands on something, unless it is in hand.
@@ -241,6 +273,8 @@ func refresh() -> void:
 	_front.queue_redraw()
 	if _display:
 		_display.queue_redraw()
+	if _scene:
+		_scene.refresh()
 
 
 ## Pictures of the parts that a setting changes. Displays shine by themselves; the rest follows the room.

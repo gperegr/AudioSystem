@@ -6,12 +6,12 @@ render_mode unshaded;
 #include "res://src/view/shade.gdshaderinc"
 
 const int MAX_BOARDS = 20;
-const int METAL = 0, WOOD = 1, PANEL = 2;
+const int METAL = 0, WOOD = 1, PANEL = 2, FELT = 3, STUDIO = 4;
 
 uniform int board_count = 0;
 uniform vec4 boards[MAX_BOARDS]; // Corner and size on the front.
 uniform vec4 ranges[MAX_BOARDS]; // Front, back, material and tint.
-uniform vec3 tints[3];
+uniform vec3 tints[5];
 uniform bool front_only = false; // Only the faces level with the equipment, which cover its sides.
 uniform vec2 cast = vec2(0.0, 0.35);
 
@@ -76,6 +76,14 @@ vec3 finish(int board, int face, vec3 p, out float gloss) {
 		float pore = smoothstep(0.72, 0.9, noise(q * vec2(0.06, 2.6))) * smoothstep(0.35, 0.9, zoom);
 		color *= 0.84 + 0.24 * ring + fibre * 0.26 - pore * 0.18;
 		gloss = 0.28;
+	} else if (material == FELT) {
+		vec2 q = face == 0 ? p.xy : p.xz;
+		color *= 0.9 + 0.2 * noise(q * 0.9) + 0.12 * (sin((q.x + q.y) * 1.6) + sin((q.x - q.y) * 1.6)) * 0.5 * smoothstep(0.4, 1.0, zoom);
+		gloss = 0.03;
+	} else if (material == STUDIO) {
+		vec2 q = face == 0 ? p.xy : p.xz;
+		color *= 0.95 + 0.1 * noise(q * vec2(0.8, 3.0));
+		gloss = 0.22;
 	} else {
 		color *= 1.0 + (noise(p.xy * 1.7 + p.z) - 0.5) * 0.10 * smoothstep(0.4, 1.0, zoom);
 	}

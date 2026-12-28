@@ -144,6 +144,10 @@ func show_device(device: Device) -> void:
 	_add_character(device)
 	if device.mechanism and not device.damaged():
 		_add_transport(device)
+	if BenchScene.made_for(device.type):
+		_add_scenery(device)
+	if Device.turns(device.type):
+		_add_rotation(device)
 	var sources := SourceSections.new(self, _rig, device)
 	sources.add()
 	_add_controls(device)
@@ -161,6 +165,44 @@ func show_device(device: Device) -> void:
 		update.call()
 	_scroll.scroll_vertical = 0
 	visible = true
+
+
+func _add_scenery(device: Device) -> void:
+	var box := section("Ambiente da bancada")
+	box.add_child(Look.text("Superfície", 12, "secondary"))
+	box.add_child(Kit.choices(BenchScene.SURFACES.keys().map(func(key: String) -> Array: return [key, BenchScene.SURFACES[key]]), 3,
+		func() -> String: return device.state.benchSurface, func(value: String) -> void: _rig.set_value(device, "benchSurface", value)))
+	box.add_child(Kit.toggle("Painel acústico", func() -> bool: return device.state.benchBackdrop, func(on: bool) -> void: _rig.set_value(device, "benchBackdrop", on)))
+	box.add_child(Look.text("Objetos decorativos", 12, "secondary"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	for key: String in BenchScene.OBJECTS:
+		var button := Kit.toggle(BenchScene.OBJECTS[key], func() -> bool: return key in device.state.benchDecorations, func(on: bool) -> void:
+			var chosen: Array = device.state.benchDecorations.filter(func(other: String) -> bool: return other != key)
+			_rig.set_value(device, "benchDecorations", chosen + [key] if on else chosen))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(button)
+	box.add_child(grid)
+
+
+func _add_rotation(device: Device) -> void:
+	var box := section("Orientação")
+	var line := Kit.row(8)
+	var status := Look.text("", 11, "accent", Look.SEMIBOLD, true)
+	var turn := func(angle: float) -> void:
+		status.text = "" if _rig.rotate_adapter(device, angle) else "Afaste o adaptador dos outros objetos para girar."
+	line.add_child(Kit.icon_button("back", "Girar 90 graus para a esquerda", turn.bind(-90.0)))
+	var angle_text := Look.text("", 13, "text", Look.SEMIBOLD)
+	line.add_child(Kit.spacer())
+	line.add_child(angle_text)
+	line.add_child(Kit.spacer())
+	line.add_child(Kit.icon_button("forward", "Girar 90 graus para a direita", turn.bind(90.0)))
+	follow(func() -> void: angle_text.text = "%d°" % int(device.state.get("adapterRotation", 0)))
+	box.add_child(line)
+	box.add_child(Look.text("Gire em passos de 90°. Os conectores acompanham o adaptador.", 11, "muted", Look.MEDIUM, true))
+	box.add_child(status)
 
 
 func _add_specs(device: Device) -> void:

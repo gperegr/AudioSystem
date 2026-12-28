@@ -97,6 +97,7 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	rig.device_added.connect(_on_device_added)
 	rig.device_removed.connect(_on_device_removed)
 	rig.device_changed.connect(_on_device_changed)
+	rig.device_turned.connect(_on_device_turned)
 	rig.cable_added.connect(_on_cable_added)
 	rig.cable_removed.connect(_on_cable_removed)
 	rig.flow_changed.connect(_on_flow_changed)
@@ -196,6 +197,8 @@ func _arrange_lights() -> void:
 	for device: Device in _views:
 		if Library.is_lamp(device.type):
 			lamps.append([device.type, _views[device].position])
+		elif BenchScene.lamp_of(device) != Vector2.INF:
+			lamps.append([BenchScene.LAMP, _views[device].position + BenchScene.lamp_of(device)])
 	air.arrange(_picture, lamps)
 
 
@@ -203,7 +206,7 @@ func _arrange_lights() -> void:
 func _put(device: Device, at: Vector2) -> void:
 	_grounds[device].position = at
 	_views[device].position = at + (_wall_shift if Library.is_wall_lamp(device.type) else Vector2.ZERO)
-	if Library.is_lamp(device.type):
+	if Library.is_lamp(device.type) or BenchScene.made_for(device.type):
 		_arrange_lights()
 	else:
 		air.changed = true
@@ -298,6 +301,18 @@ func _make_view(device: Device) -> DeviceView:
 	_grounds[device] = GroundView.new(device)
 	_ground_layer.add_child(_grounds[device])
 	return view
+
+
+## Its picture and shadow are made again.
+func _on_device_turned(device: Device) -> void:
+	if not _views.has(device):
+		return
+	_views[device].queue_free()
+	_grounds[device].queue_free()
+	_views[device] = _make_view(device)
+	_views[device].set_selected(device in selected)
+	_put(device, device.position)
+	_order_devices()
 
 
 ## Wall lamps, furniture, equipment, whatever is in hand and hanging lamps, from back to front.

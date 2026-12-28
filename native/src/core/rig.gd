@@ -6,6 +6,7 @@ extends RefCounted
 signal device_added(device: Device)
 signal device_removed(device: Device)
 signal device_changed(device: Device)
+signal device_turned(device: Device) ## An adapter lies in another direction.
 signal cable_added(cable: Cable)
 signal cable_removed(cable: Cable)
 signal flow_changed
@@ -74,6 +75,8 @@ func add_device(type: String, position: Vector2, id := "") -> Device:
 		device.demo_started = clock
 	if type in Radio.RECEIVERS:
 		device.state.radioStation = Radio.random_station()
+	if Device.turns(type):
+		device.state.adapterRotation = 0
 	device.circuit.apply()
 	device_added.emit(device)
 	refresh()
@@ -161,7 +164,7 @@ func restore_settings(device: Device) -> void:
 		device.offset = 0.0
 		device.mechanism.reset()
 	for key: String in initial:
-		if key in ["playing", "powered", "repeat", "damage", "solo", "muted", "radioStation"]:
+		if key in ["playing", "powered", "repeat", "damage", "solo", "muted", "radioStation", "adapterRotation"]:
 			continue
 		var value: Variant = initial[key]
 		if key == "selectedSource" and value == null:
@@ -305,6 +308,22 @@ func unpair(device: Device) -> void:
 func _radio_link(device: Device) -> Array[int]:
 	var sender := device if Library.in_group(device.type, "BT_TX_TYPES") else device.paired
 	return [sender.circuit.global_id(int(sender.definition.audio.pairing)), sender.paired.circuit.global_id(int(sender.paired.definition.audio.pairing))]
+
+
+## Turns an adapter around its middle, unless something is in the way.
+func rotate_adapter(device: Device, angle: float) -> bool:
+	var before: float = device.state.get("adapterRotation", 0)
+	var middle := device.position + device.size / 2.0
+	device.turn(before + angle)
+	var at := Placement.snap_to_grid(device, middle - device.size / 2.0)
+	if not Placement.can_place(devices, device, at):
+		device.turn(before)
+		return false
+	device.position = at
+	device_turned.emit(device)
+	device_changed.emit(device)
+	edited.emit()
+	return true
 
 
 # Playback
