@@ -18,7 +18,7 @@ const MARGIN=48,WORKERS=4;
 // Equipment whose mechanics are not ported yet. The native app keeps them untouched in opened projects.
 const PENDING=new Set(['turntable','turntableVintage','turntableLinear','turntableBelt','turntableDirect','turntableAutomatic','tapeDeck','streamIntegrated',
     'audioInterface1','audioInterface2','audioInterface3','audioInterface4','signalGenerator','signalGeneratorVintage','benchMeter','benchMeterVintage',
-    'preAurenne220','powerAurenne220','preClassic','preGlass','receiver','powerAmp','furnitureCoverflow','pendantLamp','wallLampCage','wallLampDome','hardwareDemo']);
+    'preAurenne220','powerAurenne220','preClassic','preGlass','receiver','powerAmp','furnitureCoverflow','hardwareDemo']);
 
 // Runs in the page: isolates one device on a transparent page and describes it.
 function prepareDevice({type}){

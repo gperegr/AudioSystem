@@ -45,6 +45,14 @@ static func display_name(type: String) -> String:
 	return catalog.names.get(type, type)
 
 
+static func is_lamp(type: String) -> bool:
+	return type in ["pendantLamp", "wallLampCage", "wallLampDome"]
+
+
+static func is_wall_lamp(type: String) -> bool:
+	return type in ["wallLampCage", "wallLampDome"]
+
+
 static func is_furniture(type: String) -> bool:
 	return catalog.furniture.has(type)
 

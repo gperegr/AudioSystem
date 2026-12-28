@@ -3,6 +3,7 @@ extends RefCounted
 ## Where equipment may stand: room limits, furniture, stacking feet and collisions.
 
 const CLEARANCE := 0.5
+const WALL_BOTTOM := 450.0 ## Wall lamps stay this far above the bottom of the world.
 
 
 static func world_size() -> Vector2:
@@ -16,13 +17,20 @@ static func bounds() -> Rect2:
 	return Rect2(inset, 0.0, world.x - inset * 2.0, floorf((world.y - Library.catalog.floor) / Library.GRID) * Library.GRID)
 
 
+static func area_for(device: Device) -> Rect2:
+	var area := bounds()
+	if Library.is_wall_lamp(device.type):
+		area.end.y = floorf((world_size().y - WALL_BOTTOM) / Library.GRID) * Library.GRID
+	return area
+
+
 ## Front panels in the shared chassis widths, which stack on feet.
 static func is_chassis(device: Device) -> bool:
 	return device.size.x in [380.0, 560.0, 760.0] and not Library.is_furniture(device.type)
 
 
 static func has_feet(device: Device) -> bool:
-	return not Library.is_furniture(device.type) and not Library.catalog.interfaces.get(device.type, {}).get("passive", false) \
+	return not Library.is_furniture(device.type) and not Library.is_lamp(device.type) and not Library.catalog.interfaces.get(device.type, {}).get("passive", false) \
 			and device.size.x >= 300.0 and device.size.y < device.size.x * 0.8
 
 
@@ -54,7 +62,7 @@ static func snap(devices: Array[Device], device: Device, at: Vector2, zoom: floa
 
 ## Aligns the left and bottom edges to the grid, inside the room.
 static func snap_to_grid(device: Device, at: Vector2) -> Vector2:
-	var area := bounds()
+	var area := area_for(device)
 	var x := clampf(Library.snap(at.x), ceilf(area.position.x / Library.GRID) * Library.GRID, floorf((area.end.x - device.size.x) / Library.GRID) * Library.GRID)
 	var bottom := clampf(Library.snap(at.y + device.size.y), ceilf(device.size.y / Library.GRID) * Library.GRID, area.end.y)
 	return Vector2(x, bottom - device.size.y)
@@ -63,18 +71,19 @@ static func snap_to_grid(device: Device, at: Vector2) -> Vector2:
 static func _obstacles(devices: Array[Device], ignored: Array) -> Array[Rect2]:
 	var result: Array[Rect2] = []
 	for device in devices:
-		if device not in ignored:
+		if device not in ignored and not Library.is_lamp(device.type): # Lamps hang in front of or behind anything.
 			for shape in device.shapes(device.position):
 				result.append(shape.grow(-CLEARANCE))
 	return result
 
 
 static func _fits(moving: Array, positions: Array, offset: Vector2, obstacles: Array[Rect2]) -> bool:
-	var area := bounds()
 	for i in moving.size():
 		var at: Vector2 = positions[i] + offset
-		if not area.encloses(Rect2(at, moving[i].size)):
+		if not area_for(moving[i]).encloses(Rect2(at, moving[i].size)):
 			return false
+		if Library.is_lamp(moving[i].type):
+			continue
 		for shape: Rect2 in moving[i].shapes(at):
 			for obstacle in obstacles:
 				if shape.intersects(obstacle):
@@ -154,7 +163,7 @@ static func support(devices: Array[Device], device: Device) -> Dictionary:
 			best.device = lower
 			best.y = y
 	for lower in devices:
-		if lower == device:
+		if lower == device or Library.is_lamp(lower.type):
 			continue
 		if Library.is_furniture(lower.type):
 			var config: Dictionary = Library.catalog.furniture[lower.type]
