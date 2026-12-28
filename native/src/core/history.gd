@@ -1,0 +1,101 @@
+class_name History
+extends RefCounted
+## Undo and redo of movements and removals, as in the browser edition.
+
+signal changed
+
+const LIMIT := 100
+
+var undone: Array[Dictionary] = []
+var done: Array[Dictionary] = []
+var _rig: Rig
+var _project: ProjectFile
+
+
+func _init(rig: Rig, project: ProjectFile) -> void:
+	_rig = rig
+	_project = project
+
+
+func clear() -> void:
+	done.clear()
+	undone.clear()
+	changed.emit()
+
+
+func _record(entry: Dictionary) -> void:
+	done.append(entry)
+	if done.size() > LIMIT:
+		done.pop_front()
+	undone.clear()
+	changed.emit()
+
+
+func moved(devices: Array, before: Array, after: Array) -> void:
+	if before != after:
+		_record({"kind": "move", "ids": devices.map(func(device: Device) -> String: return device.id), "before": before, "after": after})
+
+
+func remove(devices: Array) -> void:
+	if devices.is_empty():
+		return
+	var entry := {"kind": "remove", "devices": [], "cables": [], "media": {}}
+	for device: Device in devices:
+		entry.devices.append(ProjectFile.describe_device(_rig, device).duplicate(true))
+		if device.audio_buffer:
+			entry.media[device.media_key] = device.audio_bytes
+	for cable in _rig.network.cables:
+		if cable.from.device in devices or cable.to.device in devices:
+			entry.cables.append(ProjectFile.describe_cable(cable))
+	_record(entry)
+	_delete(entry)
+
+
+func undo() -> void:
+	_replay(done, undone, false)
+
+
+func redo() -> void:
+	_replay(undone, done, true)
+
+
+func label(stack: Array[Dictionary]) -> String:
+	return "última ação" if stack.is_empty() else "movimento" if stack[-1].kind == "move" else "remoção de equipamento"
+
+
+func _replay(from: Array[Dictionary], to: Array[Dictionary], forward: bool) -> void:
+	if from.is_empty():
+		return
+	var entry: Dictionary = from.pop_back()
+	if entry.kind == "move":
+		for i in entry.ids.size():
+			var device := _rig.find(entry.ids[i])
+			if device:
+				device.position = entry.after[i] if forward else entry.before[i]
+				_rig.device_changed.emit(device)
+		_rig.edited.emit()
+	elif forward:
+		_delete(entry)
+	else:
+		_project.media.merge(entry.media, true)
+		for saved: Dictionary in entry.devices:
+			if _rig.find(saved.id) == null:
+				_project.restore_device(_rig, _json(saved))
+		for saved: Dictionary in entry.cables:
+			if _rig.find(saved.from) and _rig.find(saved.to):
+				_project.restore_cable(_rig, _json(saved))
+		ProjectFile.restore_pairs(_rig, entry.devices)
+	to.append(entry)
+	changed.emit()
+
+
+## Same value types as a project read from disk.
+static func _json(value: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(value))
+
+
+func _delete(entry: Dictionary) -> void:
+	for saved: Dictionary in entry.devices:
+		var device := _rig.find(saved.id)
+		if device:
+			_rig.remove_device(device)

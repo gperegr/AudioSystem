@@ -1,0 +1,120 @@
+class_name Device
+extends RefCounted
+## State of one piece of equipment. Views read it; Circuit turns it into sound.
+
+var id: String
+var type: String
+var definition: Dictionary
+var position := Vector2.ZERO
+var size := Vector2.ZERO
+var state: Dictionary = {}
+var powered := true
+var selected_source := "" ## "A" or "B" on selectors.
+var grille_off := false
+var paired: Device = null
+var ports: Array[Port] = []
+var circuit: Circuit
+
+# Audio file loaded into a source.
+var audio_buffer := 0
+var audio_bytes := PackedByteArray()
+var media_key := ""
+var file_name := ""
+var track_title := ""
+var offset := 0.0
+var demo_started := -1.0
+
+# Results of the electrical simulation, refreshed by Rig.
+var channel_loads := {"L": INF, "R": INF}
+var applied_loads := {} ## Audio node -> load its level was last calculated for.
+var routes: Array = [] ## Amplifier channels feeding a passive speaker: [{amp, channel}].
+var base_gain := 1.0
+var overloaded := false
+var current_watts := 0.0
+var notes: Array = [] ## [{state, detail}]
+var active := false ## A signal is reaching or leaving the device.
+
+
+func _init(new_id: String, new_type: String, audio: LabAudio) -> void:
+	id = new_id
+	type = new_type
+	definition = Library.definition(type)
+	size = Vector2(definition.size[0], definition.size[1])
+	state = definition.initial.duplicate(true)
+	selected_source = state.selectedSource if state.get("selectedSource") is String else ""
+	grille_off = state.grilleOff
+	for key in ["powered", "selectedSource", "grilleOff"]:
+		state.erase(key)
+	circuit = Circuit.new(self, audio)
+	for data: Dictionary in definition.ports:
+		ports.append(Port.new(self, data, circuit.global_id))
+
+
+func rect() -> Rect2:
+	return Rect2(position, size)
+
+
+func name() -> String:
+	return Library.display_name(type)
+
+
+func port(node: String) -> Port:
+	for candidate in ports:
+		if candidate.node == node:
+			return candidate
+	return null
+
+
+func damaged() -> bool:
+	return state.get("damage") is Dictionary
+
+
+## Reads a setting by the same path that the exported controls use, such as "channelGain.L" or "eq.2".
+func setting(path: String) -> Variant:
+	match path:
+		"powered": return powered
+		"selectedSource": return selected_source
+		"grilleOff": return grille_off
+	var value: Variant = state
+	for key in path.split("."):
+		if value is Array:
+			value = value[int(key)] if int(key) < value.size() else null
+		elif value is Dictionary:
+			value = value.get(key)
+		else:
+			return null
+	return value
+
+
+func store(path: String, value: Variant) -> void:
+	match path:
+		"selectedSource": selected_source = value
+		"grilleOff": grille_off = value
+		_:
+			var keys := path.split(".")
+			var target: Variant = state
+			for i in keys.size() - 1:
+				target = target[int(keys[i])] if target is Array else target[keys[i]]
+			if target is Array:
+				target[int(keys[-1])] = value
+			else:
+				target[keys[-1]] = value
+
+
+func is_source() -> bool:
+	return Library.in_group(type, "SOURCE_TYPES")
+
+
+func is_running() -> bool:
+	return is_source() and powered and not damaged() and state.get("playing", false) == true
+
+
+## Solid parts used for placement; furniture is only solid where it has boards and legs.
+func shapes(at: Vector2) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	if Library.is_furniture(type) and not definition.parts.is_empty():
+		for part: Array in definition.parts:
+			result.append(Rect2(at + Vector2(part[0], part[1]), Vector2(part[2], part[3])))
+	else:
+		result.append(Rect2(at, size))
+	return result

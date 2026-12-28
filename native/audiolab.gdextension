@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "audiolab_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://bin/libaudiolab.linux.x86_64.so"
+macos = "res://bin/libaudiolab.macos.universal.dylib"

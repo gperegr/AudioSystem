@@ -1,0 +1,182 @@
+class_name Placement
+extends RefCounted
+## Where equipment may stand: room limits, furniture, stacking feet and collisions.
+
+const CLEARANCE := 0.5
+
+
+static func world_size() -> Vector2:
+	return Vector2(Library.catalog.world[0], Library.catalog.world[1])
+
+
+## Area in which equipment may be placed; its bottom is the floor line.
+static func bounds() -> Rect2:
+	var world := world_size()
+	var inset: float = Library.catalog.sideInset
+	return Rect2(inset, 0.0, world.x - inset * 2.0, floorf((world.y - Library.catalog.floor) / Library.GRID) * Library.GRID)
+
+
+## Front panels in the shared chassis widths, which stack on feet.
+static func is_chassis(device: Device) -> bool:
+	return device.size.x in [380.0, 560.0, 760.0] and not Library.is_furniture(device.type)
+
+
+static func has_feet(device: Device) -> bool:
+	return not Library.is_furniture(device.type) and not Library.catalog.interfaces.get(device.type, {}).get("passive", false) \
+			and device.size.x >= 300.0 and device.size.y < device.size.x * 0.8
+
+
+static func _overlap(ax: float, aw: float, bx: float, bw: float) -> float:
+	return minf(ax + aw, bx + bw) - maxf(ax, bx)
+
+
+static func _stacks(ax: float, aw: float, bx: float, bw: float) -> bool:
+	return _overlap(ax, aw, bx, bw) >= minf(aw, bw) * 0.7
+
+
+## Pulls a chassis onto the one below it, directly or on its feet.
+static func snap(devices: Array[Device], device: Device, at: Vector2, zoom: float) -> Vector2:
+	if not is_chassis(device):
+		return at
+	var best := at
+	var nearest := 14.0 / zoom
+	for lower in devices:
+		if lower == device or not is_chassis(lower) or not _stacks(at.x, device.size.x, lower.position.x, lower.size.x):
+			continue
+		if absf(at.y + device.size.y - lower.position.y) <= maxf(4.0, 4.0 / zoom):
+			return Vector2(at.x, lower.position.y - device.size.y)
+		var y := Library.snap(lower.position.y - Library.FOOT_HEIGHT) - device.size.y
+		if y >= 0.0 and absf(at.y - y) <= nearest:
+			nearest = absf(at.y - y)
+			best = Vector2(at.x, y)
+	return best
+
+
+## Aligns the left and bottom edges to the grid, inside the room.
+static func snap_to_grid(device: Device, at: Vector2) -> Vector2:
+	var area := bounds()
+	var x := clampf(Library.snap(at.x), ceilf(area.position.x / Library.GRID) * Library.GRID, floorf((area.end.x - device.size.x) / Library.GRID) * Library.GRID)
+	var bottom := clampf(Library.snap(at.y + device.size.y), ceilf(device.size.y / Library.GRID) * Library.GRID, area.end.y)
+	return Vector2(x, bottom - device.size.y)
+
+
+static func _obstacles(devices: Array[Device], ignored: Array) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for device in devices:
+		if device not in ignored:
+			for shape in device.shapes(device.position):
+				result.append(shape.grow(-CLEARANCE))
+	return result
+
+
+static func _fits(moving: Array, positions: Array, offset: Vector2, obstacles: Array[Rect2]) -> bool:
+	var area := bounds()
+	for i in moving.size():
+		var at: Vector2 = positions[i] + offset
+		if not area.encloses(Rect2(at, moving[i].size)):
+			return false
+		for shape: Rect2 in moving[i].shapes(at):
+			for obstacle in obstacles:
+				if shape.intersects(obstacle):
+					return false
+	return true
+
+
+static func can_place(devices: Array[Device], device: Device, at: Vector2) -> bool:
+	return _fits([device], [at], Vector2.ZERO, _obstacles(devices, [device]))
+
+
+## Nearest free positions for a group that keeps its arrangement; empty when nothing fits.
+static func settle(devices: Array[Device], moving: Array, positions: Array) -> Array:
+	var obstacles := _obstacles(devices, moving)
+	if _fits(moving, positions, Vector2.ZERO, obstacles):
+		return positions
+	var best := Vector2.INF
+	var world := world_size()
+	for ring in range(1, ceili(maxf(world.x, world.y) / Library.GRID) + 1):
+		if best != Vector2.INF and ring * Library.GRID > best.length():
+			break
+		var offsets: Array[Vector2] = []
+		for step in range(-ring, ring + 1):
+			offsets.append_array([Vector2(step, -ring), Vector2(step, ring)])
+			if absi(step) != ring:
+				offsets.append_array([Vector2(-ring, step), Vector2(ring, step)])
+		offsets.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+		for unit in offsets:
+			var offset := unit * Library.GRID
+			if best != Vector2.INF and offset.length_squared() >= best.length_squared():
+				break
+			if _fits(moving, positions, offset, obstacles):
+				best = offset
+				break
+	return [] if best == Vector2.INF else positions.map(func(at: Vector2) -> Vector2: return at + best)
+
+
+## Moving furniture carries everything standing on or inside it, and whatever is stacked on that.
+static func with_contents(devices: Array[Device], selected: Array) -> Array:
+	var result := selected.duplicate()
+	if not result.any(func(device: Device) -> bool: return Library.is_furniture(device.type)):
+		return result
+	var index := 0
+	while index < result.size():
+		for device in devices:
+			if device not in result and _belongs_to(device, result[index]):
+				result.append(device)
+		index += 1
+	return result
+
+
+static func _belongs_to(device: Device, base: Device) -> bool:
+	var box := device.rect()
+	var below := base.rect()
+	var overlap := _overlap(box.position.x, box.size.x, below.position.x, below.size.x)
+	var touches := func(y: float) -> bool: return y - box.end.y >= -CLEARANCE and y - box.end.y <= Library.FOOT_HEIGHT + CLEARANCE
+	if overlap <= CLEARANCE:
+		return false
+	if not Library.is_furniture(base.type):
+		return touches.call(below.position.y) and overlap >= minf(box.size.x, below.size.x) * 0.7
+	var config: Dictionary = Library.catalog.furniture[base.type]
+	var surfaces: Array = config.surfaces
+	if config.get("back", false) and box.position.x >= below.position.x + config.inset - CLEARANCE and box.end.x <= below.end.x - config.inset + CLEARANCE:
+		var board := 16.0 if config.get("rack", false) else 20.0
+		for i in range(1, surfaces.size()): # Inside a bay, even when not resting on it.
+			if box.position.y >= below.position.y + surfaces[i - 1] + board - CLEARANCE and box.end.y <= below.position.y + surfaces[i] + CLEARANCE:
+				return true
+	return surfaces.any(func(surface: float) -> bool: return touches.call(below.position.y + surface))
+
+
+## Surface directly below a device, touching or within the height of its feet: {device, y}.
+static func support(devices: Array[Device], device: Device) -> Dictionary:
+	var bottom := device.position.y + device.size.y
+	var best := {}
+	var consider := func(lower: Device, y: float) -> void:
+		if y >= bottom and y - bottom <= Library.FOOT_HEIGHT and (best.is_empty() or y < best.y):
+			best.device = lower
+			best.y = y
+	for lower in devices:
+		if lower == device:
+			continue
+		if Library.is_furniture(lower.type):
+			var config: Dictionary = Library.catalog.furniture[lower.type]
+			if device.position.x >= lower.position.x + config.inset - 1.0 and device.position.x + device.size.x <= lower.position.x + config.width - config.inset + 1.0:
+				for surface: float in config.surfaces:
+					consider.call(lower, lower.position.y + surface)
+		elif has_feet(lower) and _stacks(device.position.x, device.size.x, lower.position.x, lower.size.x):
+			consider.call(lower, lower.position.y)
+	return best
+
+
+## Feet shown between stacked equipment.
+static func feet(devices: Array[Device]) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for device in devices:
+		if not has_feet(device):
+			continue
+		var below := support(devices, device)
+		var bottom := device.position.y + device.size.y
+		if below.is_empty() or below.y - bottom <= CLEARANCE:
+			continue
+		var inset := maxf(16.0, device.size.x * 0.1)
+		for x: float in [device.position.x + inset, device.position.x + device.size.x - inset - 22.0]:
+			result.append(Rect2(x, bottom, 22.0, below.y - bottom))
+	return result
