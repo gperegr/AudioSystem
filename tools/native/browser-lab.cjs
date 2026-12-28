@@ -47,6 +47,8 @@ async function openPage(browser,url){
     await page.goto(url);
     await page.locator('#headphone-calibration-skip').click();
     await page.getByRole('button',{name:'Agora não',exact:true}).click();
+    // The lettering decides where some sockets sit, so every font must be there first.
+    await page.evaluate(()=>Promise.all([...document.fonts].map(font=>font.load().catch(()=>null))));
     return page;
 }
 

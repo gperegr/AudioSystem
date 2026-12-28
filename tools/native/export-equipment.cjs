@@ -37,7 +37,12 @@ function prepareDevice({type}){
             body *:not(#export):not(#export *)::before,body *:not(#export):not(#export *)::after{display:none!important}
             #export{visibility:visible!important;outline:none!important}
             #export>.contact-shadow{display:none!important}
-            #export .export-dynamic{visibility:hidden!important}`;
+            #export .export-dynamic,#export .export-solid,#export .export-solid *{visibility:hidden!important}
+            #export :is(.integrated-gauges,.integrated-green-window){box-shadow:none!important}
+            #export .port[data-type=wire]{box-shadow:none!important;filter:none!important}
+            #export.device-type-prePrecision :is(.pre-source-text,.pre-volume-text,.pre-status-text,[data-precision-gain-label]){font-size:7.4px!important;color:#1c211e!important}
+            #export.device-type-preReference .equipment-brand-badge{translate:9px 0}
+            #export .export-ink{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}`;
         document.head.appendChild(style);
     }
     app('selectDevice(null)');
@@ -131,21 +136,21 @@ function describeControls(){
     const box=node=>{const r=node.getBoundingClientRect();return [r.left-origin.left,r.top-origin.top,r.width,r.height].map(value=>Math.round(value*100)/100);};
     const shown=node=>{const r=node.getBoundingClientRect();return r.width>1&&r.height>1&&!node.closest('[hidden]');};
     const label=node=>node.getAttribute('aria-label')||node.title||node.textContent.trim();
-    const controls=[];window.__drive=[];
+    const controls=[];window.__drive=[];window.__nodes=[];
     const knobs=[...window.__controls].filter(([node])=>dev.el.contains(node)&&shown(node));
     for(const [node,control] of knobs){
         const start=control.get(),before=snapshot();control.set(start===control.max?control.min:control.max);
         const change=diff(before,snapshot()).filter(item=>typeof item.value==='number');control.set(start);
         if(!change.length)continue;
         controls.push({kind:control.kind==='linear'?'slider':'knob',path:change[0].path,min:control.min,max:control.max,step:control.step,label:label(node),rect:box(node)});
-        window.__drive.push(value=>control.set(value));
+        window.__drive.push(value=>control.set(value));window.__nodes.push(node);
     }
     for(const node of dev.el.querySelectorAll('input[type=range]')){
         if(!shown(node)||window.__controls.has(node))continue;
         const send=value=>{node.value=String(value);node.dispatchEvent(new Event('input',{bubbles:true}));},start=Number(node.value),before=snapshot();
         send(start===Number(node.max)?node.min:node.max);const change=diff(before,snapshot());send(start);
         if(!change.length)continue;
-        controls.push({kind:'fader',path:change[0].path,min:Number(node.min),max:Number(node.max),step:Number(node.step)||1,label:label(node),rect:box(node)});window.__drive.push(send);
+        controls.push({kind:'fader',path:change[0].path,min:Number(node.min),max:Number(node.max),step:Number(node.step)||1,label:label(node),rect:box(node)});window.__drive.push(send);window.__nodes.push(node);
     }
     const buttons=[...dev.el.querySelectorAll('button,.speaker-grille,.grille-restore')].filter(node=>!window.__controls.has(node)&&!node.matches('.btn-bt-pair'));
     const press=node=>node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
@@ -169,12 +174,54 @@ function describeControls(){
         if(!item.change)continue;
         const power=item.node.matches('.power-btn'),grille=item.node.matches('.speaker-grille,.grille-restore');
         controls.push({kind:item.cycles?'cycle':'select',path:power?'powered':grille?'grilleOff':item.change.path,values:[...new Set((item.cycles?[item.initial,...item.values]:item.values).map(value=>value??false))],label:label(item.node),rect:box(item.node)});
-        window.__drive.push(()=>press(item.node));
+        window.__drive.push(()=>press(item.node));window.__nodes.push(item.node);
     }
     window.__flat=()=>flat(snapshot());
-    if(dev.state.material){controls.push({kind:'option',path:'material',values:Object.keys(window.__app('furnitureMaterialsFor')(dev.type)),label:'Material',rect:null});window.__drive.push(value=>{dev.state.material=value;dev.el.dataset.material=value;});}
+    if(dev.state.material){controls.push({kind:'option',path:'material',values:Object.keys(window.__app('furnitureMaterialsFor')(dev.type)),label:'Material',rect:null});window.__nodes.push(null);window.__drive.push(value=>{dev.state.material=value;dev.el.dataset.material=value;});}
     return {controls,state:snapshot()};
 }
+
+// Runs in the page: lists the keys, knobs and sockets that the native app models in three dimensions and the
+// lettering that it sets in its own type, and takes both out of the pictures.
+function liftHardware(){
+    const dev=window.__dev,origin=dev.el.getBoundingClientRect();
+    const box=node=>{const r=node.getBoundingClientRect();return [r.left-origin.left,r.top-origin.top,r.width,r.height].map(value=>Math.round(value*100)/100);};
+    const shape=node=>node.matches('input')?'fader':node.matches('.hw-knob')?'knob':node.matches('.power-rocker-switch')?'rocker':node.matches('.hw-slide-power')?'slide':node.matches('.hw-chrome-lever,.hw-industrial-toggle')?'lever':'key';
+    const hardware=[],solids=[];
+    for(const node of new Set([...dev.el.querySelectorAll('button,input[type=range]'),...[...window.__controls.keys()].filter(node=>dev.el.contains(node))])){
+        const rect=box(node);
+        if(rect[2]<2||rect[3]<2||node.matches('.cd-tray,.speaker-grille,.grille-restore')||node.closest('[hidden]'))continue;
+        const pair=node.matches('.btn-bt-pair'),legend=(node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')?.textContent||'').trim();
+        hardware.push({shape:shape(node),rect,control:pair?-1:window.__nodes.indexOf(node),pair,legend:/[A-Z]/i.test(legend)?legend:'',
+            icon:pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
+            round:node.matches('.hw-round-key'),across:node.dataset.rockerAxis==='horizontal'||rect[2]>rect[3]});
+        solids.push(node);
+    }
+    if(!dev.type.startsWith('adapter'))for(const port of dev.el.querySelectorAll('.port:not([data-type=wire])')){hardware.push({shape:'jack',rect:box(port),control:-1,socket:port.dataset.type});solids.push(port);}
+    // Record spines and furniture keep their painted lettering.
+    if(/^(furniture|cdCollection)/.test(dev.type))return {hardware:[],labels:[],badge:null};
+    const labels=[],walker=document.createTreeWalker(dev.el,NodeFilter.SHOW_TEXT),inks=new Set();
+    for(let node;(node=walker.nextNode());){
+        const text=node.textContent.replace(/\s+/g,' ').trim(),parent=node.parentElement,style=getComputedStyle(parent);
+        if(!text||style.visibility==='hidden'||solids.some(solid=>solid.contains(parent))||parent.closest('svg,.export-dynamic,.pre-source-text,.pre-volume-text,.pre-status-text,[data-precision-gain-label]'))continue;
+        const display=parent.closest('[class*=lcd],[class*=screen],[class*=display]:not(.integrated-face)');if(display&&display!==dev.el&&dev.el.contains(display))continue;
+        const range=document.createRange();range.selectNodeContents(node);
+        const r=range.getBoundingClientRect();
+        if(r.width<1||r.right<origin.left||r.top<origin.top-2||r.left>origin.right||r.top>origin.bottom)continue;
+        // Lettering behind a removable grille shows only without it, and lettering on the grille leaves with it.
+        const cover=dev.el.querySelector('.speaker-grille'),c=cover?.getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+        const grille=!cover?'':cover.contains(parent)?'on':x>c.left&&x<c.right&&y>c.top&&y<c.bottom?'behind':'';
+        const spacing=Number.parseFloat(style.letterSpacing)||0;
+        labels.push({grille,text:style.textTransform==='uppercase'?text.toUpperCase():text,rect:[r.left-origin.left,r.top-origin.top,r.width-spacing,r.height].map(value=>Math.round(value*100)/100),lines:range.getClientRects().length,
+            size:Number.parseFloat(style.fontSize),weight:Number(style.fontWeight),color:style.color,family:style.fontFamily.split(',')[0].replaceAll('"',''),model:parent.matches('.equipment-brand-model'),from:parent.className||parent.parentElement.className});
+        inks.add(parent);
+    }
+    solids.forEach(node=>node.classList.add('export-solid'));inks.forEach(node=>node.classList.add('export-ink'));
+    const badge=dev.el.querySelector('.equipment-brand-badge');
+    return {hardware,labels,badge:badge&&box(badge)};
+}
+// Runs in the page: everything on the front except the modelled controls.
+const printed=()=>{const copy=window.__dev.el.cloneNode(true);copy.querySelectorAll('.export-solid').forEach(node=>node.remove());copy.className='';return copy.outerHTML;};
 const parameters=()=>window.__audio.nodes.slice(window.__first).map(node=>({...node.params}));
 
 async function exportType(page,type){
@@ -184,7 +231,7 @@ async function exportType(page,type){
     await page.waitForTimeout(150);
     await page.evaluate(()=>window.__app("selectDevice(null)"));
     const {controls,state}=await page.evaluate(describeControls);
-    Object.assign(device,{controls,initial:state});
+    Object.assign(device,{controls,initial:state},await page.evaluate(liftHardware));
     const at=await page.evaluate(()=>{const r=window.__dev.el.getBoundingClientRect();return [r.left,r.top];});
     const clip={x:at[0]-MARGIN,y:at[1]-MARGIN,width:device.size[0]+MARGIN*2,height:device.size[1]+MARGIN*2};
     const shot=async name=>{if(dataOnly)return;await page.evaluate(()=>{document.activeElement?.blur();window.__dev.el.classList.remove('selected','is-selected');});await page.screenshot({path:path.join(dir,name+'.png'),clip,omitBackground:true});};
@@ -197,6 +244,7 @@ async function exportType(page,type){
     const power=controls.findIndex(control=>control.path==='powered');
     const visited=new Set();
     const capture=async suffix=>{
+        const resting=await page.evaluate(printed);
         for(let index=0;index<controls.length;index++){
             const control=controls[index];if(control.path==='powered')continue;
             if(control.kind==='option'){
@@ -217,7 +265,9 @@ async function exportType(page,type){
                 const before=(await read())[control.path],count=control.kind==='knob'?Math.min(10,Math.round((control.max-control.min)/control.step)):20;
                 for(let i=0;i<=count;i++){
                     await drive(index,control.min+(control.max-control.min)*i/count);const value=(await read())[control.path],name=`${suffix}-${control.path}-${i}`;
-                    await shot(name);frames.push({file:name,power:suffix,path:control.path,value});if(suffix==='on')await keep();
+                    // A knob that changes nothing but itself needs no picture, because the app models it.
+                    const changed=await page.evaluate(printed)!==resting;if(changed)await shot(name);
+                    frames.push({file:changed?name:suffix,power:suffix,path:control.path,value});if(suffix==='on')await keep();
                 }
                 await drive(index,before);
             }

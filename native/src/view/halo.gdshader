@@ -12,7 +12,7 @@ void fragment() {
 		vec2 at = UV + vec2(cos(angle), sin(angle)) * radius * TEXTURE_PIXEL_SIZE;
 		if (all(greaterThan(at, region.xy)) && all(lessThan(at, region.xy + region.zw))) {
 			vec4 on = textureLod(TEXTURE, at, 3.0), off = textureLod(TEXTURE, at + off_shift, 3.0);
-			total += max(on.rgb * on.a - off.rgb * off.a - 0.02, 0.0) * (1.0 - radius / 60.0);
+			total += max(on.rgb * on.a - off.rgb * off.a - 0.08, 0.0) * (1.0 - radius / 60.0);
 		}
 	}
 	// The glass itself is already bright: only its surroundings receive the light.

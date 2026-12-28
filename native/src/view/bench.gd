@@ -132,8 +132,6 @@ func move_view(new_zoom: float, new_offset: Vector2) -> void:
 		var scale := clampf(snappedf(zoom * get_tree().root.content_scale_factor * 2.0, 0.5), 1.0, 5.0) if is_inside_tree() else 2.0
 		if view.text_scale != scale:
 			view.text_scale = scale
-			if view.has_instruments():
-				view.queue_redraw()
 	view_changed.emit()
 
 
@@ -848,6 +846,8 @@ func _process(delta: float) -> void:
 	var world := Placement.world_size()
 	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	air.advance(delta, pointer, (to_world(size / 2.0) / world * 2.0 - Vector2.ONE).clampf(-1.0, 1.0))
+	RenderingServer.global_shader_parameter_set(&"view_middle", global_position + size / 2.0)
+	RenderingServer.global_shader_parameter_set(&"view_eye", air.eye * air.depth)
 	if air.changed:
 		_arrange_lights()
 		for view: DeviceView in _views.values():

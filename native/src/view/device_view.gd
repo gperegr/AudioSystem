@@ -16,7 +16,7 @@ var device: Device
 var rig: Rig
 var selected := false: set = set_selected
 var blocked := false: set = set_blocked ## Held over a place where it does not fit.
-var text_scale := 2.0
+var text_scale := 2.0: set = set_text_scale
 
 var _atlas: Texture2D
 var _on: Rect2
@@ -25,6 +25,8 @@ var _shadow: Sprite2D
 var _glow: Sprite2D
 var _body: Sprite2D
 var _halo: Sprite2D ## Light of displays and lamps on their surroundings.
+var _controls: ControlView
+var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _floor := Node2D.new()
 var _needles := {} ## index -> angle
@@ -52,6 +54,10 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_halo.material.set_shader_parameter("off_shift", off_shift)
 	if is_lamp():
 		_add_flare()
+	_screens.draw.connect(_draw_layers.bind(true))
+	add_child(_screens)
+	_controls = ControlView.new(device)
+	add_child(_controls)
 	_front.draw.connect(_draw_front)
 	add_child(_front)
 	material = ShaderMaterial.new()
@@ -126,8 +132,11 @@ func _region(index: int) -> Rect2:
 func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	air.light_material(_body.material, origin, zoom)
 	air.light_material(material, origin, zoom)
+	for each: ShaderMaterial in _controls.materials():
+		air.light_material(each, origin, zoom)
 	var center := position + device.size / 2.0
 	var cast := air.shadow_at(center)
+	_controls.cast_shadow(cast)
 	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
 	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
 	_shadow.material.set_shader_parameter("strength", 0.62 if air.lighting else 0.35)
@@ -137,6 +146,13 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	_floor.material.set_shader_parameter("ambient", air.now.ambient)
 	_halo.visible = device.powered and air.lighting and _on != _off
 	_halo.material.set_shader_parameter("amount", lerpf(0.55, 1.5, air.now.night))
+
+
+func set_text_scale(value: float) -> void:
+	text_scale = value
+	_controls.text_scale = value
+	if has_instruments():
+		_front.queue_redraw()
 
 
 func set_selected(value: bool) -> void:
@@ -161,16 +177,27 @@ func refresh() -> void:
 	_body.material.set_shader_parameter("glowing", 1.0 if device.powered and _on != _off else 0.0)
 	_halo.visible = _halo.visible and device.powered
 	_update_glow()
+	_controls.refresh()
 	queue_redraw()
+	_screens.queue_redraw()
 	_front.queue_redraw()
 
 
-func _draw() -> void:
-	var data := device.definition
+## Pictures of the parts that a setting changes. Displays shine by themselves; the rest follows the room.
+func _draw_layers(shining: bool) -> void:
 	var power := "on" if device.powered else "off"
-	for layer: Dictionary in data.layers:
-		if layer.power == power:
-			_stamp(_frame(layer.frames, device.setting(layer.path)), Vector2(layer.rect[0], layer.rect[1]))
+	for layer: Dictionary in device.definition.layers:
+		var lit: bool = device.powered and layer.path not in ["material", "trayOpen", "grilleOff"] and device.type != "prePrecision"
+		if layer.power != power or lit != shining:
+			continue
+		var frame := _frame(layer.frames, device.setting(layer.path))
+		if frame >= 0: # Otherwise the front already shows it.
+			var region := _region(frame)
+			(_screens if shining else self).draw_texture_rect_region(_atlas, Rect2(Vector2(layer.rect[0], layer.rect[1]), region.size / device.definition.scale), region)
+
+
+func _draw() -> void:
+	_draw_layers(false)
 	if device.type == "pendantLamp": # The cord reaches the ceiling wherever the lamp hangs.
 		draw_line(Vector2(Atmosphere.LAMPS.pendantLamp[0].x, -position.y - 400.0), Vector2(Atmosphere.LAMPS.pendantLamp[0].x, -44.0), Color("20272a"), 4.0)
 	if device.state.get("solo", false):
@@ -183,11 +210,6 @@ func _draw_front() -> void:
 	_draw_needles()
 	for item: Dictionary in device.definition.texts:
 		_draw_text(item)
-
-
-func _stamp(index: int, at: Vector2) -> void:
-	var region := _region(index)
-	draw_texture_rect_region(_atlas, Rect2(at, region.size / device.definition.scale), region)
 
 
 ## Artwork of the nearest exported control position.
@@ -214,6 +236,7 @@ func has_instruments() -> bool:
 
 ## Reads the meters; needles move with the inertia of the browser edition.
 func animate(delta: float) -> void:
+	_controls.animate(delta)
 	if not has_instruments():
 		return
 	for side in 2:

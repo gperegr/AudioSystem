@@ -2,15 +2,16 @@
 """Packs the frames of export-equipment.cjs into one WebP atlas and one JSON file per device.
 
 Every control position was captured as a full picture. Comparing it with the resting picture gives the
-exact areas that the control changes, so knobs, switches, labels and lights all keep their real look.
+exact areas that the control changes, such as displays and lights. Knobs, keys and sockets come out of the
+pictures and are modelled by the app; here they get their finish, and the lettering its type, size and ink.
 
-Usage: python3 tools/native/pack-equipment.py <export-dir> <native/assets/equipment>
+Usage: python3 tools/native/pack-equipment.py <export-dir> <native/assets/equipment> [type ...]
 """
 import json, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFont
 
 CELL, WIDTH, ALIGN = 8, 2048, 16  # Aligned pictures stay comparable when the engine shrinks the atlas.
 
@@ -52,6 +53,176 @@ def regions(mask):
     return boxes
 
 
+# Finish of the knobs, of the keys and switches, and colour of the lamps. The first match wins.
+FINISHES = [
+    (('integratedUtility',), ('bakelite', 'green', 'ffc766')),
+    (('integratedSilver', 'rcaMatrixVintage', 'rcaSwitchVintage', 'speakerSwitchVintage'), ('brass', 'brass', 'ffb347')),
+    (('headphoneAmp', 'spkActiveMonitor'), ('ivory', 'ivory', 'ffb347')),
+    (('eqVintage', 'mixerVintage', 'powerVintage', 'crossoverVintage'), ('bakelite', 'bakelite', 'ffb347')),
+    (('preControl', 'preReference'), ('aluminium', 'aluminium', '7fdcff')),
+    (('prePrecision',), ('graphite', 'aluminium', '7dffb0')),
+    (('cdPlayer', 'rcaSwitch'), ('graphite', 'aluminium', '9fe8ff')),
+    (('integratedBlue', 'powerBias', 'powerValve'), ('graphite', 'graphite', '6fd6ff')),
+    (('integratedCompact',), ('graphite', 'aluminium', '7dffb0')),
+    (('',), ('graphite', 'graphite', '7dffb0')),
+]
+SOCKETS = {'rca-l': 'f2f2ee', 'rca-r': 'd8262b', 'rca': 'd8262b', 'p10': 'e8920c', 'p2': '1fa66a'}
+# One type family for each kind of manufacturer; the app loads the same files.
+FACES = {'Equipment Modern': 'Figtree-SemiBold', 'Equipment Studio': 'SairaSemiCondensed-SemiBold', 'Equipment Vintage': 'Jost-SemiBold'}
+VELTRON = ('integratedBlue', 'preReference', 'powerBias', 'powerValve')
+FONTS = Path(__file__).resolve().parents[2] / 'native/assets/fonts'
+SPACING, SMALLEST = .055, 6.0
+
+
+def dress(device):
+    knobs, keys, lamp = next(finish for types, finish in FINISHES if types == ('',) or device['type'] in types)
+    for item in device['hardware']:
+        if item['shape'] == 'jack':
+            item.update(finish='brass' if knobs in ('bakelite', 'brass', 'ivory') else 'aluminium', tint=SOCKETS[item.pop('socket')])
+        else:
+            # Power switches stay dark on every front.
+            dark = item['shape'] == 'rocker'
+            item.update(finish='graphite' if dark else knobs if item['shape'] == 'knob' else keys, tint=lamp)
+
+
+def text_width(face, text, size):
+    font = FONT_CACHE.setdefault(face, None) or ImageFont.truetype(str(next(FONTS.glob(f'{face}.[ot]tf'))), 200)
+    FONT_CACHE[face] = font
+    return (font.getlength(text) / 200 + SPACING * (len(text) - 1)) * size
+
+
+FONT_CACHE = {}
+
+
+def luminance(rgb):
+    linear = [(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in rgb]
+    return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]
+
+
+def ink_for(label, ground):
+    """Dark ink on light fronts and light ink on dark ones; red keeps its meaning."""
+    from colorsys import hls_to_rgb, rgb_to_hls
+    numbers = [float(part) for part in label['color'].split('(')[1].rstrip(')').replace(',', ' ').replace('srgb', '').split()[:3]]
+    own = [n if 'srgb' in label['color'] else n / 255 for n in numbers]
+    hue, _, saturation = rgb_to_hls(*own)
+    light = luminance(ground)
+    if saturation > .6 and (hue < .05 or hue > .95):
+        return (.62, .10, .08) if light > .18 else (1.0, .50, .46)
+    if light > .18:
+        ground_hue, _, ground_saturation = rgb_to_hls(*ground)
+        return hls_to_rgb(ground_hue, .075, min(.45, ground_saturation))
+    return (.70, .76, .79) if label['model'] else (.90, .925, .935)
+
+
+def logo_box(device, picture):
+    """Where the manufacturer's name is really painted inside its badge."""
+    if not device.get('badge'):
+        return None
+    scale, margin = device['scale'], device['margin']
+    x, y, w, h = device['badge']
+    left, top = int((x - 4 + margin) * scale), int((y - 6 + margin) * scale)
+    area = picture[top:int((y + h + 8 + margin) * scale), left:int((x + w + 60 + margin) * scale), :3].astype(np.int16)
+    mask = np.abs(area - np.median(area, axis=1, keepdims=True)).max(axis=2) > 34
+    mask[:, int((w + 8) * scale):] = False
+
+    def widest(hits, gap):  # The largest run, apart from dividers and other artwork.
+        runs, first = [], hits[0]
+        for a, b in zip(hits, [*hits[1:], 10 ** 6]):
+            if b - a > gap:
+                runs.append((first, a))
+                first = b
+        return max(runs, key=lambda run: run[1] - run[0])
+    columns = np.nonzero(mask.sum(axis=0) > 3)[0]
+    if not len(columns):
+        return [x, y, x + w, y + h]
+    first, last = widest(columns, 6 * scale)
+    rows = np.nonzero(mask[:, first:last + 1].sum(axis=1) > 3)[0]
+    if not len(rows):
+        return [x, y, x + w, y + h]
+    high, low = widest(rows, scale)
+    place = lambda pixel, start: (pixel + start) / scale - margin
+    return [place(first, left), place(high, top), place(last, left), place(low, top)]
+
+
+def letter(device, picture, caps=None):
+    """Sets every label again: larger type where it fits, one family per manufacturer and enough contrast."""
+    scale, margin = device['scale'], device['margin']
+    width, height = device['size']
+    pieces, row = [], lambda label: (round(label['rect'][1] / 3), label['size'], label['family'])
+    first, caps = caps is None, caps or {}
+    for label in device['labels']:
+        x, y, w, h = label['rect']
+        if label['lines'] > 1:  # Wrapped by the narrow box of the browser edition.
+            words = label['text'].split(' · ')
+            for i, word in enumerate(words):
+                pieces.append({**label, 'text': word, 'rect': [x, y + h * i / len(words), w, h / len(words)], 'left': True})
+        else:
+            pieces.append(dict(label))
+    solids = [item['rect'] for item in device['hardware']] + [port['rect'] for port in device['ports'] if port['type'] == 'wire']
+    middle = lambda rect: rect[0] + rect[2] / 2
+    # Pairs of sockets share the label centred between them.
+    centres = [middle(rect) for rect in solids] + [(middle(a) + middle(b)) / 2 for a in solids for b in solids if a is not b and abs(a[1] - b[1]) < 2 and abs(middle(a) - middle(b)) < 60]
+    result, small, fitted = [], [], {}
+    taken = [[x - 1, y - 1, x + w + 1, y + h + 1] for x, y, w, h in solids]
+    logo = logo_box(device, picture)
+    taken += [[l[0] - 1, l[1] - 1, l[0] + l[2] + 1, l[1] + l[3] + 1] for l in (led['rect'] for led in device['leds'] if led['key'] != 'level')]
+    if logo:
+        taken.append(logo)
+        for piece in pieces:
+            if piece['model']:  # Beside the name of the manufacturer instead of under it.
+                piece['rect'] = [logo[2] + 6, logo[3] - 6.2, 1, 6]
+    boxes = [[p['rect'][0], p['rect'][1], p['rect'][0] + p['rect'][2], p['rect'][1] + p['rect'][3]] for p in pieces]
+    order = sorted(range(len(pieces)), key=lambda i: -pieces[i]['size'])
+    for i in order:
+        label = pieces[i]
+        x, y, w, h = label['rect']
+        face = 'SairaSemiCondensed-SemiBold' if device['type'] in VELTRON else FACES.get(label['family'], 'Figtree-SemiBold')
+        if '→' in label['text']:
+            face = 'Inter-SemiBold'
+        size = label['size']
+        goal = 7.0 if label['model'] else 8.2 if size <= 6 else 8.8 if size <= 7 else 9.4 if size <= 8 else size * 1.06
+        if face.startswith('Jost'):
+            goal *= 1.04
+        centre, align = x + w / 2, 'left' if label.get('left') or label['model'] else 'centre'
+        if align == 'centre' and not (w < 90 and any(abs(centre - c) < 5 for c in centres)) and not (w < 60 and any(j != i and abs(centre - (boxes[j][0] + boxes[j][2]) / 2) < 3 for j in range(len(pieces)))):
+            align = 'left' if centre < width * .4 else 'right' if centre > width * .6 else 'centre'
+        others = taken + [boxes[j] for j in order if j != i and boxes[j]]
+        best = None
+        goal = min(goal, caps.get(row(label), goal))
+        while best is None:
+            span, tall = text_width(face, label['text'], goal), goal * .76
+            left = x if align == 'left' else x + w - span if align == 'right' else centre - span / 2
+            tries = [(left, y + h / 2 - tall / 2 + shift) for shift in (0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2)]
+            if label['model']:
+                tries += [(logo[0] - 6 - span, logo[3] - tall), ((logo[0] + logo[2] - span) / 2, logo[3] + 2)]
+            for left, top in tries:
+                box = [left, top, left + span, top + tall]
+                if left >= 3 and box[2] <= width - 3 and top >= 1 and box[3] <= height - 2 and not any(box[0] < o[2] + 2.4 and o[0] < box[2] + 2.4 and box[1] < o[3] + .5 and o[1] < box[3] + .5 for o in others):
+                    best = box
+                    break
+            else:
+                goal -= .2
+                if goal < SMALLEST:
+                    goal, best = max(SMALLEST, size), box
+        fitted[row(label)] = min(goal, fitted.get(row(label), goal))
+        if goal < 6.8 and not label['model']:
+            small.append((label['text'], round(goal, 1)))
+        boxes[i] = best
+        area = [int((v + margin) * scale) for v in best]
+        ground = np.median(picture[max(0, area[1]):area[3], max(0, area[0]):area[2], :3].reshape(-1, 3), axis=0) / 255
+        ink = ink_for(label, ground)
+        a, b = sorted([luminance(ink), luminance(ground)], reverse=True)
+        if (a + .05) / (b + .05) < 4.5:
+            small.append((label['text'], 'contrast', round((a + .05) / (b + .05), 1)))
+        result.append({**({'grille': label['grille']} if label.get('grille') else {}), 'text': label['text'], 'at': [round(best[0], 2), round((best[1] + best[3]) / 2, 2)], 'size': round(goal, 2), 'face': face,
+                       'ink': '%02x%02x%02x' % tuple(round(c * 255) for c in ink)})
+    if first:  # Labels in one row share the size of the one with the least room.
+        return letter(device, picture, fitted)
+    if small:
+        print(device['type'], 'check', small)
+    return result
+
+
 def pack(job):
     source, target = job
     device = json.loads((source / 'device.json').read_text())
@@ -84,7 +255,7 @@ def pack(job):
             mask |= np.abs(pixels.astype(np.int16) - base).max(axis=2) > 6
         for box in regions(mask):
             l, t, r, b = box
-            values = [[frame['value'], store(images[frame['file']][t:b, l:r])] for frame in frames]
+            values = [[frame['value'], -1 if not np.any(np.abs(images[frame['file']][t:b, l:r].astype(np.int16) - base[t:b, l:r]) > 6) else store(images[frame['file']][t:b, l:r])] for frame in frames]
             if len({index for _, index in values}) > 1:
                 layers.append({'power': power, 'path': path, 'rect': [(l / device['scale']) - device['margin'], (t / device['scale']) - device['margin']], 'frames': values})
     # Shelf packing, tallest first.
@@ -101,8 +272,10 @@ def pack(job):
     for i, (px, py, w, h) in places.items():
         atlas[py:py + h, px:px + w] = pictures[i]
     Image.fromarray(atlas).save(target / f"{device['type']}.webp", quality=92, method=4, exact=False)
-    result = {key: device[key] for key in ('type', 'size', 'initial', 'ports', 'audio', 'controls', 'needles', 'texts', 'leds', 'pair', 'parts')}
-    result.update(scale=device['scale'], body=body, layers=layers, atlas=[places[i] for i in range(len(pictures))],
+    dress(device)
+    lettering = letter(device, bases['on'])
+    result = {key: device[key] for key in ('type', 'size', 'initial', 'ports', 'audio', 'controls', 'needles', 'texts', 'leds', 'pair', 'parts', 'hardware')}
+    result.update(lettering=lettering, scale=device['scale'], body=body, layers=layers, atlas=[places[i] for i in range(len(pictures))],
                   origin=[crop[0] / device['scale'] - device['margin'], crop[1] / device['scale'] - device['margin']])
     (target / f"{device['type']}.json").write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
     return device['type'], atlas.shape
@@ -111,7 +284,7 @@ def pack(job):
 if __name__ == '__main__':
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
     target.mkdir(parents=True, exist_ok=True)
-    jobs = [(path.parent, target) for path in sorted(source.glob('*/device.json'))]
+    jobs = [(path.parent, target) for path in sorted(source.glob('*/device.json')) if not sys.argv[3:] or path.parent.name in sys.argv[3:]]
     with ProcessPoolExecutor(3) as pool:
         for name, shape in pool.map(pack, jobs):
             print(name, shape)

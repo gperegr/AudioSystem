@@ -41,4 +41,6 @@ python3 tools/native/make-room-layers.py native/assets/rooms
 cp /tmp/equipment/catalog.json native/assets/catalog.json
 ```
 
+O exportador tira das imagens os botões, conectores e letreiros. `src/view/controls.gdshader` modela os botões em 3D, e `pack-equipment.py` define acabamento, fonte, tamanho e cor de cada letreiro.
+
 Os tipos em `PENDING`, no exportador, ainda não foram portados. Projetos que os usam abrem sem eles e os conservam ao salvar.
