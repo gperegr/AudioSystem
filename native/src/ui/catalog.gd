@@ -16,6 +16,7 @@ var _scroll := ScrollContainer.new()
 var _query := ""
 var _group := "" ## Drawing selected in the illustration, or "favorites".
 var _scene: SetupScene
+var _glide: Momentum
 
 
 func _init(preferences: Preferences) -> void:
@@ -36,6 +37,7 @@ func _init(preferences: Preferences) -> void:
 	padding.add_child(_strip)
 	_scroll.add_child(padding)
 	tray.add_child(_scroll)
+	_glide = Momentum.new(_scroll, _strip, true)
 	var bay := Bay.new()
 	bay.size = Vector2(BAY + ROUND, HEIGHT)
 	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,6 +125,7 @@ func _fill() -> void:
 		_strip.add_child(group)
 	if groups.is_empty():
 		_strip.add_child(Look.text("Nenhum favorito ainda." if _group == "favorites" and _query == "" else "Nenhum equipamento encontrado.", 13, "muted"))
+	_glide.stop()
 	_scroll.scroll_horizontal = 0
 
 

@@ -35,6 +35,7 @@ func _init(rig: Rig) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_child(_body)
 	_scroll.add_child(margin)
+	Momentum.new(_scroll, _body, false)
 	visible = false
 	_body.minimum_size_changed.connect(resized_content.emit)
 	rig.device_changed.connect(func(device: Device) -> void:

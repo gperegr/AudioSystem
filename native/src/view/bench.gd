@@ -32,7 +32,7 @@ var _mode := Mode.IDLE
 var air := Atmosphere.new()
 var _dots := Node2D.new()
 var _world := Node2D.new()
-var _feet := Node2D.new()
+var _feet := FeetView.new()
 var _device_layer := Node2D.new()
 var _cable_layer := Node2D.new()
 var _overlay := Node2D.new()
@@ -76,7 +76,6 @@ func _init(new_rig: Rig, new_history: History) -> void:
 		_world.add_child(layer)
 	add_child(air.near_beams)
 	_dots.draw.connect(_draw_grid)
-	_feet.draw.connect(_draw_feet)
 	_overlay.draw.connect(_draw_overlay)
 	rig.device_added.connect(_on_device_added)
 	rig.device_removed.connect(_on_device_removed)
@@ -252,18 +251,11 @@ func _draw_grid() -> void:
 		_dots.draw_multiline(lines, tint, side)
 
 
-func _draw_feet() -> void:
-	for foot in Placement.feet(rig.devices):
-		_feet.draw_rect(foot, Color("171b1f"))
-		_feet.draw_rect(Rect2(foot.position, Vector2(foot.size.x, 3)), Color("343b41"))
-
-
 # Views of the system
 
 func _on_device_added(device: Device) -> void:
 	_views[device] = _make_view(device)
 	_put(device, device.position)
-	_feet.queue_redraw()
 	_order_devices()
 
 
@@ -297,7 +289,6 @@ func _on_device_removed(device: Device) -> void:
 	if device in selected:
 		selected.erase(device)
 		selection_changed.emit()
-	_feet.queue_redraw()
 
 
 func _on_device_changed(device: Device) -> void:
@@ -305,7 +296,6 @@ func _on_device_changed(device: Device) -> void:
 		_views[device].refresh()
 		if device not in _moving:
 			_put(device, device.position)
-	_feet.queue_redraw()
 	_reshape_cables()
 
 
@@ -695,7 +685,6 @@ func _end_moving() -> void:
 		_views[device].refresh()
 		_put(device, device.position)
 	_order_devices()
-	_feet.queue_redraw()
 	_reshape_cables()
 
 
@@ -843,6 +832,7 @@ func _clear_patch() -> void:
 func _process(delta: float) -> void:
 	for view: DeviceView in _views.values():
 		view.animate(delta)
+	_follow_feet(delta)
 	var world := Placement.world_size()
 	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	air.advance(delta, pointer, (to_world(size / 2.0) / world * 2.0 - Vector2.ONE).clampf(-1.0, 1.0))
@@ -863,6 +853,15 @@ func _process(delta: float) -> void:
 			_aim_patch(_pointer)
 	if not _radio_links().is_empty():
 		_overlay.queue_redraw()
+
+
+func _follow_feet(delta: float) -> void:
+	var places := {}
+	var devices: Array[Device] = []
+	for device: Device in _views:
+		devices.append(device)
+		places[device] = _drawn_position(device)
+	_feet.follow(devices, places, delta)
 
 
 func _radio_links() -> Array:

@@ -31,7 +31,7 @@ static func is_chassis(device: Device) -> bool:
 
 static func has_feet(device: Device) -> bool:
 	return not Library.is_furniture(device.type) and not Library.is_lamp(device.type) and not Library.catalog.interfaces.get(device.type, {}).get("passive", false) \
-			and device.size.x >= 300.0 and device.size.y < device.size.x * 0.8
+			and device.size.x >= 300.0 and (device.size.y < device.size.x * 0.8 or device.type == "tapeDeck")
 
 
 static func _overlap(ax: float, aw: float, bx: float, bw: float) -> float:
@@ -154,9 +154,11 @@ static func _belongs_to(device: Device, base: Device) -> bool:
 	return surfaces.any(func(surface: float) -> bool: return touches.call(below.position.y + surface))
 
 
-## Surface directly below a device, touching or within the height of its feet: {device, y}.
-static func support(devices: Array[Device], device: Device) -> Dictionary:
-	var bottom := device.position.y + device.size.y
+## Surface directly below a device, touching or within the height of its feet: {device, y}. "places" says
+## where devices are drawn when that is not where they stand.
+static func support(devices: Array[Device], device: Device, places := {}) -> Dictionary:
+	var at: Vector2 = places.get(device, device.position)
+	var bottom := at.y + device.size.y
 	var best := {}
 	var consider := func(lower: Device, y: float) -> void:
 		if y >= bottom and y - bottom <= Library.FOOT_HEIGHT and (best.is_empty() or y < best.y):
@@ -165,27 +167,35 @@ static func support(devices: Array[Device], device: Device) -> Dictionary:
 	for lower in devices:
 		if lower == device or Library.is_lamp(lower.type):
 			continue
+		var base: Vector2 = places.get(lower, lower.position)
 		if Library.is_furniture(lower.type):
 			var config: Dictionary = Library.catalog.furniture[lower.type]
-			if device.position.x >= lower.position.x + config.inset - 1.0 and device.position.x + device.size.x <= lower.position.x + config.width - config.inset + 1.0:
+			if at.x >= base.x + config.inset - 1.0 and at.x + device.size.x <= base.x + config.width - config.inset + 1.0:
 				for surface: float in config.surfaces:
-					consider.call(lower, lower.position.y + surface)
-		elif has_feet(lower) and _stacks(device.position.x, device.size.x, lower.position.x, lower.size.x):
-			consider.call(lower, lower.position.y)
+					consider.call(lower, base.y + surface)
+		elif has_feet(lower) and _stacks(at.x, device.size.x, base.x, lower.size.x):
+			consider.call(lower, base.y)
 	return best
 
 
-## Feet shown between stacked equipment.
-static func feet(devices: Array[Device]) -> Array[Rect2]:
-	var result: Array[Rect2] = []
+static func in_contact(devices: Array[Device], device: Device, places := {}) -> bool:
+	var below := support(devices, device, places)
+	return not below.is_empty() and below.y - places.get(device, device.position).y - device.size.y <= CLEARANCE
+
+
+## Feet that hold stacked equipment, relative to each device: device -> {rects, support}.
+static func feet(devices: Array[Device], places := {}) -> Dictionary:
+	var result := {}
 	for device in devices:
 		if not has_feet(device):
 			continue
-		var below := support(devices, device)
-		var bottom := device.position.y + device.size.y
+		var below := support(devices, device, places)
+		var bottom: float = places.get(device, device.position).y + device.size.y
 		if below.is_empty() or below.y - bottom <= CLEARANCE:
 			continue
 		var inset := maxf(16.0, device.size.x * 0.1)
-		for x: float in [device.position.x + inset, device.position.x + device.size.x - inset - 22.0]:
-			result.append(Rect2(x, bottom, 22.0, below.y - bottom))
+		var rects: Array[Rect2] = []
+		for x: float in [inset, device.size.x - inset - 22.0]:
+			rects.append(Rect2(x, device.size.y, 22.0, below.y - bottom))
+		result[device] = {"rects": rects, "support": below.device}
 	return result
