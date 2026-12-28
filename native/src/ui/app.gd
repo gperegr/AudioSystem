@@ -42,6 +42,7 @@ func _ready() -> void:
 	add_child(bench)
 	_panels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panels.z_index = 20 # Over everything on the bench.
 	add_child(_panels)
 	for timer: Timer in [_save_timer, _toast_timer]:
 		timer.one_shot = true
@@ -316,6 +317,7 @@ func _ask(title: String, text: String, confirm: String, action: Callable) -> voi
 	accept.add_theme_stylebox_override("normal", Look.box(Look.color("active"), 8, Look.color("accent", 0.8), Vector2(12, 8)))
 	line.add_child(accept)
 	box.add_child(line)
+	_dialog.z_index = 30
 	add_child(_dialog)
 	accept.grab_focus()
 

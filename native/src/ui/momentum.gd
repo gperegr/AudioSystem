@@ -26,6 +26,9 @@ func _init(scroll: ScrollContainer, content: Control, across: bool) -> void:
 		if event is InputEventMouseButton and event.pressed:
 			stop())
 	scroll.add_child(self, false, Node.INTERNAL_MODE_BACK)
+
+
+func _ready() -> void:
 	set_process(false)
 
 

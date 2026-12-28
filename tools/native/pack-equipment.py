@@ -223,6 +223,21 @@ def letter(device, picture, caps=None):
     return result
 
 
+def chassis(device, picture):
+    """Outline of the front panel and colour of its edges, for the sides of the cabinet that the app models."""
+    kind, scale, margin = device['type'], device['scale'], device['margin']
+    if device['size'][0] < 200 or kind.startswith(('furniture', 'cdCollection', 'hp', 'adapter', 'headphone')) and not kind.startswith('headphoneAmp') or 'Lamp' in kind or kind.startswith(('spk', 'floor', 'shelf', 'sub')):
+        return None
+    w, h = (int(v * scale) for v in device['size'])
+    front = picture[margin * scale:margin * scale + h, margin * scale:margin * scale + w]
+    solid = front[..., 3] > 250
+    rows, columns = np.nonzero(solid.mean(axis=1) > .8)[0], np.nonzero(solid.mean(axis=0) > .5)[0]
+    top, bottom, left, right = rows.min(), rows.max() + 1, columns.min(), columns.max() + 1
+    edge = np.concatenate([front[top + 6:bottom - 6, left + 4:left + 10, :3].reshape(-1, 3), front[top + 6:bottom - 6, right - 10:right - 4, :3].reshape(-1, 3), front[top + 4:top + 10, left + 6:right - 6, :3].reshape(-1, 3)])
+    color = np.median(edge, axis=0) * .85
+    return {'rect': [round(float(v) / scale, 1) for v in (left, top, right - left, bottom - top)], 'color': '%02x%02x%02x' % tuple(int(c) for c in color)}
+
+
 def pack(job):
     source, target = job
     device = json.loads((source / 'device.json').read_text())
@@ -277,6 +292,8 @@ def pack(job):
     result = {key: device[key] for key in ('type', 'size', 'initial', 'ports', 'audio', 'controls', 'needles', 'texts', 'leds', 'pair', 'parts', 'hardware')}
     result.update(lettering=lettering, scale=device['scale'], body=body, layers=layers, atlas=[places[i] for i in range(len(pictures))],
                   origin=[crop[0] / device['scale'] - device['margin'], crop[1] / device['scale'] - device['margin']])
+    if side := chassis(device, bases['on']):
+        result['chassis'] = side
     (target / f"{device['type']}.json").write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
     return device['type'], atlas.shape
 

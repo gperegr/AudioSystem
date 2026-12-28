@@ -75,6 +75,11 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	for layer: Node2D in [_dots, _feet, _device_layer, _cable_layer, _overlay]:
 		_world.add_child(layer)
 	add_child(air.near_beams)
+	# Furniture is at 0, the sides of the equipment at 1 and its fronts at 2.
+	_feet.z_index = 1
+	_cable_layer.z_index = 4
+	_overlay.z_index = 5
+	air.near_beams.z_index = 5
 	_dots.draw.connect(_draw_grid)
 	_overlay.draw.connect(_draw_overlay)
 	rig.device_added.connect(_on_device_added)
@@ -277,6 +282,7 @@ func _order_devices() -> void:
 	views.sort_custom(func(a: DeviceView, b: DeviceView) -> bool: return order[a] < order[b])
 	for i in views.size():
 		_device_layer.move_child(views[i], i)
+		views[i].z_index = 0 if rank.call(views[i]) < 2 else 3 if views[i].device in _moving else 2
 
 
 func _on_device_removed(device: Device) -> void:

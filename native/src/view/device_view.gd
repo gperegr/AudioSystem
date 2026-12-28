@@ -26,6 +26,7 @@ var _glow: Sprite2D
 var _body: Sprite2D
 var _halo: Sprite2D ## Light of displays and lamps on their surroundings.
 var _controls: ControlView
+var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _floor := Node2D.new()
@@ -37,6 +38,7 @@ var _screen := "" ## Last state of meters and displays, to draw only when it cha
 func _init(new_device: Device, new_rig: Rig) -> void:
 	device = new_device
 	rig = new_rig
+	z_index = 0 if Library.is_furniture(device.type) or Library.is_wall_lamp(device.type) else 2 # Their sides are at 1.
 	_atlas = load("res://assets/equipment/%s.webp" % device.type)
 	_on = _region(int(device.definition.body.on))
 	_off = _region(int(device.definition.body.get("off", device.definition.body.on)))
@@ -46,12 +48,23 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_glow = _layer(GLOW)
 	_glow.material.set_shader_parameter("spread", 9.0)
 	_glow.visible = false
+	if CabinetView.models(device.type):
+		_add_model(CabinetView.new(device, _atlas, _front_area(), true))
 	_body = _layer(LIT)
 	_body.material.set_shader_parameter("off_shift", off_shift)
 	_body.material.set_shader_parameter("bulb", 1.0 if is_lamp() else 0.0)
 	_halo = _layer(HALO)
 	_halo.show_behind_parent = false
 	_halo.material.set_shader_parameter("off_shift", off_shift)
+	if CabinetView.models(device.type):
+		_add_model(CabinetView.new(device, _atlas, _front_area(), false))
+	if FurnitureView.models(device.type):
+		_body.visible = false
+		_add_model(FurnitureView.new(device, false))
+		_add_model(FurnitureView.new(device, true))
+	if HeadphoneView.models(device.type):
+		_body.visible = false
+		_add_model(HeadphoneView.new(device))
 	if is_lamp():
 		_add_flare()
 	_screens.draw.connect(_draw_layers.bind(true))
@@ -85,6 +98,17 @@ func _layer(shader: Shader) -> Sprite2D:
 	return sprite
 
 
+func _add_model(model: Node2D) -> void:
+	_models.append(model)
+	add_child(model)
+
+
+## The front of the device in the atlas, without the margin of its picture.
+func _front_area() -> Vector4:
+	var origin := Vector2(device.definition.origin[0], device.definition.origin[1])
+	return _in_atlas(Rect2(_on.position - origin * device.definition.scale, device.size * device.definition.scale))
+
+
 func _in_atlas(area: Rect2) -> Vector4:
 	var size := _atlas.get_size()
 	return Vector4(area.position.x / size.x, area.position.y / size.y, area.size.x / size.x, area.size.y / size.y)
@@ -95,8 +119,7 @@ func _add_floor() -> void:
 	_floor.position = Vector2(0, device.size.y)
 	_floor.material = ShaderMaterial.new()
 	_floor.material.shader = FLOOR
-	var origin := Vector2(device.definition.origin[0], device.definition.origin[1])
-	_floor.material.set_shader_parameter("region", _in_atlas(Rect2(_on.position - origin * device.definition.scale, device.size * device.definition.scale)))
+	_floor.material.set_shader_parameter("region", _front_area())
 	_floor.material.set_shader_parameter("pad", FLOOR_PAD)
 	_floor.draw.connect(func() -> void:
 		_floor.draw_texture_rect(_atlas, Rect2(-device.size.x * FLOOR_PAD, 0, device.size.x * (1.0 + 2.0 * FLOOR_PAD), FLOOR_DEPTH), false))
@@ -137,6 +160,9 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	var center := position + device.size / 2.0
 	var cast := air.shadow_at(center)
 	_controls.cast_shadow(cast)
+	for model in _models:
+		air.light_material(model.material, origin, zoom)
+		model.cast_shadow(cast)
 	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
 	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
 	_shadow.material.set_shader_parameter("strength", 0.62 if air.lighting else 0.35)
@@ -178,6 +204,8 @@ func refresh() -> void:
 	_halo.visible = _halo.visible and device.powered
 	_update_glow()
 	_controls.refresh()
+	for model in _models:
+		model.queue_redraw()
 	queue_redraw()
 	_screens.queue_redraw()
 	_front.queue_redraw()
@@ -188,7 +216,7 @@ func _draw_layers(shining: bool) -> void:
 	var power := "on" if device.powered else "off"
 	for layer: Dictionary in device.definition.layers:
 		var lit: bool = device.powered and layer.path not in ["material", "trayOpen", "grilleOff"] and device.type != "prePrecision"
-		if layer.power != power or lit != shining:
+		if layer.power != power or lit != shining or not _body.visible:
 			continue
 		var frame := _frame(layer.frames, device.setting(layer.path))
 		if frame >= 0: # Otherwise the front already shows it.
