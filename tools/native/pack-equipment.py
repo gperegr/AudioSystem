@@ -78,13 +78,17 @@ SOCKETS = {'rca-l': 'f2f2ee', 'rca-r': 'd8262b', 'rca': 'd8262b', 'p10': 'e8920c
 FACES = {'Equipment Modern': 'Figtree-SemiBold', 'Equipment Studio': 'SairaSemiCondensed-SemiBold', 'Equipment Vintage': 'Jost-SemiBold'}
 FONTS = Path(__file__).resolve().parents[2] / 'native/assets/fonts'
 SPACING, SMALLEST = .055, 6.0
-CONDENSED = ('receiver', 'turntableBelt', 'integratedBlue', 'preReference', 'powerBias', 'powerValve', 'preAurenne220', 'powerAurenne220')
+CONDENSED = ('receiver', 'preClassic', 'turntableBelt', 'integratedBlue', 'preReference', 'powerBias', 'powerValve', 'preAurenne220', 'powerAurenne220')
 WORDS = {'aurenne220.bassTurn': ['200 Hz', '400 Hz'], 'aurenne220.trebleTurn': ['2.5 kHz', '5 kHz'], 'aurenne220.monitor': ['SOURCE', 'TAPE 1', 'TAPE 2']}
 
 
 def dress(device):
     knobs, keys, lamp = next(finish for types, finish in FINISHES if types == ('',) or device['type'] in types)
     for item in device['hardware']:
+        if item.get('icon') == 'usb' and item['control'] < 0:  # The browser only finds this control when it may use the microphone.
+            if device['type'].startswith('audioInterface') and item['shape'] == 'key':
+                item['control'] = len(device['controls'])
+                device['controls'].append({'kind': 'cycle', 'path': 'playing', 'values': [False, True], 'label': 'Iniciar ou parar a captura do computador', 'rect': item['rect']})
         if item['shape'] == 'jack':
             item.update(finish='brass' if knobs in ('bakelite', 'brass', 'ivory') else 'aluminium', tint=SOCKETS[item.pop('socket')])
         else:
@@ -175,7 +179,8 @@ def letter(device, picture, caps=None):
     # Pairs of sockets share the label centred between them.
     centres = [middle(rect) for rect in solids] + [(middle(a) + middle(b)) / 2 for a in solids for b in solids if a is not b and abs(a[1] - b[1]) < 2 and abs(middle(a) - middle(b)) < 60]
     result, small, fitted = [], [], {}
-    taken = [[x - 1, y - 1, x + w + 1, y + h + 1] for x, y, w, h in solids]
+    marks = 5 if device['type'].startswith('audioInterface') else 1  # Room for the scale around the knobs.
+    taken = [[x - 1, y - marks, x + w + 1, y + h + 1] for x, y, w, h in solids]
     logo = logo_box(device, picture)
     taken += [[l[0] - 1, l[1] - 1, l[0] + l[2] + 1, l[1] + l[3] + 1] for l in (led['rect'] for led in device['leds'] if led['key'] != 'level')]
     if logo:
@@ -204,6 +209,9 @@ def letter(device, picture, caps=None):
         others = taken + [boxes[j] for j in order if j != i and boxes[j]]
         best = None
         goal = min(goal, caps.get(row(label), goal))
+        if device['type'] == 'preAurenne220' and not label['model']:  # Its panel was laid out with this face.
+            span = max(text_width(face, word, goal) for word in words)
+            best = [centre - span / 2, y + h / 2 - goal * .38, centre + span / 2, y + h / 2 + goal * .38]
         while best is None:
             span, tall = max(text_width(face, word, goal) for word in words), goal * .76
             left = x if align == 'left' else x + w - span if align == 'right' else centre - span / 2

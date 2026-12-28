@@ -91,7 +91,16 @@ func _title(title: String, subtitle: String) -> void:
 	_body.add_child(head)
 
 
-func _section(title: String) -> VBoxContainer:
+## Keeps something up to date while the device is shown.
+func follow(update: Callable) -> void:
+	_live.append(update)
+
+
+func add_note(text: String) -> void:
+	_body.add_child(Look.text(text, 11, "muted", Look.MEDIUM, true))
+
+
+func section(title: String) -> VBoxContainer:
 	var card := Kit.panel(Look.box(Look.color("side", 0.6), 10, Color.TRANSPARENT, Vector2(12, 11)))
 	var box := Kit.column(10)
 	card.add_child(box)
@@ -128,15 +137,19 @@ func show_device(device: Device) -> void:
 		state.text = " · ".join([status, source].filter(func(part: String) -> bool: return part != ""))
 		state.visible = state.text != "")
 	if device.damaged():
-		_section("").add_child(Look.text("DANIFICADO · Sobrecarga elétrica simulada. Substitua o equipamento por outro do catálogo.", 12, "text", Look.SEMIBOLD, true))
+		section("").add_child(Look.text("DANIFICADO · Sobrecarga elétrica simulada. Substitua o equipamento por outro do catálogo.", 12, "text", Look.SEMIBOLD, true))
 	elif has_power:
-		_section("Energia").add_child(Kit.toggle("LIGAR / DESLIGAR", func() -> bool: return device.powered, func(on: bool) -> void: _rig.set_value(device, "powered", on)))
+		section("Energia").add_child(Kit.toggle("LIGAR / DESLIGAR", func() -> bool: return device.powered, func(on: bool) -> void: _rig.set_value(device, "powered", on)))
 	_add_specs(device)
 	_add_character(device)
 	if device.mechanism and not device.damaged():
 		_add_transport(device)
+	var sources := SourceSections.new(self, _rig, device)
+	sources.add()
 	_add_controls(device)
-	_add_playback(device)
+	if not SourceSections.replaces_playback(device):
+		_add_playback(device)
+	sources.add_spectrum()
 	_add_listening(device)
 	_add_signals(device)
 	var description := str(Library.catalog.descriptions.get(device.type, ""))
@@ -155,7 +168,7 @@ func _add_specs(device: Device) -> void:
 	var passive := Library.is_passive_load(device.type)
 	if amp.is_empty() and not passive:
 		return
-	var box := _section("Características do modelo")
+	var box := section("Características do modelo")
 	if not amp.is_empty():
 		_fact(box, "Potência por canal", "%d W / 8 Ω" % amp.watts)
 		_fact(box, "Carga mínima simulada", "%s Ω" % Readout.trimmed(amp.minOhms))
@@ -188,17 +201,12 @@ func _add_specs(device: Device) -> void:
 func _add_character(device: Device) -> void:
 	var voice: Dictionary = Library.catalog.voicings.get(device.type, {})
 	if not voice.is_empty():
-		var box := _section("Comportamento sonoro")
+		var box := section("Comportamento sonoro")
 		for item: Array in TRAITS:
 			var line := Kit.column(3)
 			line.add_child(Look.text(item[0], 12, "text", Look.SEMIBOLD))
 			var place := roundi(clampf((voice.get(item[1], 0.0) - item[2]) / (item[3] - item[2]), 0.0, 1.0) * 6.0)
-			var dots := Control.new()
-			dots.custom_minimum_size.y = 12
-			dots.draw.connect(func() -> void:
-				for i in 7:
-					var at := Vector2(6.0 + (dots.size.x - 12.0) * i / 6.0, 6.0)
-					dots.draw_circle(at, 5.0 if i == place else 2.5, Look.color("accent") if i == place else Look.color("border", 0.8), true, -1.0, true))
+			var dots := _dots(7, place)
 			line.add_child(dots)
 			var ends := Kit.row()
 			ends.add_child(Look.text(item[4], 11, "muted"))
@@ -208,7 +216,43 @@ func _add_character(device: Device) -> void:
 			box.add_child(line)
 	var profile: Dictionary = Library.catalog.profiles.get(device.type, {})
 	if profile.has("label"):
-		_section("Assinatura sonora").add_child(Look.text(profile.label, 12, "text", Look.MEDIUM, true))
+		_add_signature(profile)
+
+
+func _add_signature(profile: Dictionary) -> void:
+	var box := section("Assinatura sonora")
+	box.add_child(Look.text(profile.label, 12, "text", Look.MEDIUM, true))
+	var curve := Response.curve(profile)
+	for band: Array in Response.BANDS:
+		var line := Kit.row(8)
+		var name_text := Look.text(band[0], 12, "secondary")
+		name_text.custom_minimum_size.x = 56
+		line.add_child(name_text)
+		var dots := _dots(5, Response.tone(curve, band[1], band[2]))
+		dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(dots)
+		var state := Look.text(Response.STATES[Response.tone(curve, band[1], band[2])], 12, "text", Look.SEMIBOLD)
+		state.custom_minimum_size.x = 84
+		line.add_child(state)
+		box.add_child(line)
+	var deep: bool = profile.has("highpass") or profile.has("bassAlignment")
+	var low: float = profile.get("curveMinDb", -24.0 if deep else -6.0)
+	var high: float = profile.get("curveMaxDb", 6.0)
+	var chart := Chart.new(low, high, 6.0 if low <= -12.0 else 3.0, 160.0)
+	chart.draw_curves([[curve, Look.color("accent"), 2.2]])
+	box.add_child(chart)
+
+
+## Row of dots with one of them marked.
+static func _dots(count: int, place: int) -> Control:
+	var dots := Control.new()
+	dots.custom_minimum_size.y = 12
+	dots.draw.connect(func() -> void:
+		for i in count:
+			var at := Vector2(6.0 + (dots.size.x - 12.0) * i / (count - 1), 6.0)
+			dots.draw_circle(at, 5.0 if i == place else 2.5, Look.color("accent") if i == place else Look.color("border", 0.8), true, -1.0, true))
+	return dots
 
 
 static func label_of(control: Dictionary) -> String:
@@ -225,7 +269,7 @@ func _add_transport(device: Device) -> void:
 	var read := func(path: String) -> Callable: return func() -> Variant: return device.setting(path)
 	var write := func(path: String) -> Callable: return func(value: Variant) -> void: _rig.set_value(device, path, value)
 	var act := func(action: String) -> Callable: return func() -> void: _rig.act(device, action)
-	var box := _section("Fita" if tt.is_empty() else "Toca-discos")
+	var box := section("Fita" if tt.is_empty() else "Toca-discos")
 	var choose := func(title: String, path: String, options: Array) -> void:
 		box.add_child(Look.text(title, 12, "secondary"))
 		box.add_child(Kit.choices(options, options.size() if options.size() < 4 else 2, read.call(path), write.call(path)))
@@ -275,7 +319,8 @@ func _add_transport(device: Device) -> void:
 
 func _add_controls(device: Device) -> void:
 	var box := Kit.column(12)
-	var done := {"powered": true, "playing": true, "grilleOff": true}
+	var done := {"powered": true, "playing": true, "grilleOff": true, "receiverInput": true, "radioFrequency": true, "aurenne220.source": true, "aurenne220.tuning": true,
+		"signalMode": true, "sweepSeconds": true, "signalChannel": true, "signalLevel": true}
 	for control: Dictionary in device.definition.controls: # The transport has its own section.
 		if control.kind == "action" or control.path.begins_with("tt."):
 			done[control.path] = true
@@ -323,7 +368,7 @@ func _add_controls(device: Device) -> void:
 		if not done.has("subLevel"):
 			add_slider.call("subLevel", "Subwoofer", 0.0, 1.0, 0.1)
 		add_slider.call("subFrequency", "Corte do subwoofer", 40.0, 200.0, 16.0)
-	for key in {"preReference": ["preMuted", "preMono", "preInvert"], "prePrecision": ["preMuted", "preMono", "preInvert"], "preControl": ["preMuted"], "preDisplay": ["preMuted"]}.get(device.type, []):
+	for key in {"preReference": ["preMuted", "preMono", "preInvert"], "prePrecision": ["preMuted", "preMono", "preInvert"], "preClassic": ["preMuted", "preInvert"], "preControl": ["preMuted"], "preDisplay": ["preMuted"]}.get(device.type, []):
 		if not done.has(key):
 			box.add_child(Kit.toggle(LABELS[key], read.call(key), write.call(key)))
 	if device.definition.pair != null:
@@ -335,7 +380,7 @@ func _add_controls(device: Device) -> void:
 	if device.definition.controls.any(func(control: Dictionary) -> bool: return control.path == "grilleOff"):
 		box.add_child(Kit.toggle("RETIRAR A GRADE", read.call("grilleOff"), write.call("grilleOff")))
 	if box.get_child_count() > 0 and not device.damaged():
-		_section("Ajustes").add_child(box)
+		section("Ajustes").add_child(box)
 	else:
 		box.free()
 
@@ -343,7 +388,7 @@ func _add_controls(device: Device) -> void:
 func _add_playback(device: Device) -> void:
 	if not device.is_source() or device.damaged():
 		return
-	var box := _section("Reprodução")
+	var box := section("Reprodução")
 	var play := Kit.button("", func() -> void: _rig.set_value(device, "playing", not device.state.playing))
 	box.add_child(play)
 	play.visible = device.mechanism == null or not device.mechanism.has_sequence() # Those have their own keys.
@@ -375,21 +420,21 @@ func _add_listening(device: Device) -> void:
 		var line := Kit.row(6)
 		for pair: Array in [["solo", "SOLO"], ["muted", "MUTE"]]:
 			line.add_child(Kit.toggle(pair[1], func() -> bool: return device.state.get(pair[0], false), func(on: bool) -> void: _rig.set_value(device, pair[0], on)))
-		_section("Escuta desta saída").add_child(line)
+		section("Escuta desta saída").add_child(line)
 	var output: Dictionary = Library.catalog.headphoneOutputs.get(device.type, {})
 	if not output.is_empty():
-		var box := _section("Saída de fones")
+		var box := section("Saída de fones")
 		_fact(box, "Tensão máxima", "%s V RMS" % Readout.trimmed(output.voltsRms))
 		_fact(box, "Corrente por canal", "%d mA RMS" % roundi(output.currentRms * 1000.0))
 		_fact(box, "Resistência de saída", "%s Ω" % Readout.trimmed(output.outputOhms))
 	if device.state.has("headphoneOhms") and device.type != "hpMax":
-		_fact(_section(""), "Impedância", "%s Ω" % Readout.trimmed(device.state.headphoneOhms))
+		_fact(section(""), "Impedância", "%s Ω" % Readout.trimmed(device.state.headphoneOhms))
 
 
 func _add_signals(device: Device) -> void:
 	if device.ports.is_empty():
 		return
-	var box := _section("Sinais de entrada e saída")
+	var box := section("Sinais de entrada e saída")
 	var list := Look.text("", 11, "secondary", Look.MEDIUM, true)
 	box.add_child(list)
 	_live.append(func() -> void:
@@ -407,7 +452,7 @@ func show_cable(cable: Cable) -> void:
 	_device = null
 	_clear()
 	_title("Cabo %s" % Compatibility.PLUG_NAMES.get(cable.from.type, "de áudio"), "%s → %s" % [cable.from.device.name(), cable.to.device.name()])
-	var box := _section("")
+	var box := section("")
 	box.add_child(Look.text("Etiqueta", 12, "secondary"))
 	var name_line := LineEdit.new()
 	name_line.max_length = 60
@@ -441,6 +486,6 @@ func show_cable(cable: Cable) -> void:
 	box.add_child(Kit.toggle("OCULTAR CABO", func() -> bool: return cable.hidden, func(on: bool) -> void:
 		cable.hidden = on
 		cable_edited.emit()))
-	_section("Sinal").add_child(Look.text("Transporta %s → entrada espera %s." % [Compatibility.signal_label(_rig.network, cable.from), Compatibility.signal_label(_rig.network, cable.to)], 12, "text", Look.MEDIUM, true))
+	section("Sinal").add_child(Look.text("Transporta %s → entrada espera %s." % [Compatibility.signal_label(_rig.network, cable.from), Compatibility.signal_label(_rig.network, cable.to)], 12, "text", Look.MEDIUM, true))
 	_body.add_child(Kit.button("REMOVER CABO", func() -> void: _rig.remove_cable(cable)))
 	visible = true

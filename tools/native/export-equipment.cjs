@@ -155,7 +155,11 @@ function prepareDevice({type,motion,liveTexts,places}){
         const style=getComputedStyle(node),entry={key:Object.keys(node.dataset)[0],rect:rect(node.dataset.cdTitle!==undefined?node.parentElement:node),size:Number.parseFloat(style.fontSize),weight:style.fontWeight,family:style.fontFamily,color:style.color,align:style.textAlign};
         node.classList.add('export-dynamic');return entry;
     });
-    if(type==='preAurenne220')dev.el.querySelectorAll('[data-meter]').forEach(canvas=>window.Aurenne220Panel.drawMeter(canvas,NaN)); // The scale without its needle.
+    if(type==='preAurenne220'){ // The scale without its needle, whatever the meters read later.
+        const panel=window.Aurenne220Panel,scale=canvas=>panel.drawMeter(canvas,NaN);
+        window.Aurenne220Panel={...panel,drawMeter:scale};
+        dev.el.querySelectorAll('[data-meter]').forEach(scale);
+    }
     const areas=places.flatMap(([name,selector,stays])=>[...dev.el.querySelectorAll(selector)].map(node=>{
         const style=getComputedStyle(node),area={name,rect:rect(node),size:Number.parseFloat(style.fontSize),color:style.color,align:style.textAlign};
         if(!stays)node.classList.add('export-dynamic');return area;
@@ -207,9 +211,10 @@ function describeControls(actions){
         const change=diff(before,snapshot()).filter(item=>typeof item.value==='number');control.set(start);
         if(!change.length)continue;
         const trim=change.find(item=>item.path.includes('trim')),own=trim||change.find(item=>!item.path.endsWith('radioStation'))||change[0],track=node.querySelector('.at-pitch-track'),slot=track&&box(track);
-        const range=trim?{min:-1,max:1,step:.02}:{min:control.min,max:control.max,step:control.step};
+        const percent=dev.type==='streamIntegrated'&&own.path==='volume'; // Turned in percent, kept as a share.
+        const range=trim?{min:-1,max:1,step:.02}:percent?{min:0,max:1,step:.1}:{min:control.min,max:control.max,step:control.step};
         controls.push({kind:slot?'fader':control.kind==='linear'?'slider':'knob',path:own.path,...range,label:label(node),rect:slot?[slot[0]-10,slot[1]-5,slot[2]+20,slot[3]+10]:box(node)});
-        window.__drive.push(value=>control.set(trim?value*3:own.path.startsWith('aurenne220.')?Math.round(value/control.step)*control.step:value));window.__nodes.push(node);
+        window.__drive.push(value=>control.set(trim?value*3:percent?value*100:own.path.startsWith('aurenne220.')?Math.round(value/control.step)*control.step:value));window.__nodes.push(node);
     }
     for(const node of dev.el.querySelectorAll('input[type=range]')){
         if(!shown(node)||window.__controls.has(node))continue;
@@ -270,7 +275,7 @@ function liftHardware({controls,symbols}){
         }
         const pair=node.matches('.btn-bt-pair'),path=controls[index]?.path,worded=dev.type==='turntableLinear'&&/^[\dA-Z][^/]+$/.test(node.textContent.trim()),symbol=worded?'':dev.type==='tapeDeck'&&{back:'rewind',forward:'wind'}[path]?{back:'rewind',forward:'wind'}[path]:/^(turntable|tapeDeck|streamIntegrated|signalGenerator)/.test(dev.type)?symbols[path]||(path==='playing'?(dev.type.startsWith('turntable')?'led':dev.type.startsWith('signal')?'transport':'play'):''):'',legend=((node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')||(worded?node:null))?.textContent||'').trim();
         hardware.push({shape:shape(node),rect,control:pair?-1:window.__nodes.indexOf(node),pair,legend:!symbol&&/[A-Z\d]/i.test(legend)?legend:'',
-            icon:symbol?symbol:pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
+            icon:symbol?symbol:/^audioInterface/.test(dev.type)?'usb':pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
             round:node.matches('.hw-round-key'),across:node.dataset.rockerAxis==='horizontal'||rect[2]>rect[3]});
         solids.push(node);
     }

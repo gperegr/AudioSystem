@@ -537,7 +537,7 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 		return
 	if not _was_selected:
 		select([view.device])
-	if control.get("kind") in ["knob", "fader"]:
+	if control.get("kind") in ["knob", "fader", "dial"]:
 		_start_turning(event)
 	elif control.get("kind") == "seek":
 		_mode = Mode.SEEKING
@@ -811,6 +811,9 @@ func _turn(event: InputEventMouseMotion) -> void:
 		var goal := _fader_value(event.position)
 		_turn_to(_turn_value + (goal - _turn_value) * 0.2 if event.shift_pressed else goal)
 		return
+	if _pressed_control.kind == "dial":
+		_turn_to(_turn_value + (event.position.x - _turn_anchor.x) / (zoom * 12.0))
+		return
 	if _turn_fine != event.shift_pressed: # Shift makes the knob five times slower from here on.
 		_turn_fine = event.shift_pressed
 		_turn_anchor = event.position
@@ -1039,4 +1042,4 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var control := view.control_at(at - view.position)
 	if control.is_empty():
 		return ""
-	return "%s · %s" % [control.label, Readout.of(view.device, control.path)] if control.kind in ["knob", "fader"] else str(control.label)
+	return "%s · %s" % [control.label, Readout.of(view.device, control.path)] if control.kind in ["knob", "fader", "dial"] else str(control.label)

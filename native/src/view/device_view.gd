@@ -434,6 +434,9 @@ func control_at(at: Vector2) -> Dictionary:
 		var touched: Dictionary = _display.button_at(at)
 		if not touched.is_empty():
 			return touched
+	var window := _display.place("dial" if device.type == "receiver" else "screen") if _display and device.state.get("receiverInput") == "fm" else Rect2()
+	if window.has_point(at):
+		return {"kind": "dial", "path": "radioFrequency", "min": 87.5, "max": 108.0, "step": 0.1, "label": "Sintonia FM ", "rect": [window.position.x, window.position.y, window.size.x, window.size.y]}
 	var best := {}
 	var smallest := INF
 	for control: Dictionary in device.definition.controls:

@@ -20,6 +20,7 @@ var audio := LabAudio.new()
 var devices: Array[Device] = []
 var network := Network.new()
 var pairing: Device = null ## Device searching for a Bluetooth partner.
+var microphone := Microphone.new(audio)
 var output_level := 1.0
 var tone := {"bass": 0.0, "treble": 0.0}
 var room := {"preset": "small", "intensity": 5.0}
@@ -98,6 +99,7 @@ func remove_device(device: Device) -> void:
 	if device not in devices:
 		return
 	audio.free_audio(device.audio_buffer)
+	microphone.stop(device)
 	if pairing == device:
 		pairing = null
 	unpair(device)
@@ -378,6 +380,12 @@ func start_sound(device: Device, playing: bool) -> void:
 		device.state.trayOpen = false
 	if device.state.get("playing", false) == playing:
 		return
+	if device.circuit.capture >= 0:
+		if not playing:
+			microphone.stop(device)
+		elif not microphone.start(device):
+			device_changed.emit(device)
+			return
 	device.offset = position_of(device)
 	device.state.playing = playing
 	device.demo_started = clock if playing and not device.audio_buffer else -1.0
@@ -495,6 +503,7 @@ func ambience_input() -> int:
 ## Advances the demonstration melody, file endings and clock.
 func tick(delta: float) -> void:
 	clock += delta
+	microphone.tick(delta)
 	var running := devices.filter(func(device: Device) -> bool: return device.is_running())
 	for device: Device in running:
 		if device.mechanism and device.mechanism.has_sequence():

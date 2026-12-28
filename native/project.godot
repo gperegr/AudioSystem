@@ -15,6 +15,7 @@ boot_splash/show_image=false
 
 [audio]
 
+driver/enable_input=true
 driver/mix_rate=48000
 driver/output_latency=12
 

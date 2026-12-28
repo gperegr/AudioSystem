@@ -214,6 +214,8 @@ func _draw_print() -> void:
 		if label.has("path"): # The word follows the position of a switch.
 			_write(_print, label.words[int(device.setting(label.path))], FACES[label.face], label.size, Color(label.ink), label.at[0], label.at[1], true)
 			continue
+		if device.type == "audioInterface4" and label.text in ["1", "2"]: # The outputs for headphones.
+			_print.draw_texture_rect(Icons.get_icon("sound", 40), Rect2(label.at[0] - 13.0, label.at[1] - 5.5, 11, 11), false, Color(label.ink))
 		_write(_print, label.text, FACES[label.face], label.size, Color(label.ink), label.at[0], label.at[1])
 	for item: Dictionary in _items:
 		if item.shape == "knob":
@@ -289,6 +291,15 @@ func _draw_icon(icon: String, at: Vector2, size: float, ink: Color) -> void:
 			_legends.draw_line(at - Vector2(half * 0.8, 0), at + Vector2(half * 0.8, 0), ink, 1.2, true)
 			if icon == "plus":
 				_legends.draw_line(at - Vector2(0, half * 0.8), at + Vector2(0, half * 0.8), ink, 1.2, true)
+		"usb":
+			var end := at + Vector2(0, half * 1.1)
+			_legends.draw_line(end, at - Vector2(0, half * 0.8), ink, 0.9, true)
+			_legends.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 0.32, -half * 0.7), at + Vector2(0, -half * 1.3), at + Vector2(half * 0.32, -half * 0.7)]), ink)
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(0, half * 0.7), at + Vector2(-half * 0.7, half * 0.2), at + Vector2(-half * 0.7, -half * 0.15)]), ink, 0.8, true)
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(0, half * 0.35), at + Vector2(half * 0.7, -half * 0.1), at + Vector2(half * 0.7, -half * 0.45)]), ink, 0.8, true)
+			_legends.draw_circle(end, half * 0.28, ink, true, -1.0, true)
+			_legends.draw_circle(at + Vector2(-half * 0.7, -half * 0.2), half * 0.24, ink, true, -1.0, true)
+			_legends.draw_rect(Rect2(at + Vector2(half * 0.48, -half * 0.75), Vector2.ONE * half * 0.45), ink)
 		"home":
 			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half * 1.1, 0), at + Vector2(0, -half), at + Vector2(half * 1.1, 0)]), ink, 1.0, true)
 			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half * 0.75, -half * 0.3), at + Vector2(-half * 0.75, half * 0.9), at + Vector2(half * 0.75, half * 0.9), at + Vector2(half * 0.75, -half * 0.3)]), ink, 1.0, true)

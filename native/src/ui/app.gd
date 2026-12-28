@@ -661,7 +661,7 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 	if path.get_extension().to_lower() in ["audiolab", "json"]:
 		open_project(path)
 		return
-	var sources := bench.selected.filter(func(device: Device) -> bool: return device.is_source())
+	var sources := bench.selected.filter(func(device: Device) -> bool: return device.takes_files())
 	if sources.is_empty():
 		say("Selecione uma fonte de áudio e solte o arquivo de novo.")
 	else:

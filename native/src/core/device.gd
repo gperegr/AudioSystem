@@ -116,6 +116,11 @@ func is_source() -> bool:
 	return Library.in_group(type, "SOURCE_TYPES")
 
 
+## Whether an audio file can be played by this device.
+func takes_files() -> bool:
+	return circuit.radio != null or (is_source() and circuit.test_signal == null and circuit.capture < 0)
+
+
 func is_running() -> bool:
 	return is_source() and powered and not damaged() and state.get("playing", false) == true
 
