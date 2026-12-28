@@ -40,6 +40,7 @@ func _init(preferences: Preferences) -> void:
 	_scroll.add_child(padding)
 	tray.add_child(_scroll)
 	_glide = Momentum.new(_scroll, _strip, true)
+	_scroll.set_meta("geared", true) # Its movement is heard.
 	var bay := Bay.new()
 	bay.size = Vector2(BAY + ROUND, HEIGHT)
 	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,7 +142,7 @@ func _fill() -> void:
 		if item.category == "DEBUG":
 			continue
 		var favorite: bool = item.type in _preferences.values.favorites
-		var found := Array(_plain(_query).split(" ", false)).all(func(word: String) -> bool: return word in _plain(item.text + " " + item.category))
+		var found := Array(_plain(_query).split(" ", false)).all(func(word: String) -> bool: return word in _plain(" ".join([item.text, item.category, English.of(item.text), English.of(item.category)])))
 		if found and (_group == "" or (favorite if _group == "favorites" else item.category in wanted)):
 			groups.get_or_add(item.category, []).append(item)
 	for category: String in groups:

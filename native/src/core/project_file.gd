@@ -7,7 +7,7 @@ const FORMAT := "audio-system-project"
 const VERSION := 2
 const MAX_BYTES := 400 * 1024 * 1024
 const RETIRED := ["lightPoint", "acousticHorizontal", "acousticVertical"]
-const DEFAULT_UI := {"canvasGrid": "dots", "canvasTheme": "scene", "canvasBackdrop": "loftIllustrated", "canvasTime": "dusk", "hideCables": false}
+const DEFAULT_UI := {"canvasGrid": "dots", "canvasTheme": "scene", "canvasBackdrop": "loftIllustrated", "canvasTime": "dusk", "hideCables": false, "soundVolume": 0.5, "equipmentSoundVolume": 0.5}
 
 var error := ""
 var warnings: Array[String] = []

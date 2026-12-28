@@ -33,19 +33,4 @@ func set_intensity(amount: float, output_level: float) -> void:
 
 ## White noise as a stereo WAV file.
 static func _noise(seconds: int) -> PackedByteArray:
-	var samples := Crypto.new().generate_random_bytes(seconds * 48000 * 4)
-	var file := StreamPeerBuffer.new()
-	file.put_data("RIFF".to_ascii_buffer())
-	file.put_u32(36 + samples.size())
-	file.put_data("WAVEfmt ".to_ascii_buffer())
-	file.put_u32(16)
-	file.put_u16(1)
-	file.put_u16(2)
-	file.put_u32(48000)
-	file.put_u32(48000 * 4)
-	file.put_u16(4)
-	file.put_u16(16)
-	file.put_data("data".to_ascii_buffer())
-	file.put_u32(samples.size())
-	file.put_data(samples)
-	return file.data_array
+	return WaveFile.from_bytes(Crypto.new().generate_random_bytes(seconds * WaveFile.RATE * 4), 2)

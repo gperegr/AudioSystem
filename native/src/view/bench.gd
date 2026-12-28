@@ -10,6 +10,8 @@ signal message(text: String)
 signal dropped_outside(devices: Array) ## Released over the catalogue: discard.
 signal placement_ended
 signal put_away(item: Records.Item, place: Dictionary) ## A sleeve or record goes back to the collection.
+signal sounded(kind: String) ## A name of InterfaceSounds.
+signal humming(on: bool) ## The plug of a cable is in hand.
 signal carrying(item: Records.Item) ## One is in hand, or none.
 
 enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING, BROWSING, CARRYING }
@@ -102,6 +104,7 @@ func _init(new_rig: Rig, new_history: History) -> void:
 	add_child(air.near_beams)
 	# Furniture is at 0, the sides of the equipment at 1 and its fronts at 2.
 	_feet.z_index = 1
+	_feet.stepped.connect(sounded.emit.bind("feet"))
 	_record_layer.z_index = 3
 	_cable_layer.z_index = 4
 	_overlay.z_index = 5
@@ -478,6 +481,7 @@ func delete_selection() -> void:
 	if selected_cable:
 		rig.remove_cable(selected_cable)
 	elif not selected.is_empty():
+		sounded.emit("discard")
 		history.remove(selected.duplicate())
 		select([])
 
@@ -594,6 +598,7 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 		return
 	if not _was_selected:
 		select([view.device])
+	_sound_key(true)
 	if control.get("kind") in ["knob", "fader", "dial"]:
 		_start_turning(event)
 	elif control.get("kind") == "seek":
@@ -656,6 +661,7 @@ func _pointer_up(event: InputEventMouseButton) -> void:
 			_mode = Mode.IDLE
 			if not _pressed_control.is_empty():
 				_press_control(_pressed_device, _pressed_control)
+				_sound_key(false)
 			elif _was_selected and selected.size() == 1: # A second click picks the device up.
 				_start_moving(to_world(event.position), Mode.HOLDING)
 		Mode.MOVING:
@@ -724,6 +730,7 @@ func _start_moving(grab: Vector2, mode: Mode) -> void:
 	_grab = grab
 	_mode = mode
 	_order_devices()
+	sounded.emit("pickup")
 
 
 ## Holds a new device from the catalogue under the pointer until it is placed or cancelled.
@@ -786,6 +793,7 @@ func _drop() -> void:
 			return
 		var discarded := _moving.duplicate()
 		cancel()
+		sounded.emit("discard")
 		dropped_outside.emit(discarded)
 		return
 	var wanted := _moving.map(func(device: Device) -> Vector2: return _drawn_position(device))
@@ -798,6 +806,7 @@ func _drop() -> void:
 	if _guest:
 		var type := _guest.type
 		_discard_guest()
+		sounded.emit("drop")
 		var device := rig.add_device(type, positions[0])
 		select([device])
 		return
@@ -806,6 +815,7 @@ func _drop() -> void:
 	for i in moved.size():
 		moved[i].position = positions[i]
 	_end_moving()
+	sounded.emit("drop")
 	history.moved(moved, before, positions)
 	rig.edited.emit()
 
@@ -1025,6 +1035,7 @@ func _release_item() -> void:
 			return
 	_close_lid()
 	if outside.is_valid() and outside.call(get_global_transform() * _pointer) or under and under.shelf:
+		sounded.emit("discard")
 		put_away.emit(item, place)
 	else:
 		rig.records.put_down(item, at)
@@ -1058,6 +1069,38 @@ func _press_control(device: Device, control: Dictionary) -> void:
 		"cycle":
 			var index: int = control.values.find(device.setting(control.path))
 			rig.set_value(device, control.path, control.values[(index + 1) % control.values.size()])
+
+
+## What the pressed control looks like on the front panel, if it stands out from it.
+func _hardware() -> Dictionary:
+	var index: int = _pressed_device.definition.controls.find(_pressed_control)
+	for part: Dictionary in _pressed_device.definition.hardware:
+		if part.shape != "jack" and (part.pair if _pressed_control.kind == "pair" else index >= 0 and part.control == index):
+			return part
+	return {}
+
+
+## Keys answer when they go down and when they come back; switches, when they change sides.
+func _sound_key(down: bool) -> void:
+	if _pressed_control.get("kind") not in ["cycle", "select", "action", "pair"]:
+		return
+	var part := _hardware()
+	var shape: String = part.get("shape", "")
+	if shape in ["rocker", "lever", "slide"]:
+		if down:
+			if shape != "slide":
+				sounded.emit("preload")
+		else:
+			var setting: Variant = _pressed_device.setting(_pressed_control.path)
+			sounded.emit(shape + ("Off" if setting == _pressed_control.values[0] else "On"))
+	elif shape == "knob":
+		if not down:
+			sounded.emit("detent")
+	elif shape == "key":
+		var kind := "transport" if _pressed_control.kind == "action" or _pressed_control.get("path") == "playing" else {"aluminium": "metal", "brass": "metal", "ivory": "recessed"}.get(part.finish, "key") as String
+		sounded.emit(kind + ("Down" if down else "Up"))
+	elif down:
+		sounded.emit("click")
 
 
 func _start_turning(event: InputEventMouseButton) -> void:
@@ -1111,6 +1154,7 @@ func _turn_to(value: float) -> void:
 	stepped = snappedf(stepped, 0.000001)
 	if not is_equal_approx(stepped, _pressed_device.setting(control.path)):
 		rig.set_value(_pressed_device, control.path, stepped, true)
+		sounded.emit("slide" if control.kind == "fader" else "turn:%s" % _hardware().get("finish", "graphite"))
 	_overlay.queue_redraw()
 
 
@@ -1121,6 +1165,9 @@ func _start_patch(at: Vector2) -> void:
 	if existing: # Pulling a plug takes that end in hand.
 		_patch_from = existing.to if existing.from == _patch_from else existing.from
 		rig.remove_cable(existing)
+	else:
+		sounded.emit("pickup")
+	humming.emit(true)
 	_mode = Mode.PATCHING
 	_patch_view = CableView.new(_patch_from.type)
 	_patch_view.active = true
@@ -1179,6 +1226,7 @@ func _end_patch() -> void:
 
 
 func _clear_patch() -> void:
+	humming.emit(false)
 	_mode = Mode.IDLE
 	if _patch_view:
 		_patch_view.queue_free()

@@ -292,6 +292,10 @@ static func slider(text: String, low: float, high: float, step: float, read: Cal
 	return box
 
 
+static func sound_level(value: float) -> String:
+	return "%d%%" % roundi(value * 100.0) if value > 0.0 else "desligados"
+
+
 ## Brings every control below a node up to date with the system.
 static func sync(node: Node) -> void:
 	if node.has_meta("sync"):

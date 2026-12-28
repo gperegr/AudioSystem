@@ -7,6 +7,8 @@ const OUT := 0.24
 const BACK := 0.17
 const SHADE := [Color("131617"), Color("454b4e"), Color("181b1d")]
 
+signal stepped ## Feet come out or go back.
+
 var _feet := {} ## Device -> {rects, relative to it, at, time, leaving}
 var _places := {}
 var _moving := false
@@ -24,6 +26,7 @@ func follow(devices: Array[Device], places: Dictionary, delta: float) -> void:
 		if entry.is_empty() or entry.leaving:
 			entry = {"time": 0.0, "leaving": false, "rects": []}
 			_feet[device] = entry
+			stepped.emit()
 		if entry.rects != standing[device].rects:
 			entry.rects = standing[device].rects
 			moved = true
@@ -43,6 +46,7 @@ func follow(devices: Array[Device], places: Dictionary, delta: float) -> void:
 				continue
 			entry.leaving = true
 			entry.time = 0.0
+			stepped.emit()
 		var length: float = BACK if entry.leaving else OUT
 		if entry.time < length:
 			entry.time = minf(length, entry.time + delta)

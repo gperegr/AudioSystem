@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal scene_changed(key: String, value: Variant) ## Saved with the project.
 signal preference_changed(key: String, value: Variant) ## Saved on this computer.
+signal calibration_requested
 signal guide_requested
 signal examples_requested
 signal clear_requested
@@ -65,14 +66,14 @@ func _sync_theme() -> void:
 		each.visible = _project.ui.canvasTheme == "scene"
 
 
-func _add_offer(title: String, text: String, action: String, wanted: Signal) -> void:
+func _add_offer(title: String, text: String, action: String, wanted: Signal, to: Control = _list) -> void:
 	var box := Kit.column(7)
 	box.add_child(Look.text(title, 13, "text", Look.SEMIBOLD))
 	box.add_child(Look.text(text, 12, "secondary", Look.MEDIUM, true))
 	var button := Kit.button(action, wanted.emit)
 	button.custom_minimum_size.y = 36
 	box.add_child(button)
-	_list.add_child(box)
+	to.add_child(box)
 
 
 func _add_section(title: String, icon: String, content: Control) -> void:
@@ -167,11 +168,15 @@ func _make_sound() -> Control:
 	var intensity := _from_preferences("room_intensity")
 	box.add_child(Kit.slider("Intensidade", 0.0, 10.0, 1.0, intensity[0], intensity[1], func(value: float) -> String: return "%d/10" % roundi(value)))
 	box.add_child(Look.text("Reverberação estéreo na escuta final. Em zero, o áudio permanece seco.", 12, "secondary", Look.MEDIUM, true))
+	_add_offer("Ajuste de escuta com fones", "Volume, detalhes, estéreo, graves, agudos e sons da interface.", "Calibrar volume dos fones", calibration_requested, box)
 	box.add_child(Look.text("Níveis de escuta", 12, "text", Look.SEMIBOLD))
 	var volume := _from_preferences("output_level")
 	box.add_child(Kit.slider("Volume do programa", 0.5, 1.2, 0.05, volume[0], volume[1], func(value: float) -> String: return "%d%%" % roundi(value * 100.0)))
 	for each: Array in [["Graves", "bass"], ["Agudos", "treble"]]:
 		var link := _from_preferences(each[1])
 		box.add_child(Kit.slider(each[0], -6.0, 6.0, 1.0, link[0], link[1], func(value: float) -> String: return Readout.value("bass", value)))
+	for each: Array in [["Sons de interação", "soundVolume"], ["Sons de funcionamento", "equipmentSoundVolume"]]:
+		var link := _from_scene(each[1])
+		box.add_child(Kit.slider(each[0], 0.0, 1.0, 0.05, link[0], link[1], Kit.sound_level))
 	box.add_child(Look.text("Ajustes na saída de escuta; não alteram conexões nem potência simulada.", 12, "secondary", Look.MEDIUM, true))
 	return box

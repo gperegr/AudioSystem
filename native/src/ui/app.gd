@@ -31,6 +31,9 @@ var _save_timer := Timer.new()
 var _meter_time := 0.0
 var _home: HomeMenu ## Open at the start and from the brand in the top bar.
 var _music := MenuMusic.new(rig)
+var _sounds := InterfaceSounds.new(rig)
+var _equipment_sounds := EquipmentSounds.new(rig)
+var _calibration: Calibration
 var _drift := 0.0
 var _guide: Guide
 var _spotlight := Guide.Spotlight.new()
@@ -67,6 +70,7 @@ func _ready() -> void:
 	_apply_scene()
 	_apply_preferences()
 	_connect_signals()
+	add_child(PanelSounds.new(_sounds))
 	_start_sound()
 	resized.connect(_arrange)
 	_arrange()
@@ -107,6 +111,10 @@ func _connect_signals() -> void:
 		say("Disco guardado na capa do álbum." if item.is_disc else "Álbum guardado na coleção."))
 	bench.carrying.connect(func(item: Records.Item) -> void: _catalog.offer(item))
 	rig.records.notice.connect(say)
+	bench.sounded.connect(_sounds.play)
+	bench.humming.connect(_sounds.hum)
+	rig.cable_added.connect(func(_cable: Cable) -> void: _sounds.play("connect"))
+	rig.cable_removed.connect(func(_cable: Cable) -> void: _sounds.play("disconnect"))
 	bench.outside = func(at: Vector2) -> bool: return _catalog.covers(at)
 	history.changed.connect(_sync_toolbar)
 	rig.edited.connect(_save_soon)
@@ -177,6 +185,7 @@ func _build_panels() -> void:
 func _make_settings(in_studio: bool) -> SettingsPanel:
 	var result := SettingsPanel.new(project, preferences, in_studio)
 	result.scene_changed.connect(_on_scene_changed)
+	result.calibration_requested.connect(_calibrate)
 	result.preference_changed.connect(func(key: String, value: Variant) -> void:
 		if key == "language":
 			_use_language(value)
@@ -336,9 +345,36 @@ func enter_studio() -> void:
 	_arrange()
 	bench.opening_view()
 	bench.grab_focus()
+	if not preferences.values.calibrated:
+		_calibrate()
+	else:
+		_invite()
+
+
+func _invite() -> void:
 	if not preferences.values.invited:
 		preferences.store("invited", true)
 		_offer_guide()
+
+
+## Listening adjustment with headphones, step by step.
+func _calibrate() -> void:
+	if _calibration:
+		return
+	_settings.visible = false
+	_calibration = Calibration.new(rig, preferences, project, _sounds)
+	_calibration.changed.connect(func() -> void:
+		_apply_preferences()
+		_apply_sounds())
+	_calibration.finished.connect(func() -> void:
+		_calibration.queue_free()
+		_calibration = null
+		preferences.store("calibrated", true)
+		_save_soon()
+		if not _home:
+			bench.grab_focus()
+			_invite())
+	add_child(_calibration)
 
 
 func _make_home() -> HomeMenu:
@@ -499,6 +535,7 @@ func _apply_scene() -> void:
 	bench.set_scene(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
 	bench.grid = ui.canvasGrid
 	bench.cables_hidden = ui.hideCables
+	_apply_sounds()
 	if Look.palette != before: # Every colour of the interface follows the room.
 		var open := _settings.visible
 		_build_panels()
@@ -517,6 +554,11 @@ func _adopt_acoustics() -> void:
 	if project.ui.get("environment") is Dictionary:
 		preferences.store("room", rig.room.preset)
 		preferences.store("room_intensity", rig.room.intensity)
+
+
+func _apply_sounds() -> void:
+	_sounds.volume = project.ui.soundVolume
+	_equipment_sounds.volume = project.ui.equipmentSoundVolume
 
 
 func _apply_preferences() -> void:
@@ -627,7 +669,10 @@ func _choose_audio(device: Device) -> void:
 func open_project(path: String) -> void:
 	bench.cancel()
 	bench.select([])
-	if not project.open(rig, path):
+	_sounds.volume = 0.0 # Everything is unplugged and plugged at once.
+	var opened := project.open(rig, path)
+	_apply_sounds()
+	if not opened:
 		say(project.error)
 		return
 	_opened_path = path
@@ -663,8 +708,10 @@ func _ask_new() -> void:
 
 func _clear_bench() -> void:
 	bench.select([])
+	_sounds.volume = 0.0
 	for device in rig.devices.duplicate():
 		rig.remove_device(device)
+	_apply_sounds()
 	rig.records.clear()
 	project.carried = {"devices": [], "connections": []}
 	_opened_path = ""
@@ -721,6 +768,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	rig.tick(delta)
+	_equipment_sounds.tick(delta)
 	_meter_time += delta
 	if _meter_time >= 0.08:
 		_meter_time = 0.0
