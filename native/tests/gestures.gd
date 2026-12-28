@@ -200,7 +200,7 @@ func _check_start() -> void:
 ## Saving and opening gives the same project, including equipment that this edition does not have yet.
 func _check_project() -> void:
 	var project: ProjectFile = app.project
-	project.carried.devices = [{"id": "dev_later", "type": "turntableBelt", "x": 5000, "y": 1200, "settings": {"volume": 0.8}}]
+	project.carried.devices = [{"id": "dev_later", "type": "furnitureCoverflow", "x": 5000, "y": 1200, "settings": {"volume": 0.8}}]
 	var source := rig.devices.filter(func(device: Device) -> bool: return device.type == "cdPlayer")[0] as Device
 	check(rig.load_file(source, RainSound._noise(1), "ruido.wav"), "a WAV file loads")
 	var first := JSON.stringify(project.capture(rig), "", true)

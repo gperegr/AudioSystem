@@ -14,6 +14,7 @@ var grille_off := false
 var paired: Device = null
 var ports: Array[Port] = []
 var circuit: Circuit
+var mechanism: Mechanism ## Only on turntables and tape decks.
 
 # Audio file loaded into a source.
 var audio_buffer := 0

@@ -3,10 +3,19 @@ extends RefCounted
 ## How control positions are written next to a knob and in the properties panel.
 
 
+static func of(device: Device, path: String) -> String:
+	if path == "tt.pitch":
+		return percent(device.state.tt.pitch * float(device.state.tt.get("pitchRange", 8)))
+	return value(path, device.setting(path))
+
+
 static func value(path: String, amount: Variant) -> String:
 	var key := path.get_slice(".", 0)
 	if amount is bool:
 		return "Ligado" if amount else "Desligado"
+	match path:
+		"tt.trim33", "tt.trim45": return percent(amount * 3.0)
+		"tapeVolume": return "%d%%" % roundi(amount * 100.0)
 	match key:
 		"volume", "subLevel", "eqLevel", "channelVolumes", "channelGain":
 			return "%d/10" % roundi(amount * 10.0)
@@ -17,6 +26,10 @@ static func value(path: String, amount: Variant) -> String:
 		"subFrequency":
 			return "%d Hz" % roundi(amount)
 	return trimmed(amount) if amount is float or amount is int else str(amount)
+
+
+static func percent(amount: float) -> String:
+	return ("%+.1f%%" % amount if absf(amount) >= 0.05 else "0,0%").replace(".", ",")
 
 
 static func trimmed(amount: float) -> String:

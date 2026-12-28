@@ -74,6 +74,11 @@ public:
 	double position(int id);
 	bool finished(int id);
 	void level(int id, float &rms, float &peak);
+	// Steady generators: a sine (or a repeating logarithmic sweep when "sweep" is above zero) and noise.
+	void start(int id, double frequency, double sweep);
+	void push(int id, std::vector<float> interleaved); // Sound captured from an input of the computer.
+	std::vector<float> spectrum(int id, double smoothing); // Decibels of 1024 bands, as an AnalyserNode gives.
+	float correlation(int left, int right); // -1 to 1, or 2 when there is no signal.
 
 	// Called by the audio thread (or by an offline render).
 	void render(float *interleaved, int frames);
@@ -91,6 +96,7 @@ private:
 		std::atomic<uint32_t> head{ 0 };
 	};
 	friend class Player;
+	friend class Tone;
 	friend class Analyser;
 	using Command = std::function<void()>;
 	void post(Command command);
@@ -102,6 +108,7 @@ private:
 	std::vector<Command> pending, running;
 	std::unordered_map<int, std::unique_ptr<Node>> nodes;
 	std::unordered_map<int, std::shared_ptr<Shared>> shared;
+	std::unordered_map<int, std::vector<float>> smoothed; // Control thread only.
 	std::vector<Node *> order;
 	bool dirty = true;
 	int next_id = 1, pass = 0, offset = kBlock;

@@ -16,12 +16,32 @@ const out=path.resolve(process.argv[2]||'build/native-equipment');
 const only=process.argv.slice(3).filter(value=>!value.startsWith('--')),dataOnly=process.argv.includes('--data-only');
 const MARGIN=48,WORKERS=4;
 // Equipment whose mechanics are not ported yet. The native app keeps them untouched in opened projects.
-const PENDING=new Set(['turntable','turntableVintage','turntableLinear','turntableBelt','turntableDirect','turntableAutomatic','tapeDeck','streamIntegrated',
+const PENDING=new Set(['streamIntegrated',
     'audioInterface1','audioInterface2','audioInterface3','audioInterface4','signalGenerator','signalGeneratorVintage','benchMeter','benchMeterVintage',
     'preAurenne220','powerAurenne220','preClassic','preGlass','receiver','powerAmp','furnitureCoverflow','hardwareDemo']);
 
+// Buttons that do something once instead of holding a position. The native app performs the named action.
+const ACTIONS=[['[data-linear-start]','start'],['[data-linear-stop]','stop'],['[data-linear-lift]','lift'],['[data-linear-cue="-1"]','cueIn'],['[data-linear-cue="1"]','cueOut'],
+    ['[data-auto-start]','start'],['[data-auto-stop]','stop'],['[data-auto-lift]','lift'],['[data-direct-reset]','resetPitch'],
+    ['[data-tape-back],[data-stream-action="back"]','back'],['[data-tape-stop]','stop'],['[data-tape-forward],[data-stream-action="next"]','forward'],
+    ['[data-signal-step][data-direction="-1"]','lower'],['[data-signal-step][data-direction="1"]','raise'],['[data-stream-action="home"]','home'],['[data-stream-cover]','info'],['[data-stream-back]','leaveInfo']];
+const SYMBOLS={start:'play',stop:'stop',lift:'lift',cueIn:'left',cueOut:'right',back:'back',forward:'forward',lidOpen:'lid',resetPitch:'led','tt.stylusLight':'light'};
+// Moving parts are photographed alone and left out of the front. "sprites" move or turn as one piece; "strips" are
+// patterns that travel along a rim, photographed at every phase; "hidden" parts are drawn by the app.
+const PIVOT_DECK={hidden:['.at-dust-cover'],sprites:[['tube','[data-pivot-tube]'],['head','[data-pivot-head]']],
+    strips:[['platter','.at-platter','--tt-strobe-offset',7,14,'.at-record'],['record','.at-record','--tt-record-travel',120,60]]};
+const MOTION={
+    turntable:PIVOT_DECK,turntableVintage:PIVOT_DECK,turntableDirect:PIVOT_DECK,
+    turntableBelt:{...PIVOT_DECK,strips:[['platter','.at-platter','--tt-record-travel',120,60,'.at-record'],PIVOT_DECK.strips[1]]},
+    turntableAutomatic:{hidden:['.at-dust-cover','[data-auto-tube]'],sprites:[['head','[data-auto-head]'],['bearing','.at-arm-svg>circle']],
+        strips:[['record','.at-record','--tt-record-travel',120,60],['single','.at-record','--tt-record-travel',120,60,'',{autoSize:'7'}]]},
+    turntableLinear:{hidden:['.linear-lid'],sprites:[['carriage','[data-linear-carriage]','.linear-pickup'],['pickup','.linear-pickup'],['disc','.linear-disc-size']],strips:[['rim','.linear-rim-motion','pattern',5,20]]},
+    tapeDeck:{hidden:['.tape-threading>svg','.tape-winding','.reel-metal','.tape-play-status i'],sprites:[['winding','.reel-0 .tape-winding'],['reel','.reel-0 .reel-metal'],['guides','.tape-guide'],['cover','.tape-head-cover']],strips:[]},
+};
+const LIVE_TEXTS=['[data-cd-title]','[data-cd-time]','[data-cd-duration]','[data-cd-status]','[data-cd-repeat]','[data-linear-rpm]','[data-linear-status]','[data-tape-counter]'].join();
+
 // Runs in the page: isolates one device on a transparent page and describes it.
-function prepareDevice({type}){
+function prepareDevice({type,motion,liveTexts}){
     const app=window.__app;
     app('for(const dev of Object.values(appState.project.devices))deleteDevice(dev)');
     window.__controls=new Map();
@@ -42,6 +62,10 @@ function prepareDevice({type}){
             #export .port[data-type=wire]{box-shadow:none!important;filter:none!important}
             #export.device-type-prePrecision :is(.pre-source-text,.pre-volume-text,.pre-status-text,[data-precision-gain-label]){font-size:7.4px!important;color:#1c211e!important}
             #export.device-type-preReference .equipment-brand-badge{translate:9px 0}
+            #export .export-piece{transform:none!important;transition:none!important}
+            #export.export-solo,#export.export-solo *{visibility:hidden!important}
+            #export.export-solo :is(.export-shown,.export-shown *):not(.export-omitted,.export-omitted *){visibility:visible!important}
+            #export.export-solo .linear-rim-pattern *{visibility:visible!important}
             #export .export-ink{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}`;
         document.head.appendChild(style);
     }
@@ -88,6 +112,11 @@ function prepareDevice({type}){
         for(const output of [2,3,4]){dev.state.matrixOutputs=[true,false,false,false];dev.updateMatrix();dev.state.matrixOutputs[output-1]=true;probe('dev.updateMatrix()','matrixOut.'+output,'gain',1);}
         dev.state.matrixOutputs=[false,false,false,false];dev.updateMatrix();dev.state.matrixOutputs=[true,false,false,false];probe('dev.updateMatrix()','matrixOut.1','gain',1);
     }
+    if(dev.setOutputMode)for(const node of nodes){
+        if(node.kind!=='biquad'||node.params.frequency!==120)continue;
+        const next=id=>edges.find(edge=>edge[0]===id)[1];
+        label(node.id,'phonoLow');label(next(node.id),'phonoHigh');label(next(next(node.id)),'phonoLevel');
+    }
     window.__first=first;
     // Curves are stored as the formula that produced them.
     const voicing=dev.amplificationProfile,same=(a,b)=>a&&b&&a.length===b.length&&[0,511,1500,2048,2300,3000,4096].every(i=>Math.abs(a[i]-b[i])<1e-6);
@@ -104,18 +133,38 @@ function prepareDevice({type}){
     const origin=dev.el.getBoundingClientRect(),rect=node=>{const r=node.getBoundingClientRect();return [r.left-origin.left,r.top-origin.top,r.width,r.height].map(value=>Math.round(value*100)/100);};
     const ports=[...dev.el.querySelectorAll('.port')].map(port=>({type:port.dataset.type,io:port.dataset.io,node:port.dataset.node,audio:dev.nodes[port.dataset.node]?.__id-first,channel:port.dataset.channel||'',role:port.dataset.role||'',signal:port.dataset.signal||'',group:port.dataset.portGroup||'',title:port.title||'',rect:rect(port)}));
     const pairing=dev.nodes.btOut||dev.nodes.btIn||(app('BT_HP_TYPES').has(type)?dev.nodes.in:null);
-    const needles=[...dev.el.querySelectorAll('[data-integrated-needle],[data-bias-needle],[data-precision-needle]')].map(needle=>{
+    const needles=[...dev.el.querySelectorAll('[data-integrated-needle],[data-bias-needle],[data-precision-needle],[data-live-vu]')].map(needle=>{
         const svg=needle.ownerSVGElement,matrix=needle.parentElement.getScreenCTM?.()||svg.getScreenCTM(),line=needle.querySelector('line,path')||needle,transform=(needle.getAttribute('transform')||'').match(/rotate\(([-\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
         const pivot=transform?[Number(transform[2]),Number(transform[3])]:[0,0],place=([x,y])=>[matrix.a*x+matrix.c*y+matrix.e-origin.left,matrix.b*x+matrix.d*y+matrix.f-origin.top].map(value=>Math.round(value*100)/100);
         needle.classList.add('export-dynamic');
         const box=needle.getBBox();
         const style=getComputedStyle(line);
-        return {pivot:place(pivot),tip:place([pivot[0],box.y]),width:Number.parseFloat(style.strokeWidth)*matrix.a||1,color:style.stroke==='none'?style.fill:style.stroke,index:Number(needle.dataset.integratedNeedle??needle.dataset.precisionNeedle??0),clip:rect(svg)};
+        return {pivot:place(pivot),tip:place([pivot[0],box.y]),width:Number.parseFloat(style.strokeWidth)*matrix.a||1,color:style.stroke==='none'?style.fill:style.stroke,index:Number(needle.dataset.integratedNeedle??needle.dataset.precisionNeedle??needle.dataset.liveVu??0),clip:rect(svg)};
     });
-    const texts=[...dev.el.querySelectorAll('[data-cd-title],[data-cd-time],[data-cd-duration],[data-cd-status],[data-cd-repeat]')].map(node=>{
+    const texts=[...dev.el.querySelectorAll(liveTexts)].map(node=>{
         const style=getComputedStyle(node),entry={key:Object.keys(node.dataset)[0],rect:rect(node.dataset.cdTitle!==undefined?node.parentElement:node),size:Number.parseFloat(style.fontSize),weight:style.fontWeight,family:style.fontFamily,color:style.color,align:style.textAlign};
         node.classList.add('export-dynamic');return entry;
     });
+    const pieces=[];
+    if(motion){
+        const add=(name,selector,omitted,extra)=>{
+            const nodes=[...dev.el.querySelectorAll(selector)];if(!nodes.length)throw new Error('missing part '+selector);
+            nodes.forEach(node=>node.classList.add('export-piece'));
+            const boxes=nodes.map(rect).filter(box=>box[2]&&box[3]),left=Math.floor(Math.min(...boxes.map(box=>box[0])))-6,top=Math.floor(Math.min(...boxes.map(box=>box[1])))-6;
+            pieces.push({name,selector,omitted,rect:[left,top,Math.ceil(Math.max(...boxes.map(box=>box[0]+box[2])))+6-left,Math.ceil(Math.max(...boxes.map(box=>box[1]+box[3])))+6-top],...extra});
+        };
+        motion.sprites.forEach(([name,selector,omitted])=>add(name,selector,omitted));
+        for(const [name,selector,property,period,count,omitted,data] of motion.strips){
+            const before={...dev.el.dataset};Object.assign(dev.el.dataset,data);add(name,selector,omitted,{property,period,count,data});
+            for(const key of Object.keys(data||{}))if(key in before)dev.el.dataset[key]=before[key];else delete dev.el.dataset[key];
+        }
+        [...motion.hidden,...pieces.map(piece=>piece.selector)].forEach(selector=>dev.el.querySelectorAll(selector).forEach(node=>node.classList.add('export-dynamic')));
+    }
+    // The arm of a deck is described in the coordinates of its drawing.
+    const arm=dev.pivotArtwork,drawing=dev.el.querySelector('.at-arm-svg'),frame=drawing?.getScreenCTM();
+    const mechanism=frame&&{matrix:[frame.a,frame.d,frame.e-origin.left,frame.f-origin.top],...(arm?Object.fromEntries(['pivotX','pivotY','endX','endY','tipX','tipY','restX','restY','contactY','leadIn','leadOut'].map(key=>[key,arm[key]])):{contactY:app('turntableRecordGeometry')(drawing,dev.el.querySelector('[data-tt="record"]')).top-16})};
+    const lid=dev.el.querySelector('.at-lid-scene,.linear-lid-scene'),lidStyle=lid&&getComputedStyle(dev.el.querySelector('.at-cover-front,.linear-cover-front')),lidRoof=lid&&getComputedStyle(dev.el.querySelector('.at-cover-roof,.linear-cover-roof'));
+    const cover=lid&&{hinge:rect(lid),height:Number.parseFloat(lidStyle.height),depth:Number.parseFloat(lidRoof.height)};
     const state=()=>({...JSON.parse(JSON.stringify(dev.state)),powered:dev.powered,selectedSource:dev.selectedSource??null,grilleOff:dev.el.classList.contains('grille-off')});
     window.__state=state;
     const leds=[...dev.el.querySelectorAll('[data-meter] i,[data-dual-led],[data-utility-led],[data-pre-level]')].map(node=>{
@@ -125,11 +174,11 @@ function prepareDevice({type}){
             rect:rect(key==='level'?node.parentElement:node),color:node.style.getPropertyValue('--led-color')||getComputedStyle(node).getPropertyValue('--led-color')||getComputedStyle(node).backgroundColor};
     });
     const pairButton=dev.el.querySelector('.btn-bt-pair'),parts=[...dev.el.querySelectorAll('.furniture-part')].map(rect);
-    return {type,leds,pair:pairButton?rect(pairButton):null,parts,size:[dev.el.offsetWidth,dev.el.offsetHeight],state:state(),ports,audio:{nodes,edges,circuits,stages,pairing:pairing?pairing.__id-first:null},needles,texts};
+    return {type,pieces,mechanism:mechanism||null,cover:cover||null,leds,pair:pairButton?rect(pairButton):null,parts,size:[dev.el.offsetWidth,dev.el.offsetHeight],state:state(),ports,audio:{nodes,edges,circuits,stages,pairing:pairing?pairing.__id-first:null},needles,texts};
 }
 
 // Runs in the page: finds which state path every control owns.
-function describeControls(){
+function describeControls(actions){
     const dev=window.__dev,origin=dev.el.getBoundingClientRect(),snapshot=window.__state;
     const flat=(value,prefix='',into={})=>{for(const [key,item] of Object.entries(value)){if(item&&typeof item==='object')flat(item,prefix+key+'.',into);else into[prefix+key]=item;}return into;};
     const diff=(before,after)=>Object.entries(flat(after)).filter(([key,value])=>flat(before)[key]!==value).map(([key,value])=>({path:key,value}));
@@ -142,8 +191,10 @@ function describeControls(){
         const start=control.get(),before=snapshot();control.set(start===control.max?control.min:control.max);
         const change=diff(before,snapshot()).filter(item=>typeof item.value==='number');control.set(start);
         if(!change.length)continue;
-        controls.push({kind:control.kind==='linear'?'slider':'knob',path:change[0].path,min:control.min,max:control.max,step:control.step,label:label(node),rect:box(node)});
-        window.__drive.push(value=>control.set(value));window.__nodes.push(node);
+        const trim=change.find(item=>item.path.includes('trim')),own=trim||change[0],track=node.querySelector('.at-pitch-track'),slot=track&&box(track);
+        const range=trim?{min:-1,max:1,step:.02}:{min:control.min,max:control.max,step:control.step};
+        controls.push({kind:slot?'fader':control.kind==='linear'?'slider':'knob',path:own.path,...range,label:label(node),rect:slot?[slot[0]-10,slot[1]-5,slot[2]+20,slot[3]+10]:box(node)});
+        window.__drive.push(value=>control.set(trim?value*3:value));window.__nodes.push(node);
     }
     for(const node of dev.el.querySelectorAll('input[type=range]')){
         if(!shown(node)||window.__controls.has(node))continue;
@@ -152,7 +203,12 @@ function describeControls(){
         if(!change.length)continue;
         controls.push({kind:'fader',path:change[0].path,min:Number(node.min),max:Number(node.max),step:Number(node.step)||1,label:label(node),rect:box(node)});window.__drive.push(send);window.__nodes.push(node);
     }
-    const buttons=[...dev.el.querySelectorAll('button,.speaker-grille,.grille-restore')].filter(node=>!window.__controls.has(node)&&!node.matches('.btn-bt-pair'));
+    const act=node=>actions.find(([selector])=>node.matches(selector));
+    for(const node of dev.el.querySelectorAll('button')){
+        const action=act(node);if(!action)continue;
+        controls.push({kind:'action',path:action[1],label:label(node),rect:box(node)});window.__drive.push(()=>{});window.__nodes.push(node);
+    }
+    const buttons=[...dev.el.querySelectorAll('button,.speaker-grille,.grille-restore')].filter(node=>!window.__controls.has(node)&&!node.matches('.btn-bt-pair')&&!act(node));
     const press=node=>node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
     const found=[];
     for(const node of buttons){
@@ -183,7 +239,7 @@ function describeControls(){
 
 // Runs in the page: lists the keys, knobs and sockets that the native app models in three dimensions and the
 // lettering that it sets in its own type, and takes both out of the pictures.
-function liftHardware(){
+function liftHardware({controls,symbols}){
     const dev=window.__dev,origin=dev.el.getBoundingClientRect();
     const box=node=>{const r=node.getBoundingClientRect();return [r.left-origin.left,r.top-origin.top,r.width,r.height].map(value=>Math.round(value*100)/100);};
     const shape=node=>node.matches('input')?'fader':node.matches('.hw-knob')?'knob':node.matches('.power-rocker-switch')?'rocker':node.matches('.hw-slide-power')?'slide':node.matches('.hw-chrome-lever,.hw-industrial-toggle')?'lever':'key';
@@ -191,9 +247,15 @@ function liftHardware(){
     for(const node of new Set([...dev.el.querySelectorAll('button,input[type=range]'),...[...window.__controls.keys()].filter(node=>dev.el.contains(node))])){
         const rect=box(node);
         if(rect[2]<2||rect[3]<2||node.matches('.cd-tray,.speaker-grille,.grille-restore')||node.closest('[hidden]'))continue;
-        const pair=node.matches('.btn-bt-pair'),legend=(node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')?.textContent||'').trim();
-        hardware.push({shape:shape(node),rect,control:pair?-1:window.__nodes.indexOf(node),pair,legend:/[A-Z]/i.test(legend)?legend:'',
-            icon:pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
+        const index=window.__nodes.indexOf(node),track=node.querySelector('.at-pitch-track,.hw-selector-track');
+        if(track&&index>=0){ // Only the handle and its slot are modelled; the plate and its lettering stay.
+            const slot=box(track),fader=track.matches('.at-pitch-track');
+            hardware.push({shape:fader?'fader':'slide',rect:fader?[slot[0]-5,slot[1]-3,slot[2]+10,slot[3]+6]:[slot[0],slot[1]-2,slot[2],slot[3]+4],control:index,pair:false,legend:'',icon:'',round:false,across:!fader});
+            solids.push(...node.querySelectorAll('.at-pitch-track,.at-pitch-cap,.at-pitch-mid,.hw-selector-track'));continue;
+        }
+        const pair=node.matches('.btn-bt-pair'),path=controls[index]?.path,worded=dev.type==='turntableLinear'&&/^[\dA-Z][^/]+$/.test(node.textContent.trim()),symbol=worded?'':dev.type==='tapeDeck'&&{back:'rewind',forward:'wind'}[path]?{back:'rewind',forward:'wind'}[path]:dev.type.startsWith('turntable')||dev.type==='tapeDeck'?symbols[path]||(path==='playing'?(dev.type==='tapeDeck'?'play':'led'):''):'',legend=((node.querySelector('.hw-mechanical-key-legend,.hw-plunger-legend,.hw-button-sizer')||(worded?node:null))?.textContent||'').trim();
+        hardware.push({shape:shape(node),rect,control:pair?-1:window.__nodes.indexOf(node),pair,legend:!symbol&&/[A-Z\d]/i.test(legend)?legend:'',
+            icon:symbol?symbol:pair&&!/[A-Z]/i.test(legend)?'bluetooth':node.matches('.hw-source-transport')?'transport':node.matches('.power-btn')&&shape(node)==='key'?'power':'',
             round:node.matches('.hw-round-key'),across:node.dataset.rockerAxis==='horizontal'||rect[2]>rect[3]});
         solids.push(node);
     }
@@ -226,12 +288,12 @@ const parameters=()=>window.__audio.nodes.slice(window.__first).map(node=>({...n
 
 async function exportType(page,type){
     const dir=path.join(out,type);fs.mkdirSync(dir,{recursive:true});
-    const device=await page.evaluate(prepareDevice,{type});
+    const device=await page.evaluate(prepareDevice,{type,motion:MOTION[type],liveTexts:LIVE_TEXTS});
     if(!device)throw new Error('device was not created');
     await page.waitForTimeout(150);
     await page.evaluate(()=>window.__app("selectDevice(null)"));
-    const {controls,state}=await page.evaluate(describeControls);
-    Object.assign(device,{controls,initial:state},await page.evaluate(liftHardware));
+    const {controls,state}=await page.evaluate(describeControls,ACTIONS);
+    Object.assign(device,{controls,initial:state},await page.evaluate(liftHardware,{controls,symbols:SYMBOLS}));
     const at=await page.evaluate(()=>{const r=window.__dev.el.getBoundingClientRect();return [r.left,r.top];});
     const clip={x:at[0]-MARGIN,y:at[1]-MARGIN,width:device.size[0]+MARGIN*2,height:device.size[1]+MARGIN*2};
     const shot=async name=>{if(dataOnly)return;await page.evaluate(()=>{document.activeElement?.blur();window.__dev.el.classList.remove('selected','is-selected');});await page.screenshot({path:path.join(dir,name+'.png'),clip,omitBackground:true});};
@@ -239,6 +301,25 @@ async function exportType(page,type){
     const read=()=>page.evaluate(()=>window.__flat());
     const frames=[],cases=[];
     await shot('on');
+    // Moving parts, each one alone.
+    const pieces=[];
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{const dev=window.__dev;if(dev.state.tt){dev.state.tt.running=false;dev.platterSpeed=0;}});
+    for(const {name,selector,omitted,rect,property,period,count=1,data} of device.pieces){
+        const files=[];
+        await page.evaluate(([selector,omitted,data])=>{const {el}=window.__dev;el.classList.add('export-solo');Object.assign(el.dataset,data);el.querySelectorAll(selector).forEach(node=>{node.classList.add('export-shown');node.classList.remove('export-dynamic');});if(omitted)el.querySelectorAll(omitted).forEach(node=>node.classList.add('export-omitted'));},[selector,omitted,data]);
+        for(let phase=0;phase<count;phase++){
+            if(property==='pattern')await page.evaluate(offset=>window.__dev.el.querySelector('.linear-rim-pattern').setAttribute('patternTransform',`translate(${offset} 0)`),phase*period/count);
+            else if(property)await page.evaluate(([property,offset])=>window.__dev.el.style.setProperty(property,offset+'px'),[property,phase*period/count]);
+            const file=`part-${name}-${phase}`;files.push(file);
+            if(!dataOnly)await page.screenshot({path:path.join(dir,file+'.png'),clip:{x:at[0]+rect[0],y:at[1]+rect[1],width:rect[2],height:rect[3]},omitBackground:true});
+        }
+        await page.evaluate(([selector,property])=>{const {el}=window.__dev;el.classList.remove('export-solo');if(property)el.style.removeProperty(property);el.querySelectorAll(selector).forEach(node=>{node.classList.remove('export-shown');node.classList.add('export-dynamic');});el.querySelectorAll('.export-omitted').forEach(node=>node.classList.remove('export-omitted'));},[selector,property]);
+        if(data)await page.evaluate(()=>window.__dev.refreshTurntable());
+        pieces.push({name,rect,files});
+    }
+    device.pieces=pieces;
+    await page.emulateMedia({reducedMotion:'reduce'});
     const keep=async()=>cases.push({state:await page.evaluate(()=>window.__state()),params:await page.evaluate(parameters)});
     await keep();
     const power=controls.findIndex(control=>control.path==='powered');
@@ -246,7 +327,7 @@ async function exportType(page,type){
     const capture=async suffix=>{
         const resting=await page.evaluate(printed);
         for(let index=0;index<controls.length;index++){
-            const control=controls[index];if(control.path==='powered')continue;
+            const control=controls[index];if(['powered','playing','lidOpen','tt.running'].includes(control.path)&&(control.path==='powered'||type.startsWith('turntable')||type==='tapeDeck')||control.kind==='action'||control.path==='tt.pitch')continue;
             if(control.kind==='option'){
                 const before=(await read())[control.path];
                 for(const value of control.values){const name=`${suffix}-${control.path}-${value}`;await drive(index,value);await shot(name);frames.push({file:name,power:suffix,path:control.path,value});}

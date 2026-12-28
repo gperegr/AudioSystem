@@ -27,6 +27,7 @@ var _body: Sprite2D
 var _halo: Sprite2D ## Light of displays and lamps on their surroundings.
 var _controls: ControlView
 var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
+var _deck: DeckView ## Moving parts of turntables and tape decks.
 var _screens := Node2D.new() ## Changing parts of lit displays.
 var _front := Node2D.new() ## Needles, lamps and texts, which shine by themselves.
 var _needles := {} ## index -> angle
@@ -71,6 +72,9 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	add_child(_controls)
 	_front.draw.connect(_draw_front)
 	add_child(_front)
+	if device.definition.has("pieces"):
+		_deck = DeckView.new(device, _atlas)
+		add_child(_deck)
 	material = ShaderMaterial.new()
 	material.shader = LIT
 	refresh()
@@ -149,6 +153,9 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	for model in _models:
 		air.light_material(model.material, origin, zoom)
 		model.cast_shadow(cast)
+	if _deck: # The same direction as in lights.gdshaderinc.
+		var middle := origin + center * zoom
+		_deck.look_from(((middle - air.view_middle) / 1500.0).clampf(-0.42, 0.42) + Vector2(0, 0.17) - air.eye * air.depth * 0.1)
 	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
 	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
 	# The walls are far behind; only wall lamps darken them. The rest stands on something, unless it is in hand.
@@ -164,6 +171,13 @@ func shade(boxes: Array) -> void:
 	for model in _models:
 		if model is CabinetView or model is FurnitureView:
 			Solids.send(model.material, boxes)
+
+
+## Free height over the device, for covers that open.
+func leave_headroom(height: float) -> void:
+	if _deck and _deck.headroom != height:
+		_deck.headroom = height
+		_deck.look_from(_deck.lean + Vector2(0, 0.0001))
 
 
 func fold_antenna(boxes: Array) -> void:
@@ -275,6 +289,8 @@ func has_instruments() -> bool:
 ## Reads the meters; needles move with the inertia of the browser edition.
 func animate(delta: float) -> void:
 	_controls.animate(delta)
+	if _deck:
+		_deck.animate(delta)
 	if not has_instruments():
 		return
 	for side in 2:
@@ -307,6 +323,8 @@ func _needle_goal(index: int) -> Array:
 		"powerBias":
 			var share: float = maxf(_levels.watts0, _levels.watts1) / Library.catalog.amps.powerBias.watts
 			return [-100.0 + (log(minf(1.0, share)) / log(10.0) + 4.0) * 46.0 if share > 0.0001 else -100.0, -100.0, 0.22, 0.65]
+		"tapeDeck": # 0 VU is a sine at -18 dBFS.
+			return [-48.0 + 94.0 * clampf(_levels[index] * sqrt(2.0) * db_to_linear(18.0) / db_to_linear(3.0), 0.0, 1.0), -48.0, 0.09, 0.6]
 		"prePrecision":
 			var db := linear_to_db(maxf(_levels[index], 1e-6))
 			return [-55.0 + clampf((db + 40.0) / 43.0, 0.0, 1.0) * 110.0, -55.0, 0.09, 0.6]
@@ -359,9 +377,12 @@ func _draw_lights() -> void:
 
 func _text_of(key: String) -> String:
 	if not device.powered:
-		return "OFF" if key == "cdStatus" else ""
+		return {"cdStatus": "OFF", "linearStatus": "Desligado", "linearRpm": "0.00", "tapeCounter": Readout.time(rig.position_of(device))}.get(key, "")
 	match key:
 		"cdStatus": return "▶ PLAY" if device.state.playing else "Ⅱ PAUSE"
+		"linearStatus": return device.mechanism.status() if device.mechanism else Mechanism.PHASES.idle
+		"linearRpm": return "%.2f" % Mechanism.rpm(device)
+		"tapeCounter": return Readout.time(rig.position_of(device))
 		"cdTitle": return device.track_title.to_upper() if device.audio_buffer else "DEMONSTRAÇÃO"
 		"cdTime": return Readout.time(rig.position_of(device))
 		"cdDuration": return "/ " + Readout.time(rig.duration_of(device)) if device.audio_buffer else "/ DEMO"
@@ -374,14 +395,14 @@ func _draw_text(item: Dictionary) -> void:
 	if content == "":
 		return
 	var line := TextLine.new()
-	var size := roundi(item.size * text_scale)
+	var size := roundi(item.size * (0.88 if item.key == "linearRpm" else 1.0) * text_scale)
 	line.add_string(content, Look.MONO, size)
 	var area := Rect2(item.rect[0], item.rect[1], item.rect[2], item.rect[3])
 	var width := line.get_line_width() / text_scale
 	if item.key == "cdTitle" and width > area.size.x:
 		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		line.width = area.size.x * text_scale
-	var x := area.end.x - width if item.key in ["cdStatus", "cdRepeat"] else area.position.x
+	var x := area.end.x - width if item.key in ["cdStatus", "cdRepeat", "linearRpm"] else area.get_center().x - width / 2.0 if item.get("align") == "center" else area.position.x
 	_front.draw_set_transform(Vector2(x, area.get_center().y - line.get_size().y / text_scale * 0.5), 0.0, Vector2.ONE / text_scale)
 	line.draw(_front.get_canvas_item(), Vector2.ZERO, _css(item.color))
 	_front.draw_set_transform(Vector2.ZERO)

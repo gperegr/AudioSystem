@@ -8,7 +8,8 @@ signal resized_content
 
 const WIDTH := 344.0
 const LABELS := {"volume": "Volume", "bass": "Graves", "treble": "Agudos", "balance": "Balanço L/R", "eqLevel": "Nível de saída", "subLevel": "Subwoofer",
-	"direct": "DIRECT", "preMuted": "Mudo", "preMono": "Mono", "preInvert": "Inverter polaridade", "utilityLoudness": "Loudness", "utilityMono": "Mono", "trayOpen": "Abrir bandeja"}
+	"direct": "DIRECT", "preMuted": "Mudo", "preMono": "Mono", "preInvert": "Inverter polaridade", "utilityLoudness": "Loudness", "utilityMono": "Mono", "trayOpen": "Abrir bandeja",
+	"tapeVolume": "Nível de saída", "lidOpen": "Abrir tampa"}
 const MATERIALS := {"metal": "Metal", "black": "Preto", "lightWood": "Madeira clara", "darkWood": "Madeira escura"}
 const COLORS := ["#ef4444", "#f97316", "#facc15", "#22c55e", "#60a5fa", "#a78bfa", "#e5e7eb", "#64748b"]
 const TRAITS := [["Graves", "bass", -0.8, 0.8, "Enxutos", "Encorpados"], ["Agudos", "treble", -1.5, 1.5, "Suaves", "Brilhantes"],
@@ -77,7 +78,7 @@ func _refresh() -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible and _device and _device.state.get("playing", false):
+	if visible and _device and (_device.state.get("playing", false) or _device.mechanism and _device.mechanism.turning()):
 		for update in _live:
 			update.call()
 
@@ -132,6 +133,8 @@ func show_device(device: Device) -> void:
 		_section("Energia").add_child(Kit.toggle("LIGAR / DESLIGAR", func() -> bool: return device.powered, func(on: bool) -> void: _rig.set_value(device, "powered", on)))
 	_add_specs(device)
 	_add_character(device)
+	if device.mechanism and not device.damaged():
+		_add_transport(device)
 	_add_controls(device)
 	_add_playback(device)
 	_add_listening(device)
@@ -217,9 +220,65 @@ static func label_of(control: Dictionary) -> String:
 	return LABELS.get(key, control.label)
 
 
+func _add_transport(device: Device) -> void:
+	var tt: Dictionary = device.state.get("tt", {})
+	var read := func(path: String) -> Callable: return func() -> Variant: return device.setting(path)
+	var write := func(path: String) -> Callable: return func(value: Variant) -> void: _rig.set_value(device, path, value)
+	var act := func(action: String) -> Callable: return func() -> void: _rig.act(device, action)
+	var box := _section("Fita" if tt.is_empty() else "Toca-discos")
+	var choose := func(title: String, path: String, options: Array) -> void:
+		box.add_child(Look.text(title, 12, "secondary"))
+		box.add_child(Kit.choices(options, options.size() if options.size() < 4 else 2, read.call(path), write.call(path)))
+	if device.mechanism.has_sequence():
+		var status := Look.text("", 12, "accent", Look.SEMIBOLD)
+		box.add_child(status)
+		_live.append(func() -> void: status.text = device.mechanism.status())
+		var linear := device.type == "turntableLinear"
+		if linear:
+			choose.call("Disco no prato", "tt.disc", [["lp", "LP 12″"], ["single", "Single 7″"], ["none", "Sem disco"]])
+		var keys := Kit.row(6)
+		for key: Array in [["INICIAR", "start"], ["PARAR", "stop"]]:
+			var button := Kit.button(key[0], act.call(key[1]))
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			keys.add_child(button)
+		box.add_child(keys)
+		box.add_child(Kit.button("ELEVAR / BAIXAR AGULHA", act.call("lift")))
+		choose.call("Velocidade", "tt.speed", [[33.0, "33⅓ RPM"], [45.0, "45 RPM"]])
+		if linear:
+			for speed: Array in [["tt.trim33", "Ajuste fino · 33⅓"], ["tt.trim45", "Ajuste fino · 45"]]:
+				box.add_child(Kit.slider(speed[1], -1.0, 1.0, 0.02, read.call(speed[0]), write.call(speed[0]), func(value: float) -> String: return Readout.value(speed[0], value)))
+		else:
+			choose.call("Tamanho do disco", "tt.size", [[12.0, "12″"], [7.0, "7″"]])
+			var needle := Kit.slider("Posição da agulha", 0.0, 99.5, 0.5, func() -> float: return clampf(_rig.position_of(device) / device.mechanism.duration() * 100.0, 0.0, 99.5),
+				func(value: float) -> void: device.mechanism.cue_to(value / 100.0), func(value: float) -> String: return "%d%%" % roundi(value))
+			box.add_child(needle)
+			_live.append(func() -> void: Kit.sync(needle))
+	elif not tt.is_empty():
+		if tt.has("pitchRange"):
+			choose.call("Velocidade", "tt.speed", [[33.0, "33⅓ RPM"], [45.0, "45 RPM"]])
+			choose.call("Faixa de pitch", "tt.pitchRange", [[8.0, "±8%"], [16.0, "±16%"]])
+		var pitch := Kit.slider("Pitch", -1.0, 1.0, 0.0125, read.call("tt.pitch"), write.call("tt.pitch"), func(value: float) -> String: return Readout.percent(value * float(device.state.tt.get("pitchRange", 8))))
+		box.add_child(pitch)
+		_live.append(func() -> void: Kit.sync(pitch))
+		box.add_child(Kit.button("ZERAR PITCH", act.call("resetPitch")))
+		if tt.has("stylusLight"):
+			box.add_child(Kit.toggle("Luz da agulha", read.call("tt.stylusLight"), write.call("tt.stylusLight")))
+	if tt.is_empty():
+		choose.call("Ruído de fita", "tapeHiss", [[0.0, "Nenhum"], [15.0, "Baixo"], [35.0, "Médio"], [65.0, "Alto"]])
+		choose.call("Oscilação da fita", "tapeWow", [[15.0, "Baixa"], [35.0, "Média"], [65.0, "Alta"]])
+		return
+	if device.type != "turntableLinear":
+		choose.call("Saída", "tt.output", [["line", "LINE"], ["phono", "PHONO"]])
+		box.add_child(Look.text("LINE: pré interno ligado, pronto para entrada de linha. PHONO: sinal da cápsula MM, que exige entrada PHONO com ganho e RIAA ou conversor externo.", 11, "muted", Look.MEDIUM, true))
+	choose.call("Ruído do vinil", "vinylNoiseLevel", [["none", "Nenhum"], ["low", "Baixo"], ["medium", "Médio"], ["high", "Alto"]])
+
+
 func _add_controls(device: Device) -> void:
 	var box := Kit.column(12)
 	var done := {"powered": true, "playing": true, "grilleOff": true}
+	for control: Dictionary in device.definition.controls: # The transport has its own section.
+		if control.kind == "action" or control.path.begins_with("tt."):
+			done[control.path] = true
 	var write := func(path: String) -> Callable: return func(value: Variant) -> void: _rig.set_value(device, path, value)
 	var read := func(path: String) -> Callable: return func() -> Variant: return device.setting(path)
 	var add_slider := func(path: String, text: String, low: float, high: float, step: float) -> void:
@@ -287,6 +346,7 @@ func _add_playback(device: Device) -> void:
 	var box := _section("Reprodução")
 	var play := Kit.button("", func() -> void: _rig.set_value(device, "playing", not device.state.playing))
 	box.add_child(play)
+	play.visible = device.mechanism == null or not device.mechanism.has_sequence() # Those have their own keys.
 	_live.append(func() -> void:
 		play.text = "PAUSAR" if device.state.playing else "REPRODUZIR"
 		play.disabled = not device.powered)

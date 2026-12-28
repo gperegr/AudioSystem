@@ -8,8 +8,14 @@ var audio: LabAudio
 var ids := PackedInt32Array()
 var names: Dictionary = {} ## Browser name of a node -> audio id.
 var player := -1
+var noise := -1 ## Dust of a record or hiss of a tape.
+var noise_gain := -1
+var _noisy := false
 var notes := {} ## "L"/"R" -> generator of the built-in demonstration.
 var warm := false
+
+
+const VINYL_NOISE := {"none": 0.0, "low": 0.016, "medium": 0.035, "high": 0.07}
 
 
 func _init(owner: Device, engine: LabAudio) -> void:
@@ -17,7 +23,7 @@ func _init(owner: Device, engine: LabAudio) -> void:
 	audio = engine
 	var graph: Dictionary = owner.definition.audio
 	for node: Dictionary in graph.nodes:
-		var id := audio.create_node(node.kind, node.get("type", ""), int(node.get("channels", 2)))
+		var id := audio.create_node("tone" if node.kind == "oscillator" else node.kind, node.get("type", ""), int(node.get("channels", 2)))
 		ids.append(id)
 		for key: String in node.params:
 			audio.set_param(id, key, node.params[key])
@@ -30,7 +36,11 @@ func _init(owner: Device, engine: LabAudio) -> void:
 				audio.set_saturation_curve(id, node.shape.drive, node.shape.asymmetry, node.oversample == "2x")
 		for alias: String in node.get("names", []):
 			names[alias] = id
+	var drift := range(graph.nodes.size()).filter(func(i: int) -> bool: # The delay of the tape deck makes its own.
+		return graph.nodes[i].kind == "oscillator" or graph.nodes[i].get("names", []).any(func(alias: String) -> bool: return alias.begins_with("tapeDepths.")))
 	for edge: Array in graph.edges:
+		if int(edge[0]) in drift:
+			continue
 		audio.connect_nodes(global_id(int(edge[0])), Rig.MASTER if int(edge[1]) < 0 else global_id(int(edge[1])), int(edge[2]), int(edge[3]))
 	if owner.is_source() and names.has("nodes.genL"):
 		player = audio.create_node("player")
@@ -42,6 +52,35 @@ func _init(owner: Device, engine: LabAudio) -> void:
 			ids.append(notes[channel])
 			audio.connect_nodes(split, names["nodes.gen" + channel], 0 if channel == "L" else 1)
 			audio.connect_nodes(notes[channel], names["nodes.gen" + channel])
+		if Mechanism.made_for(owner.type):
+			_add_noise(split)
+
+
+func _add_noise(split: int) -> void:
+	var tape := device.type == "tapeDeck"
+	noise = audio.create_node("noise", "tape" if tape else "vinyl")
+	noise_gain = audio.create_node("gain")
+	audio.set_param(noise_gain, "gain", 0.0)
+	var chain := [noise, audio.create_node("biquad", "highpass")]
+	audio.set_param(chain[1], "frequency", 450.0 if tape else 100.0)
+	if not tape:
+		chain.append(audio.create_node("biquad", "lowpass"))
+		audio.set_param(chain[2], "frequency", 5200.0)
+	chain.append_array([noise_gain, split])
+	for i in chain.size() - 1:
+		audio.connect_nodes(chain[i], chain[i + 1])
+		ids.append(chain[i])
+
+
+func _apply_noise() -> void:
+	var tape := device.type == "tapeDeck"
+	var running := device.is_running()
+	var level: float = device.state.tapeHiss * 0.0003 if tape else VINYL_NOISE.get(device.state.get("vinylNoiseLevel", "medium"), 0.035)
+	if running != _noisy:
+		_noisy = running
+		if running:
+			audio.start(noise)
+	audio.set_param(noise_gain, "gain", level if running else 0.0, 0.02)
 
 
 func global_id(local: int) -> int:
@@ -106,8 +145,37 @@ func normalize() -> void:
 		s.matrixInput = roundi(s.matrixInput)
 	if defaults.has("eqLevel"):
 		limit.call("eqLevel", 0.0, 1.0, 1.0)
+	if type == "tapeDeck":
+		limit.call("tapeVolume", 0.0, 1.0, 0.8)
+		limit.call("tapeHiss", 0.0, 100.0, 35.0)
+		limit.call("tapeWow", 1.0, 100.0, 35.0)
+	if defaults.has("tt"):
+		_normalize_deck(defaults.tt)
 	if Library.is_switch(type) and device.selected_source not in ["A", "B"]:
 		device.selected_source = "A"
+
+
+func _normalize_deck(defaults: Dictionary) -> void:
+	var tt: Dictionary = defaults.duplicate()
+	var saved: Dictionary = device.state.tt if device.state.get("tt") is Dictionary else {}
+	for key in ["pitch", "trim33", "trim45"]:
+		if tt.has(key) and (saved.get(key) is float or saved.get(key) is int) and is_finite(saved[key]):
+			tt[key] = clampf(saved[key], -1.0, 1.0)
+	for choice: Array in [["speed", 33, 45], ["size", 12, 7], ["pitchRange", 8, 16]]:
+		if tt.has(choice[0]):
+			tt[choice[0]] = float(choice[2] if saved.get(choice[0]) in [choice[2], float(choice[2])] else choice[1])
+	if tt.has("disc") and saved.get("disc") in ["lp", "single", "none"]:
+		tt.disc = saved.disc
+	if tt.has("stylusLight"):
+		tt.stylusLight = saved.get("stylusLight") == true
+	if device.type == "turntableAutomatic":
+		tt.pitch = 0.0
+	if device.type != "turntableLinear" and saved.get("output") == "phono":
+		tt.output = "phono"
+	device.state.tt = tt
+	device.state.lidOpen = device.state.get("lidOpen") == true
+	if device.state.get("vinylNoiseLevel") not in VINYL_NOISE:
+		device.state.vinylNoiseLevel = "medium"
 
 
 func apply() -> void:
@@ -152,6 +220,20 @@ func apply() -> void:
 		for source: String in ["A", "B"]:
 			for channel: String in ["L", "R"]:
 				drive("nodes.route" + source + channel, 1.0 if source == device.selected_source else 0.0, 0.015)
+	if s.has("tt"):
+		var phono: bool = s.tt.output == "phono"
+		_set_all("phonoLow", -9.0 if phono else 0.0, 0.015)
+		_set_all("phonoHigh", 9.0 if phono else 0.0, 0.015)
+		_set_all("phonoLevel", 0.01 if phono else 1.0, 0.015)
+	elif type == "tapeDeck":
+		for i in 2:
+			drive("tapeLevels.%d" % i, s.tapeVolume)
+			drive("tapeDepths.%d" % (i * 2), 0.00045 * s.tapeWow / 100.0, 0.04)
+			drive("tapeDepths.%d" % (i * 2 + 1), 0.000025 * s.tapeWow / 100.0, 0.04)
+			drive("tapeNodes.%d" % (i * 5), 0.00045 * s.tapeWow / 100.0, 0.04, "wow")
+			drive("tapeNodes.%d" % (i * 5), 0.000025 * s.tapeWow / 100.0, 0.04, "flutter")
+	if noise >= 0:
+		_apply_noise()
 	if player >= 0:
 		for channel: String in ["L", "R"]:
 			drive("nodes.gen" + channel, 1.0 if s.get("playing", false) else 0.0, 0.015)

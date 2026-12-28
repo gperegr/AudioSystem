@@ -21,9 +21,11 @@ const SYSTEMS={
     active:{devices:[['cdPlayer'],['mixer',{channelVolumes:[1,.5,.2]}],['crossover'],['spkActiveMonitor'],['subwoofer']],cables:[[0,'outL',1,'in1L'],[0,'outR',1,'in1R'],[1,'outL',2,'inL'],[1,'outR',2,'inR'],[2,'outMidL',3,'in'],[2,'outLowR',4,'in']]},
     lowLoad:{devices:[['cdPlayer'],['integratedSilver',{volume:1}],['speakerSwitch'],['spkPassiveGridBlack'],['subwooferPassive']],cables:[[0,'outL',1,'line0L'],[0,'outR',1,'line0R'],[1,'speakerL',2,'inAmpL'],[1,'speakerR',2,'inAmpR'],[2,'outAL',3,'in'],[2,'outAR',4,'inR']]},
     protection:{devices:[['cdPlayer'],['powerStereo'],['spkPassiveGridBlack'],['speaker']],cables:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'in'],[1,'outR',3,'in']]},
+    vinyl:{devices:[['turntable',{vinylNoiseLevel:'none',tt:{pitch:0,output:'line'}}],['integratedBlue',{volume:.6}],['spkPassiveWood'],['spkPassiveCarbon']],cables:[[0,'outL',1,'line0L'],[0,'outR',1,'line0R'],[1,'speakerL',2,'in'],[1,'speakerR',3,'in']]},
+    phono:{devices:[['turntable',{vinylNoiseLevel:'none',tt:{pitch:0,output:'phono'}}],['phonoConverter'],['headphoneAmp',{volume:.7}],['headphone']],cables:[[0,'outL',1,'inL'],[0,'outR',1,'inR'],[1,'outL',2,'inL'],[1,'outR',2,'inR'],[2,'outPhone',3,'in']]},
     selected:{devices:[['streamer'],['rcaMatrix'],['preamp',{volume:.9,bass:5}],['powerStereo'],['shelfRadiator'],['shelfCoax']],cables:[[0,'outL',1,'in1L'],[0,'outR',1,'in1R'],[1,'out1L',2,'in1L'],[1,'out1R',2,'in1R'],[2,'outL',3,'inL'],[2,'outR',3,'inR'],[3,'outL',4,'in'],[3,'outR',5,'in']]},
 };
-const PAIRED=['cdPlayer','integratedBlue','integratedCompact','powerStereo','powerBias','headphoneAmp','headphoneAmp4','spkPassiveWood','spkActiveMonitor','spkActiveCompact','subwoofer','subwooferPassive','headphone','hpOpenRing','adapterRcaP2','adapterP10P2','adapterP2Rca','rcaSwitch','rcaMatrix','speakerSwitch','phonoConverter','speakerConverter','eqStudio','preControl','crossover','btTransmitterPro'];
+const PAIRED=['cdPlayer','turntable','tapeDeck','integratedBlue','integratedCompact','powerStereo','powerBias','headphoneAmp','headphoneAmp4','spkPassiveWood','spkActiveMonitor','spkActiveCompact','subwoofer','subwooferPassive','headphone','hpOpenRing','adapterRcaP2','adapterP10P2','adapterP2Rca','rcaSwitch','rcaMatrix','speakerSwitch','phonoConverter','speakerConverter','eqStudio','preControl','crossover','btTransmitterPro'];
 
 function writeSignal(file){
     const frames=RATE*SECONDS,data=Buffer.alloc(44+frames*4);let seed=12345,low=0;

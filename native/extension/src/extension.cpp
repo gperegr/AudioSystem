@@ -41,6 +41,11 @@ protected:
 		ClassDB::bind_method(D_METHOD("position", "id"), &LabAudio::position);
 		ClassDB::bind_method(D_METHOD("finished", "id"), &LabAudio::finished);
 		ClassDB::bind_method(D_METHOD("level", "id"), &LabAudio::level);
+		ClassDB::bind_method(D_METHOD("start", "id", "frequency", "sweep"), &LabAudio::start, DEFVAL(0.0), DEFVAL(0.0));
+		ClassDB::bind_method(D_METHOD("push", "id", "frames"), &LabAudio::push);
+		ClassDB::bind_method(D_METHOD("spectrum", "id", "smoothing"), &LabAudio::spectrum, DEFVAL(0.8));
+		ClassDB::bind_method(D_METHOD("correlation", "left", "right"), &LabAudio::correlation);
+		ClassDB::bind_method(D_METHOD("audio_channels", "buffer"), &LabAudio::audio_channels);
 		ClassDB::bind_method(D_METHOD("render", "frames"), &LabAudio::render);
 	}
 
@@ -71,6 +76,20 @@ public:
 	double position(int id) { return engine->position(id); }
 	bool finished(int id) { return engine->finished(id); }
 	Vector2 level(int id) { float rms = 0, peak = 0; engine->level(id, rms, peak); return Vector2(rms, peak); }
+	void start(int id, double frequency, double sweep) { engine->start(id, frequency, sweep); }
+	void push(int id, const PackedVector2Array &frames) {
+		const float *samples = reinterpret_cast<const float *>(frames.ptr());
+		engine->push(id, { samples, samples + 2 * frames.size() });
+	}
+	PackedFloat32Array spectrum(int id, double smoothing) {
+		const auto values = engine->spectrum(id, smoothing);
+		PackedFloat32Array out;
+		out.resize(int64_t(values.size()));
+		std::copy(values.begin(), values.end(), out.ptrw());
+		return out;
+	}
+	double correlation(int left, int right) { return engine->correlation(left, right); }
+	int audio_channels(int buffer) const { auto found = buffers.find(buffer); return found == buffers.end() ? 0 : found->second->mono ? 1 : 2; }
 	PackedFloat32Array render(int frames) { PackedFloat32Array out; out.resize(frames * 2); engine->render(out.ptrw(), frames); return out; }
 };
 

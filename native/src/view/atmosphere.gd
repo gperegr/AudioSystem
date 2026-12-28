@@ -33,6 +33,7 @@ var lighting := true
 var plain := false: set = set_plain ## A flat background instead of a room.
 var clock := 0.0
 var eye := Vector2.ZERO
+var view_middle := Vector2.ZERO ## Centre of the view in the window.
 var now := {} ## Interpolated entry of TIMES.
 var changed := true ## Lights moved or changed since the devices were last lit.
 

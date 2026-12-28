@@ -24,6 +24,8 @@ func _initialize() -> void:
 			device.circuit.apply()
 			rig.refresh()
 			for i in device.definition.audio.nodes.size(): # Later nodes belong to interface sounds.
+				if device.definition.audio.nodes[i].kind == "oscillator": # The delay of the tape deck drifts by itself.
+					continue
 				for key: String in case.params[i]:
 					if key in IGNORED or case.params[i][key] == null:
 						continue

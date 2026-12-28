@@ -76,6 +76,8 @@ func signal_of(port: Port, prospective: Cable = null, channel_hint := "", visite
 			if kind != "unknown":
 				found[kind] = true
 		return "mixed" if found.size() > 1 else found.keys()[0] if found.size() == 1 else "unknown"
+	if Library.in_group(type, "TURNTABLE_TYPES"):
+		return device.state.tt.output
 	if port.role.begins_with("lfe-"):
 		return "line"
 	if port.signal_kind != "":

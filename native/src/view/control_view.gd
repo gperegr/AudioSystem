@@ -110,7 +110,9 @@ func refresh() -> void:
 			"knob": state.x = _angle(control, value) if control else 0.0
 			"fader": state.x = lerpf(item.rect[3] / 2.0 - 6.0, 6.0 - item.rect[3] / 2.0, _share(control, value)) if control else 0.0
 			"rocker": state.x = 1.0 if device.powered else -1.0
-			"slide": state.x = 1.0 if device.powered else -1.0
+			"slide":
+				var values: Array = control.get("values", []) if control.get("path", "powered") != "powered" else [false, true]
+				state.x = lerpf(-1.0, 1.0, float(_place(values, device.powered if values == [false, true] else value)) / maxf(1.0, values.size() - 1))
 			"lever":
 				var values: Array = control.values if control and control.path != "powered" else [false, true]
 				var index := _place(values, value)
@@ -129,6 +131,11 @@ func _is_active(item: Dictionary, control: Dictionary, value: Variant) -> bool:
 		return device.paired != null
 	if control.is_empty():
 		return false
+	if control.kind == "action":
+		var phase: String = device.mechanism.phase if device.mechanism else "idle"
+		return phase not in ["idle", "raised", "returning"] if control.path == "start" else phase == "raised" if control.path == "lift" else false
+	if control.kind == "cycle" and not value is bool:
+		return _place(control.values, value) > 0
 	if control.kind == "select":
 		return _place(control.values, value) >= 0
 	return value is bool and value
@@ -262,6 +269,12 @@ func _draw_legends() -> void:
 			_legends.draw_arc(middle + axis * reach, 1.9, 0.0, TAU, 20, Color("b9c0c4"), 0.8, true)
 
 
+func _draw_arrow(at: Vector2, half: float, side: float, ink: Color, bar: bool) -> void:
+	_legends.draw_colored_polygon(PackedVector2Array([at + Vector2(-side * half * 0.7, -half * 0.85), at + Vector2(side * half * 0.8, 0), at + Vector2(-side * half * 0.7, half * 0.85)]), ink)
+	if bar:
+		_legends.draw_rect(Rect2(at + Vector2(side * half * 1.05 - half * 0.15, -half * 0.85), Vector2(half * 0.3, half * 1.7)), ink)
+
+
 func _draw_icon(icon: String, at: Vector2, size: float, ink: Color) -> void:
 	var half := size / 2.0
 	match icon:
@@ -269,6 +282,24 @@ func _draw_icon(icon: String, at: Vector2, size: float, ink: Color) -> void:
 			_legends.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 1.5, -half * 0.8), at + Vector2(-half * 0.2, 0), at + Vector2(-half * 1.5, half * 0.8)]), ink)
 			for x in [0.35, 1.0]:
 				_legends.draw_rect(Rect2(at.x + half * x, at.y - half * 0.8, half * 0.38, half * 1.6), ink)
+		"play", "right", "forward":
+			_draw_arrow(at, half, 1.0, ink, icon == "forward")
+		"left", "back":
+			_draw_arrow(at, half, -1.0, ink, icon == "back")
+		"rewind", "wind":
+			for shift: float in [-0.75, 0.75]:
+				_draw_arrow(at + Vector2(shift * half, 0), half, -1.0 if icon == "rewind" else 1.0, ink, false)
+		"stop":
+			_legends.draw_rect(Rect2(at - Vector2.ONE * half * 0.75, Vector2.ONE * half * 1.5), ink)
+		"lift":
+			for side: float in [-1.0, 1.0]:
+				var middle := at + Vector2(side * half * 1.0, 0)
+				_legends.draw_colored_polygon(PackedVector2Array([middle + Vector2(0, side * half * 0.7), middle + Vector2(-half * 0.7, -side * half * 0.5), middle + Vector2(half * 0.7, -side * half * 0.5)]), ink)
+		"lid":
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half, half * 0.8), at + Vector2(half * 0.9, half * 0.8), at + Vector2(half * 0.9, half * 0.1), at + Vector2(-half, half * 0.1), at + Vector2(-half, half * 0.8)]), ink, 0.9, true)
+			_legends.draw_polyline(PackedVector2Array([at + Vector2(-half, half * 0.1), at + Vector2(-half * 0.5, -half), at + Vector2(half * 1.2, -half), at + Vector2(half * 0.9, half * 0.1)]), ink, 0.9, true)
+		"led", "light":
+			_legends.draw_circle(at, maxf(1.6, half * 0.42), Color(ink, 0.9), true, -1.0, true)
 		"power":
 			_legends.draw_arc(at, half * 0.85, deg_to_rad(-55), deg_to_rad(235), 28, ink, 1.1, true)
 			_legends.draw_line(at - Vector2(0, half * 1.15), at - Vector2(0, half * 0.1), ink, 1.1, true)

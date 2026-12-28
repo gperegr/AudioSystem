@@ -66,6 +66,11 @@ func add_device(type: String, position: Vector2, id := "") -> Device:
 	var device := Device.new(id if id != "" else _new_id(), type, audio)
 	device.position = position
 	devices.append(device)
+	if Mechanism.made_for(type):
+		device.mechanism = Mechanism.new(device, self)
+		device.mechanism.changed.connect(func() -> void: device_changed.emit(device))
+	if device.state.get("playing", false): # The belt drive has no other switch than its power.
+		device.demo_started = clock
 	device.circuit.apply()
 	device_added.emit(device)
 	refresh()
@@ -99,6 +104,7 @@ func remove_device(device: Device) -> void:
 			remove_cable(cable)
 	devices.erase(device)
 	device.circuit.dispose()
+	device.mechanism = null
 	device_removed.emit(device)
 	refresh()
 	edited.emit()
@@ -112,10 +118,21 @@ func set_value(device: Device, path: String, value: Variant) -> void:
 			device.state.trayOpen = value
 			if value:
 				set_playing(device, false)
+		"tt.disc":
+			device.state.tt.disc = value
+			device.mechanism.change_record()
 		_:
+			if path == "tt.pitch" and absf(value) < 0.06: # Rests at zero.
+				value = 0.0
 			if path.begins_with("channelGain.") and device.type == "powerBias":
 				value = roundf(value * 10.0) / 10.0
-			device.store(path, value)
+			if path.begins_with("tt."):
+				change_speed(device, func() -> void:
+					device.store(path, value)
+					if device.state.tt.has("trim33"):
+						device.state.tt.pitch = device.state.tt["trim%d" % int(device.state.tt.speed)])
+			else:
+				device.store(path, value)
 			device.circuit.apply()
 	device_changed.emit(device)
 	revalidate()
@@ -126,6 +143,10 @@ func set_value(device: Device, path: String, value: Variant) -> void:
 ## Puts every control back where it is on a new device; playback, files and Bluetooth stay.
 func restore_settings(device: Device) -> void:
 	var initial: Dictionary = device.definition.initial
+	if device.mechanism and device.mechanism.has_sequence():
+		start_sound(device, false)
+		device.offset = 0.0
+		device.mechanism.reset()
 	for key: String in initial:
 		if key in ["playing", "powered", "repeat", "damage", "solo", "muted"]:
 			continue
@@ -146,6 +167,8 @@ func set_power(device: Device, on: bool) -> void:
 		if pairing == device and device.type == "integratedCompact":
 			pairing = null
 		set_playing(device, false)
+	elif device.type == "turntableBelt":
+		set_playing(device, true)
 	device.circuit.apply()
 	if device.paired:
 		device.paired.circuit.apply()
@@ -269,7 +292,57 @@ func _radio_link(device: Device) -> Array[int]:
 
 # Playback
 
+## Presses play or stop; automatic turntables move the arm first.
 func set_playing(device: Device, playing: bool) -> void:
+	if device.mechanism and device.mechanism.has_sequence():
+		if playing:
+			device.mechanism.start()
+		elif device.mechanism.phase != "idle":
+			device.mechanism.stop()
+	else:
+		start_sound(device, playing)
+
+
+## Changes something that alters the speed without losing the place in the recording.
+func change_speed(device: Device, change: Callable) -> void:
+	device.offset = position_of(device)
+	device.demo_started = clock if device.demo_started >= 0.0 else -1.0
+	change.call()
+	if device.state.get("playing", false) and device.audio_buffer:
+		audio.stop(device.circuit.player)
+		_start_file(device)
+
+
+## A key of the transport that acts once: start, stop, lift, back, forward…
+func act(device: Device, action: String, amount := 1.0) -> void:
+	var mechanism := device.mechanism
+	match action:
+		"resetPitch":
+			set_value(device, "tt.pitch", 0.0)
+			return
+		"back", "forward":
+			skip(device, -10.0 if action == "back" else 10.0)
+		"stop" when mechanism == null or not mechanism.has_sequence():
+			start_sound(device, false)
+			device.offset = 0.0
+		"start": mechanism.start()
+		"stop": mechanism.stop()
+		"lift": mechanism.raise_or_lower()
+		"cueIn": mechanism.cue(-amount)
+		"cueOut": mechanism.cue(amount)
+	device_changed.emit(device)
+	edited.emit()
+
+
+func skip(device: Device, seconds: float) -> void:
+	if device.audio_buffer:
+		seek(device, position_of(device) + seconds)
+	else:
+		device.offset = clampf(position_of(device) + seconds, 0.0, Mechanism.DEMO_SECONDS)
+		device.demo_started = clock if device.demo_started >= 0.0 else -1.0
+
+
+func start_sound(device: Device, playing: bool) -> void:
 	if not device.is_source() or (playing and (device.damaged() or not device.powered)):
 		return
 	var circuit := device.circuit
@@ -291,13 +364,13 @@ func set_playing(device: Device, playing: bool) -> void:
 
 
 func _start_file(device: Device) -> void:
-	audio.play(device.circuit.player, device.audio_buffer, device.offset, device.state.get("repeat", false))
+	audio.play(device.circuit.player, device.audio_buffer, device.offset, device.state.get("repeat", false), Mechanism.rate(device))
 	device.demo_started = clock
 
 
 ## Seconds into the loaded file, or into the demonstration.
 func position_of(device: Device) -> float:
-	var elapsed := clock - device.demo_started if device.state.get("playing", false) and device.demo_started >= 0.0 else 0.0
+	var elapsed := (clock - device.demo_started) * Mechanism.rate(device) if device.state.get("playing", false) and device.demo_started >= 0.0 else 0.0
 	var position := device.offset + elapsed
 	if device.audio_buffer:
 		var duration := audio.audio_duration(device.audio_buffer)
@@ -370,19 +443,38 @@ func tick(delta: float) -> void:
 	clock += delta
 	var running := devices.filter(func(device: Device) -> bool: return device.is_running())
 	for device: Device in running:
+		if device.mechanism and device.mechanism.has_sequence():
+			continue # Its arm notices the end of the record.
 		if device.audio_buffer and not device.state.get("repeat", false) and clock - device.demo_started > 0.1 and audio.finished(device.circuit.player):
 			set_playing(device, false)
 			device.offset = 0.0
+	for device in devices:
+		if device.mechanism:
+			device.mechanism.advance(delta)
 	if running.is_empty():
 		_step = 0
 		_next_note = clock + NOTE_SECONDS
 	elif clock >= _next_note:
 		_next_note = maxf(_next_note + NOTE_SECONDS, clock)
 		for device: Device in running:
-			if not device.audio_buffer:
+			if device.audio_buffer or device.type == "tapeDeck":
+				continue
+			if Library.in_group(device.type, "TURNTABLE_TYPES"):
+				_play_beat(device)
+			else:
 				for channel: String in MELODY:
 					audio.note(device.circuit.notes[channel], WAVES.get(device.type, "triangle"), MELODY[channel][_step % 4], 0.25, 0.22)
 		_step += 1
+
+
+## The demonstration record: a low beat and a click that show changes of speed.
+func _play_beat(device: Device) -> void:
+	var speed := Mechanism.rate(device)
+	for channel: String in device.circuit.notes:
+		if _step % 4 == 0:
+			audio.note(device.circuit.notes[channel], "sine", 50.0 * speed, 0.4, 0.8)
+		if _step % 2 == 1:
+			audio.note(device.circuit.notes[channel], "square", 400.0 * speed, 0.1, 0.08)
 
 
 # Electrical simulation and signal flow
@@ -434,7 +526,7 @@ func _update_output_loads() -> void:
 				device.applied_loads[key] = [signal_kind, ohms]
 				var phones: bool = path.shaper != null
 				var spec: Dictionary = Library.catalog.headphoneOutputs.get(device.type, {"voltsRms": 2.0, "currentRms": 0.06, "outputOhms": 5.0})
-				var source: float = spec.outputOhms if phones else 0.0 if Library.is_passthrough(device.type) else 100.0
+				var source: float = spec.outputOhms if phones else 0.0 if Library.is_passthrough(device.type) else 600.0 if signal_kind == "phono" else 100.0
 				audio.set_param(device.circuit.global_id(int(path.gain)), "gain", ohms / (ohms + source) if is_finite(ohms) else 1.0, 0.025)
 				if phones:
 					var volts: float = minf(spec.voltsRms, spec.currentRms * ohms if is_finite(ohms) else spec.voltsRms)

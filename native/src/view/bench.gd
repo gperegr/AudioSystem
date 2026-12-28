@@ -540,6 +540,8 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 	if control.get("kind") in ["knob", "fader"]:
 		_start_turning(event)
 	else:
+		if control.get("path", "").begins_with("cue"):
+			rig.act(view.device, control.path, 3.0 if event.shift_pressed else 1.0)
 		_mode = Mode.PRESSED
 
 
@@ -572,7 +574,14 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on_control or cable or _port_under(at) else Control.CURSOR_DRAG if view else Control.CURSOR_ARROW
 
 
+func _release_cue() -> void:
+	if _pressed_control.get("path", "").begins_with("cue"):
+		rig.act(_pressed_device, _pressed_control.path, 0.0)
+		_pressed_control = {"kind": "action", "path": "cue"}
+
+
 func _pointer_up(event: InputEventMouseButton) -> void:
+	_release_cue()
 	match _mode:
 		Mode.PRESSED:
 			_mode = Mode.IDLE
@@ -600,6 +609,7 @@ func _notification(what: int) -> void:
 
 ## Escape: gives up the current gesture, then the selection.
 func cancel() -> bool:
+	_release_cue()
 	match _mode:
 		Mode.MOVING, Mode.HOLDING:
 			if _guest:
@@ -750,6 +760,9 @@ func _discard_guest() -> void:
 
 func _press_control(device: Device, control: Dictionary) -> void:
 	match control.kind:
+		"action":
+			if not control.path.begins_with("cue"): # Those act while they are held.
+				rig.act(device, control.path)
 		"pair":
 			rig.press_pair(device)
 		"select":
@@ -762,6 +775,10 @@ func _press_control(device: Device, control: Dictionary) -> void:
 func _start_turning(event: InputEventMouseButton) -> void:
 	_mode = Mode.TURNING
 	_turn_value = _pressed_device.setting(_pressed_control.path)
+	if event.double_click and _pressed_control.path == "tt.pitch":
+		rig.set_value(_pressed_device, "tt.pitch", 0.0)
+		_mode = Mode.IDLE
+		return
 	if event.double_click and _pressed_control.kind == "knob":
 		var neutral: float = 0.0 if _pressed_control.min < 0.0 else _pressed_device.definition.initial.get(_pressed_control.path, _turn_value)
 		rig.set_value(_pressed_device, _pressed_control.path, neutral)
@@ -885,7 +902,8 @@ func _process(delta: float) -> void:
 	var world := Placement.world_size()
 	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	air.advance(delta, pointer, (to_world(size / 2.0) / world * 2.0 - Vector2.ONE).clampf(-1.0, 1.0))
-	RenderingServer.global_shader_parameter_set(&"view_middle", global_position + size / 2.0)
+	air.view_middle = global_position + size / 2.0
+	RenderingServer.global_shader_parameter_set(&"view_middle", air.view_middle)
 	RenderingServer.global_shader_parameter_set(&"view_eye", air.eye * air.depth)
 	if air.changed:
 		_arrange_lights()
@@ -919,6 +937,17 @@ func _follow_feet(delta: float) -> void:
 		_shade_neighbours()
 
 
+func _headroom(device: Device) -> float:
+	var top: float = _stood[device].y
+	var result := INF
+	for other: Device in _stood:
+		if other != device and not Library.is_lamp(other.type):
+			for shape in other.shapes(_stood[other]):
+				if shape.end.y <= top + 1.0 and shape.position.x < _stood[device].x + device.size.x and shape.end.x > _stood[device].x:
+					result = minf(result, top - shape.end.y)
+	return result
+
+
 ## Tells each cabinet and piece of furniture which boxes stand close enough to shade it.
 func _shade_neighbours() -> void:
 	var boxes := {}
@@ -935,6 +964,8 @@ func _shade_neighbours() -> void:
 				near.append([box[0] + shift.x, box[1] + shift.y] + box.slice(2, 6))
 		_views[device].shade(near)
 		_views[device].fold_antenna(near)
+		if device.state.has("lidOpen"):
+			_views[device].leave_headroom(_headroom(device))
 
 
 func _radio_links() -> Array:
@@ -975,7 +1006,7 @@ func _draw_overlay() -> void:
 
 func _draw_readout() -> void:
 	var area: Array = _pressed_control.rect
-	var content := "%s  %s" % [_pressed_control.label, Readout.value(_pressed_control.path, _pressed_device.setting(_pressed_control.path))]
+	var content := "%s  %s" % [_pressed_control.label, Readout.of(_pressed_device, _pressed_control.path)]
 	var width := Look.SEMIBOLD.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 20.0
 	var at: Vector2 = _pressed_device.position + Vector2(area[0] + area[2] / 2.0, area[1] - 8.0)
 	_overlay.draw_set_transform(at, 0.0, Vector2.ONE / zoom)
@@ -999,4 +1030,4 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var control := view.control_at(at - view.position)
 	if control.is_empty():
 		return ""
-	return "%s · %s" % [control.label, Readout.value(control.path, view.device.setting(control.path))] if control.kind in ["knob", "fader"] else str(control.label)
+	return "%s · %s" % [control.label, Readout.of(view.device, control.path)] if control.kind in ["knob", "fader"] else str(control.label)

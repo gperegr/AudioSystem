@@ -274,20 +274,27 @@ public:
 };
 
 class Delay : public Node {
-	Param time;
+	Param time, wow, flutter; // Seconds of slow and fast speed drift, as in a tape transport.
+	double slow = 0, fast = 0;
 	std::vector<float> line[2];
 	int head = 0;
 
 public:
 	Delay() { for (auto &l : line) l.assign(8192, 0.f); }
-	Param *param(const std::string &name) override { return name == "delayTime" ? &time : nullptr; }
+	Param *param(const std::string &name) override { return name == "delayTime" ? &time : name == "wow" ? &wow : name == "flutter" ? &flutter : nullptr; }
 	int tail_blocks() const override { return 64; }
 	void process() override {
 		const Signal &in = inputs[0];
 		Signal &out = outputs[0];
 		out.channels = 2;
 		for (int i = 0; i < kBlock; i++, head = (head + 1) & 8191) {
-			const double samples = std::clamp(time.next() * kRate, 0.0, 8000.0);
+			double seconds = time.next();
+			if (wow.moving() || flutter.moving() || wow.value || flutter.value) {
+				seconds += wow.next() * std::sin(2 * kPi * slow) + flutter.next() * std::sin(2 * kPi * fast);
+				slow = std::fmod(slow + 0.55 / kRate, 1.0);
+				fast = std::fmod(fast + 6.3 / kRate, 1.0);
+			}
+			const double samples = std::clamp(seconds * kRate, 0.0, 8000.0);
 			const int whole = int(samples);
 			const float f = float(samples - whole);
 			for (int c = 0; c < 2; c++) {
@@ -539,6 +546,111 @@ public:
 	}
 };
 
+// Sine generator, steady or sweeping from 20 Hz to 20 kHz and starting again.
+class Tone : public Node {
+	std::shared_ptr<Engine::Shared> shared;
+	double phase = 0, frequency = 1000, sweep = 0, elapsed = 0;
+	bool active = false;
+
+public:
+	explicit Tone(std::shared_ptr<Engine::Shared> s) : shared(std::move(s)) {}
+	bool generates() const override { return active; }
+	void start(double hertz, double seconds) { frequency = hertz; sweep = seconds; elapsed = phase = 0; active = true; }
+	void halt() { active = false; }
+	void process() override {
+		Signal &out = outputs[0];
+		out.clear();
+		if (!active) return;
+		out.silent = false;
+		for (int i = 0; i < kBlock; i++) {
+			double hertz = frequency;
+			if (sweep > 0) {
+				hertz = 20 * std::pow(1000.0, std::min(1.0, elapsed / sweep));
+				elapsed += 1 / kRate;
+				if (elapsed > sweep + 0.03) elapsed = 0;
+			}
+			out.data[0][i] = float(std::sin(2 * kPi * phase));
+			phase = std::fmod(phase + hertz / kRate, 1.0);
+		}
+		shared->position = elapsed;
+	}
+};
+
+// Hiss of tapes, records and empty radio channels, and pink noise for measurements.
+class Noise : public Node {
+	enum Kind { WHITE, PINK, TAPE, VINYL } kind = WHITE;
+	uint32_t seed = 0;
+	double soft[2] = {}, pink[7] = {};
+	int wait = 0, tick = 0, length = 0; // Dust in the groove.
+	double loud = 0, sides[2] = {};
+	bool active = false;
+	double random() { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed / 4294967296.0; }
+	void rest() { wait = int((0.22 + random() * 1.45) * kRate); }
+
+public:
+	Noise(const std::string &name, int id) : kind(name == "pink" ? PINK : name == "tape" ? TAPE : name == "vinyl" ? VINYL : WHITE), seed(2654435761u * uint32_t(id + 1) | 1) {}
+	bool generates() const override { return active; }
+	void start() { active = true; length = tick = 0; rest(); }
+	void halt() { active = false; }
+	void process() override {
+		Signal &out = outputs[0];
+		out.clear();
+		if (!active) return;
+		out.silent = false;
+		out.channels = kind == TAPE || kind == VINYL ? 2 : 1;
+		for (int i = 0; i < kBlock; i++) {
+			const double white = random() * 2 - 1;
+			if (kind == WHITE) { out.data[0][i] = float(white); continue; }
+			if (kind == PINK) {
+				static const double keep[6] = { 0.99886, 0.99332, 0.969, 0.8665, 0.55, -0.7616 }, add[6] = { 0.0555179, 0.0750759, 0.153852, 0.3104856, 0.5329522, -0.016898 };
+				double sum = pink[6] + white * 0.5362;
+				for (int k = 0; k < 6; k++) sum += pink[k] = keep[k] * pink[k] + white * add[k];
+				pink[6] = white * 0.115926;
+				out.data[0][i] = float(sum * 0.11);
+				continue;
+			}
+			const double other = random() * 2 - 1;
+			if (kind == TAPE) { out.data[0][i] = float(white * 0.35); out.data[1][i] = float(other * 0.35); continue; }
+			soft[0] = 0.6 * soft[0] + 0.4 * white;
+			soft[1] = 0.6 * soft[1] + 0.4 * other;
+			double click = 0;
+			if (tick < length) {
+				const double at = double(tick) / length;
+				click = loud * (random() * 1.2 - 0.6 + std::sin(tick * 0.8) * 0.35) * std::min(1.0, at * 30) * std::exp(-at * 7);
+				if (++tick == length) rest();
+			} else if (--wait <= 0) {
+				const double angle = ((random() - 0.5) * 0.8 + 1) * kPi / 4;
+				tick = 0; length = int((0.0015 + random() * 0.004) * kRate); loud = 0.16 + random() * 0.24;
+				sides[0] = std::cos(angle); sides[1] = std::sin(angle);
+			}
+			for (int c = 0; c < 2; c++) out.data[c][i] = float(soft[c] * 0.2 + click * sides[c]);
+		}
+	}
+};
+
+// Sound that arrives from an input of the computer, with a short reserve against gaps.
+class Input : public Node {
+	std::vector<float> ring = std::vector<float>(2 * 16384, 0.f);
+	uint32_t head = 0, tail = 0;
+	bool ready = false;
+
+public:
+	bool generates() const override { return head != tail; }
+	void push(const std::vector<float> &frames) {
+		for (size_t i = 0; i + 1 < frames.size(); i += 2, head++) { ring[2 * (head & 16383)] = frames[i]; ring[2 * (head & 16383) + 1] = frames[i + 1]; }
+		if (head - tail > 9600) tail = head - 2400; // Never let the delay build up.
+	}
+	void process() override {
+		Signal &out = outputs[0];
+		out.clear();
+		if (!ready && head - tail < 1440) return;
+		ready = head - tail >= uint32_t(kBlock);
+		if (!ready) return;
+		out.channels = 2; out.silent = false;
+		for (int i = 0; i < kBlock; i++, tail++) for (int c = 0; c < 2; c++) out.data[c][i] = ring[2 * (tail & 16383) + c];
+	}
+};
+
 // ---------------------------------------------------------------- Engine
 
 Engine::Engine() {
@@ -556,10 +668,11 @@ void Engine::post(Command command) {
 int Engine::create(const std::string &kind, const std::string &type, int channels) {
 	const int id = next_id++;
 	std::shared_ptr<Shared> state;
-	if (kind == "analyser" || kind == "player") state = shared[id] = std::make_shared<Shared>();
+	if (kind == "analyser" || kind == "player" || kind == "tone") state = shared[id] = std::make_shared<Shared>();
 	Node *node = kind == "gain" ? static_cast<Node *>(new Gain) : kind == "biquad" ? new Biquad(type) : kind == "iir" ? new Iir : kind == "shaper" ? new Shaper
 			: kind == "splitter" ? new Splitter(channels) : kind == "merger" ? new Merger : kind == "panner" ? new Panner : kind == "delay" ? new Delay : kind == "convolver" ? new Convolver
-			: kind == "compressor" ? new Compressor : kind == "analyser" ? static_cast<Node *>(new Analyser(state)) : kind == "player" ? new Player(state) : kind == "notes" ? static_cast<Node *>(new Notes) : nullptr;
+			: kind == "compressor" ? new Compressor : kind == "analyser" ? static_cast<Node *>(new Analyser(state)) : kind == "player" ? new Player(state) : kind == "notes" ? static_cast<Node *>(new Notes)
+			: kind == "tone" ? new Tone(state) : kind == "noise" ? new Noise(type, id) : kind == "input" ? static_cast<Node *>(new Input) : nullptr;
 	if (!node) return -1;
 	node->id = id;
 	post([this, id, node] { nodes[id].reset(node); dirty = true; });
@@ -568,6 +681,7 @@ int Engine::create(const std::string &kind, const std::string &type, int channel
 
 void Engine::destroy(int id) {
 	shared.erase(id);
+	smoothed.erase(id);
 	post([this, id] {
 		auto found = nodes.find(id);
 		if (id == 0 || found == nodes.end()) return;
@@ -608,7 +722,20 @@ void Engine::ramp_param(int id, const std::string &name, double value, double se
 void Engine::set_coefficients(int id, std::vector<double> b, std::vector<double> a) { WITH_NODE(Iir, id, node->assign(std::move(b), std::move(a))); }
 void Engine::set_curve(int id, std::vector<float> curve, bool oversample) { WITH_NODE(Shaper, id, node->assign(std::move(curve), oversample)); }
 void Engine::set_impulse(int id, std::shared_ptr<Buffer> impulse) { WITH_NODE(Convolver, id, node->assign(*impulse)); }
-void Engine::stop(int id) { WITH_NODE(Player, id, node->halt()); }
+void Engine::stop(int id) {
+	post([=, this] {
+		auto found = nodes.find(id);
+		if (found == nodes.end()) return;
+		if (auto *node = dynamic_cast<Player *>(found->second.get())) node->halt();
+		if (auto *node = dynamic_cast<Tone *>(found->second.get())) node->halt();
+		if (auto *node = dynamic_cast<Noise *>(found->second.get())) node->halt();
+	});
+}
+void Engine::start(int id, double frequency, double sweep) {
+	WITH_NODE(Tone, id, node->start(frequency, sweep));
+	WITH_NODE(Noise, id, node->start());
+}
+void Engine::push(int id, std::vector<float> interleaved) { WITH_NODE(Input, id, node->push(interleaved)); }
 void Engine::play(int id, std::shared_ptr<Buffer> buffer, double at, bool loop, double rate) {
 	if (auto found = shared.find(id); found != shared.end()) { found->second->position = at; found->second->finished = false; }
 	WITH_NODE(Player, id, node->start(buffer, at, loop, rate));
@@ -628,6 +755,41 @@ void Engine::level(int id, float &rms, float &peak) {
 	double sum = 0;
 	for (uint32_t i = 1; i <= 1024; i++) { const float v = found->second->ring[(head - i) & 2047]; sum += double(v) * v; peak = std::max(peak, std::abs(v)); }
 	rms = float(std::sqrt(sum / 1024));
+}
+
+std::vector<float> Engine::spectrum(int id, double smoothing) {
+	constexpr int size = 2048;
+	std::vector<float> result(size / 2, -200.f);
+	auto found = shared.find(id);
+	if (found == shared.end()) return result;
+	auto &before = smoothed[id];
+	before.resize(size / 2);
+	static const auto window = [] { std::vector<double> w(size); for (int i = 0; i < size; i++) w[i] = 0.42 - 0.5 * std::cos(2 * kPi * i / size) + 0.08 * std::cos(4 * kPi * i / size); return w; }();
+	std::vector<std::complex<double>> x(size);
+	const uint32_t head = found->second->head.load(std::memory_order_acquire);
+	for (int i = 0; i < size; i++) x[i] = found->second->ring[(head + i) & 2047] * window[i];
+	for (int i = 1, j = 0; i < size; i++) { int bit = size >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap(x[i], x[j]); }
+	for (int length = 2; length <= size; length <<= 1) {
+		const std::complex<double> step = std::polar(1.0, -2 * kPi / length);
+		for (int i = 0; i < size; i += length) {
+			std::complex<double> w = 1;
+			for (int k = 0; k < length / 2; k++, w *= step) { const auto odd = x[i + k + length / 2] * w, even = x[i + k]; x[i + k] = even + odd; x[i + k + length / 2] = even - odd; }
+		}
+	}
+	for (int i = 0; i < size / 2; i++) {
+		before[i] = float(smoothing * before[i] + (1 - smoothing) * std::abs(x[i]) / size);
+		result[i] = float(std::max(-200.0, to_db(before[i])));
+	}
+	return result;
+}
+
+float Engine::correlation(int left, int right) {
+	auto a = shared.find(left), b = shared.find(right);
+	if (a == shared.end() || b == shared.end()) return 2;
+	const uint32_t head = std::min(a->second->head.load(std::memory_order_acquire), b->second->head.load(std::memory_order_acquire));
+	double lr = 0, ll = 0, rr = 0;
+	for (uint32_t i = 1; i <= 1024; i++) { const double l = a->second->ring[(head - i) & 2047], r = b->second->ring[(head - i) & 2047]; lr += l * r; ll += l * l; rr += r * r; }
+	return ll > 1e-7 && rr > 1e-7 ? float(std::clamp(lr / std::sqrt(ll * rr), -1.0, 1.0)) : 2.f;
 }
 
 void Engine::visit(Node *node) {
@@ -667,7 +829,7 @@ void Engine::block() {
 			if (node->quiet == node->tail_blocks() + 1) node->reset();
 			for (auto &out : node->outputs) out.clear();
 			// Automation keeps advancing while a node is silent.
-			for (const char *name : { "gain", "frequency", "delayTime", "pan" }) if (Param *param = node->param(name)) if (param->moving()) for (int i = 0; i < kBlock; i++) param->next();
+			for (const char *name : { "gain", "frequency", "delayTime", "wow", "flutter", "pan" }) if (Param *param = node->param(name)) if (param->moving()) for (int i = 0; i < kBlock; i++) param->next();
 			continue;
 		}
 		for (auto &out : node->outputs) out.silent = false;

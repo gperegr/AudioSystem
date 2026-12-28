@@ -56,6 +56,9 @@ def regions(mask):
 # Finish of the knobs, of the keys and switches, and colour of the lamps. The first match wins.
 FINISHES = [
     (('integratedUtility',), ('bakelite', 'green', 'ffc766')),
+    (('turntableLinear',), ('graphite', 'ivory', 'ffb347')),
+    (('turntableVintage', 'turntableDirect', 'tapeDeck'), ('aluminium', 'aluminium', 'ffb347')),
+    (('turntable', 'turntableAutomatic', 'turntableBelt'), ('aluminium', 'graphite', '7dffb0')),
     (('integratedSilver', 'rcaMatrixVintage', 'rcaSwitchVintage', 'speakerSwitchVintage'), ('brass', 'brass', 'ffb347')),
     (('headphoneAmp', 'spkActiveMonitor'), ('ivory', 'ivory', 'ffb347')),
     (('eqVintage', 'mixerVintage', 'powerVintage', 'crossoverVintage'), ('bakelite', 'bakelite', 'ffb347')),
@@ -69,7 +72,7 @@ FINISHES = [
 SOCKETS = {'rca-l': 'f2f2ee', 'rca-r': 'd8262b', 'rca': 'd8262b', 'p10': 'e8920c', 'p2': '1fa66a'}
 # One type family for each kind of manufacturer; the app loads the same files.
 FACES = {'Equipment Modern': 'Figtree-SemiBold', 'Equipment Studio': 'SairaSemiCondensed-SemiBold', 'Equipment Vintage': 'Jost-SemiBold'}
-VELTRON = ('integratedBlue', 'preReference', 'powerBias', 'powerValve')
+VELTRON = ('turntableBelt', 'integratedBlue', 'preReference', 'powerBias', 'powerValve')
 FONTS = Path(__file__).resolve().parents[2] / 'native/assets/fonts'
 SPACING, SMALLEST = .055, 6.0
 
@@ -83,6 +86,8 @@ def dress(device):
             # Power switches stay dark on every front.
             dark = item['shape'] == 'rocker'
             item.update(finish='graphite' if dark else knobs if item['shape'] == 'knob' else keys, tint=lamp)
+            if item['shape'] == 'slide' and device['controls'][item['control']]['path'] != 'powered':
+                item['finish'] = 'aluminium'  # Its position is all that shows the choice.
 
 
 def text_width(face, text, size):
@@ -158,6 +163,8 @@ def letter(device, picture, caps=None):
                 pieces.append({**label, 'text': word, 'rect': [x, y + h * i / len(words), w, h / len(words)], 'left': True})
         else:
             pieces.append(dict(label))
+            if label['text'].startswith('OPEN REEL'):  # Clears the screw above it.
+                pieces[-1].update(rect=[x + 10, y, w, h], left=True)
     solids = [item['rect'] for item in device['hardware']] + [port['rect'] for port in device['ports'] if port['type'] == 'wire']
     middle = lambda rect: rect[0] + rect[2] / 2
     # Pairs of sockets share the label centred between them.
@@ -231,7 +238,10 @@ def chassis(device, picture):
     w, h = (int(v * scale) for v in device['size'])
     front = picture[margin * scale:margin * scale + h, margin * scale:margin * scale + w]
     solid = front[..., 3] > 250
-    rows, columns = np.nonzero(solid.mean(axis=1) > .8)[0], np.nonzero(solid.mean(axis=0) > .5)[0]
+    if device.get('cover'):  # Nothing over the plinth of a turntable belongs to its cabinet.
+        solid[:int(device['cover']['hinge'][1] * scale)] = False
+    rows = np.nonzero(solid.mean(axis=1) > .8)[0]
+    columns = np.nonzero(solid[rows.min():rows.max() + 1].mean(axis=0) > (.9 if device.get('cover') else .5))[0]
     top, bottom, left, right = rows.min(), rows.max() + 1, columns.min(), columns.max() + 1
     edge = np.concatenate([front[top + 6:bottom - 6, left + 4:left + 10, :3].reshape(-1, 3), front[top + 6:bottom - 6, right - 10:right - 4, :3].reshape(-1, 3), front[top + 4:top + 10, left + 6:right - 6, :3].reshape(-1, 3)])
     color = np.median(edge, axis=0) * .85
@@ -273,6 +283,7 @@ def pack(job):
             values = [[frame['value'], -1 if not np.any(np.abs(images[frame['file']][t:b, l:r].astype(np.int16) - base[t:b, l:r]) > 6) else store(images[frame['file']][t:b, l:r])] for frame in frames]
             if len({index for _, index in values}) > 1:
                 layers.append({'power': power, 'path': path, 'rect': [(l / device['scale']) - device['margin'], (t / device['scale']) - device['margin']], 'frames': values})
+    pieces = {piece['name']: {'rect': piece['rect'], 'frames': [store(load(name)) for name in piece['files']]} for piece in device.get('pieces', [])}
     # Shelf packing, tallest first.
     order = sorted(range(len(pictures)), key=lambda i: -pictures[i].shape[0])
     width = max(WIDTH, max(p.shape[1] for p in pictures) + 2)
@@ -292,6 +303,11 @@ def pack(job):
     result = {key: device[key] for key in ('type', 'size', 'initial', 'ports', 'audio', 'controls', 'needles', 'texts', 'leds', 'pair', 'parts', 'hardware')}
     result.update(lettering=lettering, scale=device['scale'], body=body, layers=layers, atlas=[places[i] for i in range(len(pictures))],
                   origin=[crop[0] / device['scale'] - device['margin'], crop[1] / device['scale'] - device['margin']])
+    if pieces:
+        result['pieces'] = pieces
+    for key in ('mechanism', 'cover'):
+        if device.get(key):
+            result[key] = device[key]
     if side := chassis(device, bases['on']):
         result['chassis'] = side
     (target / f"{device['type']}.json").write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
