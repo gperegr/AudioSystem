@@ -5,6 +5,8 @@ extends PanelContainer
 signal audio_requested(device: Device)
 signal cable_edited
 signal resized_content
+signal picked(device: Device) ## Another device of the same system.
+signal notice(text: String)
 
 const WIDTH := 344.0
 const LABELS := {"volume": "Volume", "bass": "Graves", "treble": "Agudos", "balance": "Balanço L/R", "eqLevel": "Nível de saída", "subLevel": "Subwoofer",
@@ -14,6 +16,7 @@ const MATERIALS := {"metal": "Metal", "black": "Preto", "lightWood": "Madeira cl
 const COLORS := ["#ef4444", "#f97316", "#facc15", "#22c55e", "#60a5fa", "#a78bfa", "#e5e7eb", "#64748b"]
 
 var _rig: Rig
+var _preferences: Preferences
 var _device: Device
 var _shape := "" ## Facts that change which controls exist.
 var _body := VBoxContainer.new()
@@ -21,8 +24,9 @@ var _scroll := ScrollContainer.new()
 var _live: Array[Callable] = []
 
 
-func _init(rig: Rig) -> void:
+func _init(rig: Rig, preferences: Preferences) -> void:
 	_rig = rig
+	_preferences = preferences
 	custom_minimum_size.x = WIDTH
 	add_theme_stylebox_override("panel", Look.raised(Look.color("panel", 0.97), 16, Look.color("border", 0.45), Vector2(16, 16)))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -62,7 +66,7 @@ func _clear() -> void:
 
 func _facts(device: Device) -> String:
 	var disc := _rig.records.on_platter(device)
-	return "%s %s %s %s %s" % [device.id, device.damaged(), device.audio_buffer, device.file_name, disc.uri if disc else ""]
+	return "%s %s %s %s %s %s" % [device.id, device.paired != null, device.damaged(), device.audio_buffer, device.file_name, disc.uri if disc else ""]
 
 
 func _refresh() -> void:
@@ -159,11 +163,15 @@ func show_device(device: Device) -> void:
 	sources.add_spectrum()
 	_add_listening(device)
 	_add_signals(device)
+	if not device.ports.is_empty() or device.paired:
+		var levels := HistoryPanel.new(_rig, device)
+		levels.picked.connect(picked.emit)
+		_body.add_child(Kit.section("Histórico do sinal", "history", levels, _preferences.values.signal_history, func(on: bool) -> void: _preferences.store("signal_history", on)))
 	var description := str(Library.catalog.descriptions.get(device.type, ""))
 	if description != "":
 		_body.add_child(Look.text(description, 12, "muted", Look.MEDIUM, true))
 	if not device.damaged() and not device.definition.controls.is_empty():
-		_body.add_child(Kit.button("RESTAURAR CONFIGURAÇÕES", func() -> void: _rig.restore_settings(device)))
+		_body.add_child(Kit.button("RESTAURAR CONFIGURAÇÕES", func() -> void: notice.emit(_rig.restore_settings(device))))
 	for update in _live:
 		update.call()
 	_scroll.scroll_vertical = 0

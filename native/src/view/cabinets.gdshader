@@ -116,6 +116,7 @@ float height(vec2 p) {
 
 // Threads and fibres, too fine to be followed by the ray: a small slope and a change of colour.
 vec3 grain(vec2 p, int material, float r) {
+	if (texture_detail < 0.5) return vec3(0.0);
 	float fine = smoothstep(0.45, 1.3, zoom);
 	if (material == PAPER) {
 		return vec3(p / max(length(p), 0.01) * sin(r * 75.0) * 0.16 * smoothstep(0.2, 0.5, zoom), (noise(p * 0.7) - 0.5) * 0.09 + (noise(p * 2.6) - 0.5) * 0.10 * fine);
@@ -242,6 +243,7 @@ vec4 relief(vec3 view, float pixel) {
 		float lettered = smoothstep(0.30, 0.42, min(print.r, min(print.g, print.b)) - (kind == CLOTH ? 0.22 : 0.16)) * step(size.y * 0.75, at.y) * step(abs(at.x), 60.0);
 		color = mix(color, vec3(0.90, 0.85, 0.72), lettered); weave *= 1.0 - lettered; slope *= 1.0 - lettered; printed = lettered;
 	}
+	weave *= texture_detail;
 	color *= 1.0 + weave.z;
 	vec3 n = normalize(vec3(-slope - weave.xy, 1.0));
 	// Light has to come over the rim to reach the bottom.

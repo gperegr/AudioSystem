@@ -135,6 +135,9 @@ func _make_visual() -> Control:
 	var weather := _titled("Atmosfera", air)
 	box.add_child(weather)
 	_room_only.append(weather)
+	var quality := _from_preferences("quality")
+	box.add_child(_titled("Qualidade visual", Kit.choices([["high", "Alta"], ["low", "Baixa"]], 2, quality[0], quality[1])))
+	box.add_child(Look.text("Baixa: sem texturas nem efeitos de luz e sombra, para computadores mais lentos.", 11, "muted", Look.MEDIUM, true))
 	var effects := Kit.row(6)
 	for each: Array in [["lamp", "Luz e sombras", "lighting"], ["layers", "Paralaxe", "parallax"], ["speaker", "Som da chuva", "rain_sound"]]:
 		var link := _from_preferences(each[2])

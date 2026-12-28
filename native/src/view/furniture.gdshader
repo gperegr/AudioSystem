@@ -64,6 +64,7 @@ vec3 finish(int board, int face, vec3 p, out float gloss) {
 	int material = int(ranges[board].z);
 	vec3 color = tints[material];
 	gloss = 0.35;
+	if (texture_detail < 0.5) return color;
 	bool upright = boards[board].w > boards[board].z;
 	if (material == WOOD || material == PANEL && ranges[board].w > 0.5) {
 		// The grain runs along the board.

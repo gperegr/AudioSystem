@@ -1,6 +1,7 @@
 extends SceneTree
 ## Drops, drags, removes and brings back every kind of equipment at random, through the pointer, and checks
-## that nothing ever goes through anything else, not even while it is in hand.
+## that nothing ever goes through anything else, not even while it is in hand. Only when the room has no place
+## left does something in hand pass over the rest, in red, and it cannot be put down there.
 ## godot --headless --path native -s tests/collisions.gd -- [seed]
 
 const ROUNDS := 45
@@ -11,6 +12,7 @@ var bench := Bench.new(rig, history)
 var chance := RandomNumberGenerator.new()
 var failures := 0
 var checks := 0
+var refusals := 0 ## Moments in a full room with no place at all for what is in hand.
 
 
 func _initialize() -> void:
@@ -45,7 +47,7 @@ func _process(_delta: float) -> bool:
 				history.undo()
 				_check("undo")
 	_open_overlapped(types)
-	print("%d arrangements checked, %d with overlaps" % [checks, failures])
+	print("%d arrangements checked, %d with overlaps, %d times without a free place" % [checks, failures, refusals])
 	quit(1 if failures else 0)
 	return true
 
@@ -60,7 +62,12 @@ func _place(type: String, at := _anywhere()) -> void:
 	for i in 3:
 		bench._move_held(bench.offset + (at + Vector2(chance.randf_range(-300, 300), chance.randf_range(-300, 300)) * (2 - i)) * bench.zoom)
 		_check("holding " + type)
+	var stuck := bench._stuck
+	var count := rig.devices.size()
 	bench._drop()
+	if stuck and rig.devices.size() != count:
+		failures += 1
+		print("FAILED: %s was put down without a free place" % type)
 	_check("placing " + type)
 
 
@@ -90,6 +97,9 @@ func _open_overlapped(types: Array) -> void:
 
 func _check(moment: String) -> void:
 	checks += 1
+	if bench._stuck and not bench._moving.is_empty() and bench._moving.all(func(device: Device) -> bool: return bench._views[device].blocked):
+		refusals += 1
+		return
 	var solids := []
 	for device: Device in bench._views:
 		if not Library.is_lamp(device.type):

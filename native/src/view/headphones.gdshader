@@ -183,6 +183,7 @@ float reflected(vec3 n, vec3 view) {
 }
 
 vec3 wood(vec3 color, vec2 q) {
+	if (texture_detail < 0.5) return color * 0.95;
 	float wave = noise(vec2(q.x * 0.012, q.y * 0.10)) * 3.0;
 	float ring = 0.5 + 0.5 * sin((q.y * 0.32 + wave) * 2.4);
 	return color * (0.84 + 0.22 * ring + (noise(q * vec2(0.06, 2.2)) - 0.5) * 0.24);

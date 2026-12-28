@@ -46,6 +46,12 @@ static func value(path: String, amount: Variant) -> String:
 	return trimmed(amount) if amount is float or amount is int else str(amount)
 
 
+## With the decimals that the position on a knob leaves out.
+static func fine(path: String, amount: float) -> String:
+	var text := value(path, amount)
+	return ("%.2f/10" % (amount * 10.0)).replace(".", ",") if text.ends_with("/10") and path != "signalLevel" else text
+
+
 static func percent(amount: float) -> String:
 	return ("%+.1f%%" % amount if absf(amount) >= 0.05 else "0,0%").replace(".", ",")
 

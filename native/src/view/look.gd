@@ -25,6 +25,12 @@ static func color(key: String, alpha := 1.0) -> Color:
 	return Color(palette[key], alpha)
 
 
+## A light colour of the meters, darkened where the interface is light.
+static func signal_ink(base: String) -> Color:
+	var ink := Color(base)
+	return ink.darkened(0.45) if palette.panel.get_luminance() > 0.5 else ink
+
+
 ## How dark shadows of panels are: light interfaces need much less.
 static func depth() -> float:
 	return 0.35 if palette.side.get_luminance() > 0.5 else 1.0

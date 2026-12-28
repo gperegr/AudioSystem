@@ -6,6 +6,7 @@ uniform vec4 lights[MAX_LIGHTS]; // Position and reach in window coordinates, an
 uniform vec4 light_colors[MAX_LIGHTS]; // Colour and whether a shade blocks the light above.
 uniform vec3 ambient = vec3(1.0);
 global uniform vec2 view_middle; // Centre of the view in window coordinates.
+global uniform float texture_detail; // 0 leaves out grain, weave and brushing.
 global uniform vec2 view_eye; // Small movement of the viewer with the pointer.
 
 // Strength of a light on a place of the window.

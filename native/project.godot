@@ -45,6 +45,10 @@ view_middle={
 "type": "vec2",
 "value": Vector2(720, 450)
 }
+texture_detail={
+"type": "float",
+"value": 1.0
+}
 view_eye={
 "type": "vec2",
 "value": Vector2(0, 0)

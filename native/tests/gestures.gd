@@ -118,7 +118,8 @@ func _run() -> void:
 	check(rig.devices.size() == 2 and not rig.devices[0].rect().grow(-1).intersects(rig.devices[1].rect().grow(-1)), "a device never lands on another")
 	var amp := rig.devices[1]
 
-	# Cables.
+	# Cables. The properties open beside the selected device, so nothing stays selected.
+	key(KEY_ESCAPE)
 	for pair: Array in [["outL", "line0L"], ["outR", "line0R"]]:
 		drag(screen(cd.port(pair[0]).position()), screen(amp.port(pair[1]).position() + Vector2(6, 5)))
 	check(rig.network.cables.size() == 2, "dragging between connectors joins them")
@@ -128,6 +129,8 @@ func _run() -> void:
 	bench.hold_new("speaker", Vector2(100, 100), false)
 	click(screen(amp.position + Vector2(-160, 40)))
 	var speaker := rig.devices[2]
+	check(app._inspector.visible and not app._inspector.get_rect().intersects(bench.seen(speaker)), "the properties open beside the device")
+	key(KEY_ESCAPE)
 	drag(screen(amp.port("speakerL").position()), screen(speaker.ports[0].position()))
 	check(rig.network.cables.size() == 3, "the speaker is connected")
 
@@ -139,11 +142,39 @@ func _run() -> void:
 	bench.cables_hidden = true
 	drag(screen(center), screen(center) + Vector2(0, -30))
 	check(is_equal_approx(amp.state.volume, 0.7), "turning the volume: %s" % amp.state.volume)
+	key(KEY_UP)
+	check(is_equal_approx(amp.state.volume, 0.8), "the arrow keys go on turning it: %s" % amp.state.volume)
+	key(KEY_DOWN)
+	key(KEY_ESCAPE)
+	press(screen(center), true)
+	bench._process(0.5)
+	check(app._fine != null, "a knob held still opens its fine adjustment")
+	press(screen(center), false)
+	app._fine._bar.value = 0.712
+	check(is_equal_approx(amp.state.volume, 0.712), "the fine adjustment goes between the steps: %s" % amp.state.volume)
+	rig.set_value(amp, "volume", 0.7)
+	key(KEY_ESCAPE)
+	check(app._fine == null, "escape closes the fine adjustment")
+	key(KEY_ESCAPE)
 	var play: Dictionary = cd.definition.controls.filter(func(control: Dictionary) -> bool: return control.path == "playing")[0]
 	click(screen(cd.position + Vector2(play.rect[0] + 5, play.rect[1] + 5)))
 	check(cd.state.playing, "the play button starts the player")
 	rig.audio.render(48000)
 	check(speaker.active, "the signal reaches the speaker")
+	_check_history(cd, speaker)
+	key(KEY_ESCAPE)
+	var corner := screen(cd.rect().merge(amp.rect()).merge(speaker.rect()).position) - Vector2(8, 8)
+	press(corner, true, true)
+	move(corner, screen(cd.rect().merge(amp.rect()).end))
+	press(screen(cd.rect().merge(amp.rect()).end), false, true)
+	check(cd in bench.selected and amp in bench.selected, "dragging with shift selects what is inside")
+	var places := rig.devices.map(func(device: Device) -> Vector2: return device.position)
+	key(KEY_ESCAPE)
+	key(KEY_O)
+	check(rig.devices.all(func(device: Device) -> bool: return Placement.can_place(rig.devices, device, device.position)) and places != rig.devices.map(func(device: Device) -> Vector2: return device.position), "everything can be lined up")
+	key(KEY_Z, false, true)
+	check(places == rig.devices.map(func(device: Device) -> Vector2: return device.position), "and put back")
+	bench._stop_flight()
 	bench.cables_hidden = false
 	rig.network.cables[0].label = "Teste"
 	rig.network.cables[0].color = "#60a5fa"
@@ -168,6 +199,19 @@ func _run() -> void:
 	amp = rig.find(amp.id)
 	check(amp != null and rig.network.cables.size() == 3 and is_equal_approx(amp.state.volume, 0.7), "undo brings back the device, its cables and settings")
 	_check_project()
+
+
+## The levels of a system reach every device of it, channel by channel.
+func _check_history(from: Device, to: Device) -> void:
+	var history := SignalHistory.new(rig)
+	check(history.watch(to) and history.entries.map(func(entry: SignalHistory.Entry) -> Device: return entry.device) == [to, rig.devices[1], from], "the history follows the cables")
+	for i in 20:
+		rig.tick(0.05)
+		rig.audio.render(2400)
+		history.measure(0.05)
+	check(history.entries.all(func(entry: SignalHistory.Entry) -> bool: return entry.output.taps.is_empty() or entry.output.state in ["signal", "low", "high"]), "the history hears each output: %s" % [history.entries.map(func(entry: SignalHistory.Entry) -> Array: return [entry.input.state, entry.output.state])])
+	check(history.entries[0].output.state == "unavailable" and history.entries[2].input.state == "unavailable", "connectors that do not exist have no level")
+	history.stop()
 
 
 ## The start menu, the ready-made systems and the lessons.

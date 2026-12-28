@@ -159,14 +159,21 @@ func set_value(device: Device, path: String, value: Variant, turned := false) ->
 
 
 ## Puts every control back where it is on a new device; playback, files and Bluetooth stay.
-func restore_settings(device: Device) -> void:
+## Returns what to tell the person.
+func restore_settings(device: Device) -> String:
 	var initial: Dictionary = device.definition.initial
+	var output: String = device.state.tt.output if device.state.has("tt") else ""
+	var fitting := network.cables.filter(func(cable: Cable) -> bool: return Compatibility.check(network, devices, cable.from, cable.to, false).compatible)
+	if device.is_source():
+		set_playing(device, false)
+		device.offset = 0.0
+		set_repeat(device, false)
 	if device.mechanism and device.mechanism.has_sequence():
 		start_sound(device, false)
 		device.offset = 0.0
 		device.mechanism.reset()
 	for key: String in initial:
-		if key in ["playing", "powered", "repeat", "damage", "solo", "muted", "radioStation", "adapterRotation"]:
+		if key in ["playing", "powered", "repeat", "damage", "radioStation", "adapterRotation"]:
 			continue
 		var value: Variant = initial[key]
 		if key == "selectedSource" and value == null:
@@ -177,10 +184,15 @@ func restore_settings(device: Device) -> void:
 	if device.circuit.radio:
 		device.circuit.radio.armed = false
 	device.circuit.apply()
+	var kept := output == "phono" and fitting.any(func(cable: Cable) -> bool: return not Compatibility.check(network, devices, cable.from, cable.to, false).compatible)
+	if kept: # Going back to LINE would unplug cables.
+		device.store("tt", device.state.tt.merged({"output": output}, true))
+		device.circuit.apply()
 	device_changed.emit(device)
 	revalidate()
 	refresh()
 	edited.emit()
+	return "Ajustes restaurados; saída PHONO mantida para preservar as conexões existentes." if kept else "Configurações padrão restauradas."
 
 
 func set_power(device: Device, on: bool) -> void:
@@ -604,7 +616,9 @@ func _update_amplifiers() -> void:
 				continue
 			amp.applied_loads[key] = ohms
 			var reference := ohms if is_finite(ohms) else 8.0
-			audio.set_limit_curve(amp.circuit.global_id(int(stage.shaper)), Library.peak_limit(Library.amp_power(amp.type, reference), reference))
+			var limit := Library.peak_limit(Library.amp_power(amp.type, reference), reference)
+			amp.peak_limits[int(stage.shaper)] = limit
+			audio.set_limit_curve(amp.circuit.global_id(int(stage.shaper)), limit)
 			audio.set_param(amp.circuit.global_id(int(stage.gate)), "gain", 0.0 if ohms < minimum - 0.01 else 1.0, 0.025)
 
 
@@ -638,7 +652,8 @@ func _update_output_loads() -> void:
 				audio.set_param(device.circuit.global_id(int(path.gain)), "gain", ohms / (ohms + source) if is_finite(ohms) else 1.0, 0.025)
 				if phones:
 					var volts: float = minf(spec.voltsRms, spec.currentRms * ohms if is_finite(ohms) else spec.voltsRms)
-					audio.set_limit_curve(device.circuit.global_id(int(path.shaper)), sqrt(2.0) * volts / Library.LINE_VOLTS)
+					device.peak_limits[int(path.shaper)] = sqrt(2.0) * volts / Library.LINE_VOLTS
+					audio.set_limit_curve(device.circuit.global_id(int(path.shaper)), device.peak_limits[int(path.shaper)])
 
 
 func _update_listening() -> void:
@@ -740,6 +755,17 @@ func level(device: Device, side: int) -> Vector2:
 				break
 			result = result.max(audio.level(id))
 	return result
+
+
+## An amplifier or a headphone output has reached its limit.
+func clipping(device: Device) -> bool:
+	if not device.powered or device.damaged():
+		return false
+	var paths: Array = device.definition.audio.stages.duplicate()
+	for circuit: Dictionary in device.definition.audio.circuits:
+		paths.append_array(circuit.paths)
+	return paths.any(func(path: Dictionary) -> bool:
+		return path.shaper != null and audio.level(device.circuit.global_id(int(path.meter))).y > device.peak_limits.get(int(path.shaper), INF) * 0.94)
 
 
 func channel_rms(amp: Device, channel: String) -> float:

@@ -1540,6 +1540,14 @@
   "Conecte sua interface física ao Mac. Depois, adicione uma Interface USB à sala e selecione-a.": "Connect your physical interface to the Mac. Then add a USB interface to the room and select it.",
   "Selecione sua entrada na lista das propriedades. Para usar a entrada padrão, clique em Iniciar captura. Sem dispositivo ou permissão? Pule o tópico.": "Select your input from the list in the properties. To use the default input, click Start capture. No device or permission? Skip this topic.",
   "Clique em Iniciar captura e permita o microfone quando o macOS pedir. A entrada pode estar ativa mesmo quando não há sinal chegando.": "Click Start capture and allow the microphone when macOS asks. The input can be active even when no signal is coming in.",
+  "12 s · −60 → 0 dBFS": "12 s · −60 → 0 dBFS",
+  "Ajuste fino do knob": "Fine knob control",
+  "Para manter, solte no canvas. Esc cancela o arraste.": "To keep it, drop it on the canvas. Esc cancels the drag.",
+  "Baixa: sem texturas nem efeitos de luz e sombra, para computadores mais lentos.": "Low: no textures or light and shadow effects, for slower computers.",
+  "Enquadrar a seleção ou tudo (C)": "Fit selection or everything (C)",
+  "Solte para descartar": "Drop to discard",
+  "Configurações padrão restauradas.": "Default settings restored.",
+  "Ajustes restaurados; saída PHONO mantida para preservar as conexões existentes.": "Settings restored; PHONO output kept to preserve the existing connections.",
   "TRANSPORTE": "TRANSPORT",
   "PHONO → LINHA": "PHONO → LINE",
   "FIO": "WIRE",
@@ -1738,6 +1746,14 @@
   [
    "(?s)^Botão (.+?)$",
    "{1} button"
+  ],
+  [
+   "(?s)^Pico: (.+?) dBFS$",
+   "Peak: {1} dBFS"
+  ],
+  [
+   "(?s)^Remover (-?[\\d.,]+) equipamentos e seus cabos\\.$",
+   "Remove $1 units and their cables."
   ],
   [
    "(?s)^(Entrada|Saída) · (.+)$",

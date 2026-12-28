@@ -30,6 +30,7 @@ var demo_started := -1.0
 # Results of the electrical simulation, refreshed by Rig.
 var channel_loads := {"L": INF, "R": INF}
 var applied_loads := {} ## Audio node -> load its level was last calculated for.
+var peak_limits := {} ## Audio node that saturates -> highest peak it lets through.
 var routes: Array = [] ## Amplifier channels feeding a passive speaker: [{amp, channel}].
 var base_gain := 1.0
 var overloaded := false

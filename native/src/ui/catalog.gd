@@ -19,6 +19,8 @@ var _scene: SetupScene
 var _glide: Momentum
 var _return := Control.new() ## Covers the cards while a record can be put away.
 var _offered: Records.Item
+var _discarding := 0 ## Pieces of equipment in hand, which can be left here.
+var _dragging := false
 
 
 func _init(preferences: Preferences) -> void:
@@ -80,8 +82,19 @@ func offer(item: Records.Item) -> void:
 	_return.queue_redraw()
 
 
+## Receives equipment that is in hand. "dragging" is false when it follows the pointer without a pressed button.
+func offer_discard(count: int, dragging: bool) -> void:
+	_discarding = count
+	_dragging = dragging
+	_return.visible = count > 0
+	_return.queue_redraw()
+
+
 func _draw_return() -> void:
 	var over := covers(get_global_mouse_position())
+	if _discarding > 0:
+		_draw_discard(over)
+		return
 	_return.draw_rect(Rect2(Vector2.ZERO, _return.size), Look.color("side", 0.94))
 	_return.draw_style_box(Look.box(Look.color("hover") if over else Look.color("panel"), 14, Look.color("accent", 1.0 if over else 0.5)), Rect2(Vector2.ZERO, _return.size).grow(-16.0))
 	var disc := _offered != null and _offered.is_disc
@@ -89,6 +102,24 @@ func _draw_return() -> void:
 	lines[0][0] = lines[0][0] % ("o disco" if disc else "a capa")
 	for i in 2:
 		_return.draw_string(lines[i][1], Vector2(0, _return.size.y / 2.0 - 4.0 + i * 24.0), English.of(lines[i][0]), HORIZONTAL_ALIGNMENT_CENTER, _return.size.x, lines[i][2], Look.color(lines[i][3]))
+
+
+func _draw_discard(over: bool) -> void:
+	var red := Color("f87171")
+	var area := Rect2(Vector2.ZERO, _return.size).grow(-16.0)
+	_return.draw_rect(Rect2(Vector2.ZERO, _return.size), Look.color("side", 0.96))
+	if over:
+		_return.draw_style_box(Look.box(Color(red, 0.16), 14), area)
+	var ink := red if over else Look.color("secondary")
+	for edge: Array in [[area.position, Vector2(area.end.x, area.position.y)], [Vector2(area.end.x, area.position.y), area.end], [area.end, Vector2(area.position.x, area.end.y)], [Vector2(area.position.x, area.end.y), area.position]]:
+		_return.draw_dashed_line(edge[0], edge[1], Color(ink, 1.0 if over else 0.6), 2.0, 8.0)
+	var middle := _return.size.y / 2.0
+	_return.draw_texture(Icons.get_icon("trash", 30), Vector2(_return.size.x / 2.0 - 15.0, middle - 62.0), ink)
+	var lines := ["Clique aqui para descartar" if not _dragging else "Solte para descartar" if over else "Arraste aqui para descartar",
+		"Remover %d equipamentos e seus cabos." % _discarding if _discarding > 1 else "Solte nesta área para remover o equipamento e seus cabos.",
+		"Para manter, solte no canvas. Esc cancela o arraste."]
+	for i in 3:
+		_return.draw_string(Look.BOLD if i == 0 else Look.MEDIUM, Vector2(0, middle - 4.0 + i * 22.0), English.of(lines[i]), HORIZONTAL_ALIGNMENT_CENTER, _return.size.x, 16 if i == 0 else 13, red if over and i == 0 else Look.color("text" if i == 0 else "secondary"))
 
 
 func _process(_delta: float) -> void:

@@ -9,15 +9,24 @@ signal reviewed(from: Port, to: Port, verdict: Compatibility.Verdict) ## A conne
 signal message(text: String)
 signal dropped_outside(devices: Array) ## Released over the catalogue: discard.
 signal placement_ended
+signal discarded_at(place: Vector2) ## In the window.
 signal put_away(item: Records.Item, place: Dictionary) ## A sleeve or record goes back to the collection.
 signal sounded(kind: String) ## A name of InterfaceSounds.
 signal humming(on: bool) ## The plug of a cable is in hand.
 signal carrying(item: Records.Item) ## One is in hand, or none.
+signal moving(count: int, dragging: bool) ## Equipment in hand, or none.
+signal fine_wanted(device: Device, control: Dictionary) ## A knob was held still.
 
-enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING, BROWSING, CARRYING }
+## Order in which equipment is lined up.
+const ORDER := ["turntable", "turntableVintage", "turntableLinear", "cdPlayer", "streamer", "btReceiverA", "btTransmitterPro", "receiver", "eqStudio", "eqVintage", "mixer", "mixerVintage",
+	"crossover", "crossoverVintage", "rcaSwitch", "speakerSwitch", "speakerSwitchVintage", "headphoneAmp", "headphoneAmp4", "powerAmp", "spkPassiveWood", "spkPassiveCarbon", "spkPassiveGridBlack",
+	"spkPassiveGridOrange", "spkActiveMonitor", "spkActiveBookshelf", "subwoofer", "subwooferCube", "subwooferPro", "subwooferPassive", "subwooferPassiveVintage", "headphone", "hpStudio", "hpClassic"]
+
+enum Mode { IDLE, PANNING, PRESSED, MOVING, HOLDING, PORT_PRESSED, PATCHING, TURNING, SEEKING, BROWSING, CARRYING, SELECTING }
 
 const MIN_ZOOM := 0.175
 const MAX_ZOOM := 2.5
+const HOLD := 0.48 ## Seconds that open the fine adjustment of a knob.
 const DRAG_START := 4.0
 const PORT_REACH := 36.0
 const KNOB_TRAVEL := 150.0
@@ -74,6 +83,9 @@ var _swing_speed := Vector2.ZERO
 var _turn_value := 0.0
 var _turn_anchor := Vector2.ZERO
 var _turn_fine := false
+var _held_still := -1.0 ## Seconds since a knob was pressed, or -1 once it has moved.
+var _touched_device: Device ## Its last knob answers to the arrow keys.
+var _touched_control := {}
 var _hover_cable: Cable
 var _shelf: CoverflowView ## Being browsed.
 var _shelf_part := {}
@@ -482,6 +494,8 @@ func delete_selection() -> void:
 		rig.remove_cable(selected_cable)
 	elif not selected.is_empty():
 		sounded.emit("discard")
+		for device in selected:
+			discarded_at.emit(global_position + offset + device.rect().get_center() * zoom)
 		history.remove(selected.duplicate())
 		select([])
 
@@ -545,6 +559,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		_pointer_moved(event)
+	elif event is InputEventKey and event.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_PAGEUP, KEY_PAGEDOWN, KEY_HOME, KEY_END]:
+		if event.pressed:
+			_nudge(event.keycode)
+		accept_event() # Otherwise the focus would leave the bench.
 	elif event is InputEventMagnifyGesture:
 		zoom_at(zoom * event.factor, event.position)
 	elif event is InputEventPanGesture and _shelf_under(to_world(event.position)):
@@ -582,7 +600,7 @@ func _pointer_down(event: InputEventMouseButton) -> void:
 				select_cable(null)
 			if not selected.is_empty():
 				select([])
-		_mode = Mode.PANNING
+		_mode = Mode.SELECTING if event.shift_pressed else Mode.PANNING
 		return
 	_pressed_device = view.device
 	_pressed_control = control
@@ -615,6 +633,8 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 	match _mode:
 		Mode.PANNING:
 			move_view(zoom, _press_offset + event.position - _press)
+		Mode.SELECTING:
+			_overlay.queue_redraw()
 		Mode.PRESSED:
 			if travelled > DRAG_START:
 				_start_moving(to_world(_press), Mode.MOVING)
@@ -627,6 +647,8 @@ func _pointer_moved(event: InputEventMouseMotion) -> void:
 		Mode.PATCHING:
 			_move_patch(event)
 		Mode.TURNING:
+			if travelled > 8.0:
+				_held_still = -1.0
 			_turn(event)
 		Mode.BROWSING:
 			_browse(event)
@@ -666,6 +688,10 @@ func _pointer_up(event: InputEventMouseButton) -> void:
 				_start_moving(to_world(event.position), Mode.HOLDING)
 		Mode.MOVING:
 			_drop()
+		Mode.SELECTING:
+			_mode = Mode.IDLE
+			_overlay.queue_redraw()
+			_select_inside(event.position)
 		Mode.PATCHING:
 			_end_patch()
 		Mode.TURNING:
@@ -682,7 +708,7 @@ func _pointer_up(event: InputEventMouseButton) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _mode in [Mode.MOVING, Mode.PATCHING, Mode.TURNING, Mode.PANNING, Mode.BROWSING, Mode.CARRYING]:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _mode in [Mode.MOVING, Mode.PATCHING, Mode.TURNING, Mode.PANNING, Mode.SELECTING, Mode.BROWSING, Mode.CARRYING]:
 		cancel()
 
 
@@ -721,6 +747,78 @@ func cancel() -> bool:
 	return false
 
 
+func _marquee(at: Vector2) -> Rect2:
+	return Rect2(to_world(_press), to_world(at) - to_world(_press)).abs()
+
+
+func _select_inside(at: Vector2) -> void:
+	if at.distance_to(_press) <= 3.0:
+		return
+	var area := _marquee(at)
+	var devices := selected.duplicate()
+	for device in rig.devices:
+		if device not in devices and area.intersects(Rect2(_drawn_position(device), device.size), true):
+			devices.append(device)
+	select(devices)
+
+
+## Where a device is seen, in the coordinates of whatever holds the bench.
+func seen(device: Device) -> Rect2:
+	return Rect2(position + offset + _drawn_position(device) * zoom, device.size * zoom)
+
+
+## A new unit lands with a little weight.
+func _land(device: Device) -> void:
+	if Library.is_lamp(device.type):
+		return
+	var view: DeviceView = _views[device]
+	var fall := view.create_tween()
+	for step: Array in [[-14.0, 1.5, 0.33], [1.5, -0.6, 0.12], [-0.6, 0.0, 0.15]]:
+		fall.tween_method(func(lift: float) -> void:
+			if device not in _moving:
+				view.position = device.position + Vector2(0, lift), step[0], step[1], step[2]).set_trans(Tween.TRANS_SINE)
+
+
+## Lines everything up in columns, sources first. With several selected, only those.
+func organize() -> void:
+	var devices: Array = (selected if selected.size() > 1 else rig.devices).duplicate()
+	if devices.is_empty() or _mode != Mode.IDLE:
+		return
+	devices.sort_custom(func(a: Device, b: Device) -> bool:
+		var ranks := [a, b].map(func(device: Device) -> int: return ORDER.find(device.type) if device.type in ORDER else 99)
+		return ranks[0] < ranks[1] if ranks[0] != ranks[1] else a.name().naturalnocasecmp_to(b.name()) < 0)
+	var columns := mini(4, ceili(sqrt(devices.size())))
+	var widths: Array[float] = []
+	var heights: Array[float] = []
+	widths.resize(columns)
+	widths.fill(0.0)
+	heights.resize(ceili(devices.size() / float(columns)))
+	heights.fill(0.0)
+	for i in devices.size():
+		widths[i % columns] = maxf(widths[i % columns], devices[i].size.x)
+		heights[i / columns] = maxf(heights[i / columns], devices[i].size.y)
+	var wanted := []
+	for i in devices.size():
+		var at := Vector2(48.0, 52.0)
+		for column in i % columns:
+			at.x += widths[column] + 52.0
+		for row in i / columns + 1:
+			at.y += heights[row] + (52.0 if row > 0 else 0.0)
+		wanted.append(Vector2(at.x, at.y - devices[i].size.y))
+	var positions := Placement.settle(rig.devices, devices, wanted)
+	if positions.is_empty():
+		message.emit("Não há espaço livre para esse conjunto.")
+		return
+	var before := devices.map(func(device: Device) -> Vector2: return device.position)
+	for i in devices.size():
+		devices[i].position = positions[i]
+		_put(devices[i], positions[i])
+	_reshape_cables()
+	history.moved(devices, before, positions)
+	rig.edited.emit()
+	fit()
+
+
 # Moving equipment
 
 func _start_moving(grab: Vector2, mode: Mode) -> void:
@@ -731,6 +829,7 @@ func _start_moving(grab: Vector2, mode: Mode) -> void:
 	_mode = mode
 	_order_devices()
 	sounded.emit("pickup")
+	moving.emit(_moving.size(), mode == Mode.MOVING)
 
 
 ## Holds a new device from the catalogue under the pointer until it is placed or cancelled.
@@ -743,6 +842,7 @@ func hold_new(type: String, at: Vector2, dragging: bool) -> void:
 	_grab = to_world(at)
 	_before = [_grab - _guest.size / 2.0]
 	_mode = Mode.MOVING if dragging else Mode.HOLDING
+	moving.emit(1, dragging)
 	_order_devices()
 	_move_held(at)
 
@@ -791,6 +891,7 @@ func _drop() -> void:
 		if _guest:
 			_discard_guest()
 			return
+		discarded_at.emit(pointer)
 		var discarded := _moving.duplicate()
 		cancel()
 		sounded.emit("discard")
@@ -809,6 +910,7 @@ func _drop() -> void:
 		sounded.emit("drop")
 		var device := rig.add_device(type, positions[0])
 		select([device])
+		_land(device)
 		return
 	var moved := _moving.duplicate()
 	var before := _before
@@ -826,6 +928,7 @@ func _end_moving() -> void:
 			_views[device].blocked = false
 	_moving.clear()
 	_mode = Mode.IDLE
+	moving.emit(0, false)
 	for device: Device in _views:
 		_views[device].refresh()
 		_put(device, device.position)
@@ -1105,6 +1208,9 @@ func _sound_key(down: bool) -> void:
 
 func _start_turning(event: InputEventMouseButton) -> void:
 	_mode = Mode.TURNING
+	_held_still = 0.0
+	_touched_device = _pressed_device
+	_touched_control = _pressed_control
 	_turn_value = _pressed_device.setting(_pressed_control.path)
 	if event.double_click and _pressed_control.path == "tt.pitch":
 		rig.set_value(_pressed_device, "tt.pitch", 0.0)
@@ -1156,6 +1262,19 @@ func _turn_to(value: float) -> void:
 		rig.set_value(_pressed_device, control.path, stepped, true)
 		sounded.emit("slide" if control.kind == "fader" else "turn:%s" % _hardware().get("finish", "graphite"))
 	_overlay.queue_redraw()
+
+
+## Arrow keys, Page Up, Page Down, Home and End move the last knob or fader used.
+func _nudge(key: Key) -> void:
+	if _mode != Mode.IDLE or _touched_device not in rig.devices or _touched_device not in selected:
+		return
+	var control := _touched_control
+	var now: float = _touched_device.setting(control.path)
+	var way := 1.0 if key in [KEY_UP, KEY_RIGHT, KEY_PAGEUP] else -1.0
+	var goal: float = control.min if key == KEY_HOME else control.max if key == KEY_END else now + way * control.step * (5.0 if key in [KEY_PAGEUP, KEY_PAGEDOWN] else 1.0)
+	_pressed_device = _touched_device
+	_pressed_control = control
+	_turn_to(goal)
 
 
 # Cables
@@ -1239,6 +1358,11 @@ func _clear_patch() -> void:
 # Animation and overlays
 
 func _process(delta: float) -> void:
+	if _mode == Mode.TURNING and _held_still >= 0.0:
+		_held_still += delta
+		if _held_still >= HOLD:
+			_held_still = -1.0
+			fine_wanted.emit(_pressed_device, _pressed_control)
 	for view: DeviceView in _views.values():
 		view.animate(delta)
 	for view: RecordView in _record_views.values():
@@ -1348,6 +1472,10 @@ func _draw_overlay() -> void:
 		elif port == _patch_target:
 			_overlay.draw_circle(at, radius, Color(Color("ef4444"), 0.3))
 			_overlay.draw_arc(at, radius, 0, TAU, 28, Color("ef4444"), 2.5 / maxf(zoom, 0.5), true)
+	if _mode == Mode.SELECTING:
+		var area := _marquee(_pointer)
+		_overlay.draw_rect(area, Look.color("accent", 0.14))
+		_overlay.draw_rect(area, Look.color("accent"), false, 1.5 / zoom)
 	if _mode == Mode.TURNING:
 		_draw_readout()
 

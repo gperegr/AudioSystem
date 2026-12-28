@@ -17,6 +17,7 @@ var _rain_sound := RainSound.new(rig)
 var _panels := Control.new()
 var _catalog: Catalog
 var _inspector: Inspector
+var _fine: FineControl ## Open over a knob.
 var _settings: SettingsPanel
 var _toolbar: PanelContainer
 var _zoom_label: Label
@@ -106,6 +107,10 @@ func _connect_signals() -> void:
 	bench.dropped_outside.connect(func(devices: Array) -> void:
 		history.remove(devices)
 		bench.select([]))
+	bench.discarded_at.connect(func(place: Vector2) -> void: add_child(DustCloud.new(place)))
+	bench.moving.connect(func(count: int, dragging: bool) -> void: _catalog.offer_discard(count, dragging))
+	bench.fine_wanted.connect(_open_fine)
+	bench.view_changed.connect(_close_fine)
 	bench.put_away.connect(func(item: Records.Item, place: Dictionary) -> void:
 		history.put_away(item, place)
 		say("Disco guardado na capa do álbum." if item.is_disc else "Álbum guardado na coleção."))
@@ -142,7 +147,9 @@ func _build_panels() -> void:
 	_panels.add_child(_make_top_bar())
 	_toolbar = _make_toolbar()
 	_panels.add_child(_toolbar)
-	_inspector = Inspector.new(rig)
+	_inspector = Inspector.new(rig, preferences)
+	_inspector.picked.connect(func(device: Device) -> void: bench.select([device]))
+	_inspector.notice.connect(say)
 	_inspector.audio_requested.connect(_choose_audio)
 	_inspector.cable_edited.connect(func() -> void:
 		bench.cable_changed()
@@ -240,7 +247,7 @@ func _make_toolbar() -> PanelContainer:
 	_redo = Kit.icon_button("redo", "Refazer", history.redo)
 	line.add_child(_undo)
 	line.add_child(_redo)
-	line.add_child(Kit.icon_button("fit", "Enquadrar", bench.fit))
+	line.add_child(Kit.icon_button("fit", "Enquadrar a seleção ou tudo (C)", bench.fit))
 	line.add_child(Kit.icon_button("zoom_out", "Diminuir zoom", func() -> void: bench.zoom_at(bench.zoom / 1.15, bench.size / 2.0)))
 	_zoom_label = Look.text("%d%%" % roundi(bench.zoom * 100.0), 12, "text", Look.SEMIBOLD)
 	_zoom_label.custom_minimum_size.x = 44
@@ -269,13 +276,53 @@ func _arrange() -> void:
 	_toolbar.position = Vector2(roundf((size.x - _toolbar.size.x) / 2.0), TOP + GAP)
 	_settings.fit(bench.size.y - GAP * 2.0)
 	_settings.position = Vector2(size.x - _settings.size.x - GAP, TOP + GAP)
-	_inspector.fit(bench.size.y - GAP * 2.0)
-	_inspector.position = Vector2(size.x - Inspector.WIDTH - GAP, TOP + GAP)
+	_place_inspector()
 	if _guide:
 		_guide.reset_size()
 		_guide.position = Vector2(GAP, TOP + GAP)
 	_toast.reset_size()
 	_toast.position = Vector2(roundf((size.x - _toast.size.x) / 2.0), (size.y if _home else size.y - Catalog.HEIGHT + Catalog.INSET) - _toast.size.y - GAP)
+
+
+## Beside the selected device, wherever there is room; the properties of a cable stay at the right.
+func _place_inspector() -> void:
+	if not _inspector.visible:
+		return
+	var left := size.x - Inspector.WIDTH - GAP
+	var device: Device = bench.selected[0] if bench.selected.size() == 1 and not bench.selected_cable else null
+	var beside := bench.seen(device) if device else Rect2()
+	if device:
+		var gap := 16.0
+		if left >= beside.end.x + gap:
+			left = beside.end.x + gap
+		elif beside.position.x - Inspector.WIDTH - gap >= GAP:
+			left = beside.position.x - Inspector.WIDTH - gap
+		else:
+			left = clampf(beside.get_center().x - Inspector.WIDTH / 2.0, GAP, left)
+		left = maxf(left, GAP)
+	var top := TOP + GAP
+	if left < _toolbar.position.x + _toolbar.size.x + GAP and left + Inspector.WIDTH > _toolbar.position.x - GAP:
+		top += _toolbar.size.y + GAP
+	var bottom := bench.position.y + bench.size.y - GAP
+	_inspector.fit(bottom - top)
+	_inspector.position = Vector2(left, clampf(beside.get_center().y - _inspector.size.y / 2.0, top, bottom - _inspector.size.y) if device else top).round()
+
+
+func _open_fine(device: Device, control: Dictionary) -> void:
+	_close_fine()
+	_fine = FineControl.new(rig, device, control)
+	_panels.add_child(_fine)
+	_fine.reset_size()
+	var seen := bench.seen(device)
+	var knob := Rect2(seen.position + Vector2(control.rect[0], control.rect[1]) * bench.zoom, Vector2(control.rect[2], control.rect[3]) * bench.zoom)
+	_fine.position = Vector2(clampf(knob.get_center().x - _fine.size.x / 2.0, 8.0, size.x - _fine.size.x - 8.0), clampf(knob.position.y - _fine.size.y - 10.0, TOP + 8.0, size.y - _fine.size.y - 8.0))
+
+
+func _close_fine() -> void:
+	if _fine:
+		_fine.visible = false
+		_fine.queue_free()
+		_fine = null
 
 
 func _restore_view() -> void:
@@ -290,6 +337,7 @@ func _restore_view() -> void:
 
 
 func _show_selection() -> void:
+	_close_fine()
 	if bench.selected_cable:
 		_inspector.show_cable(bench.selected_cable)
 	elif bench.selected.size() == 1:
@@ -583,9 +631,11 @@ func _apply_preferences() -> void:
 	rig.apply_master()
 	var air := bench.air
 	air.rain_goal = values.rain_level if values.rain else 0.0
-	air.dust = values.dust
+	var plain: bool = values.quality == "low"
+	air.dust = 0.0 if plain else values.dust
+	RenderingServer.global_shader_parameter_set(&"texture_detail", 0.0 if plain else 1.0)
 	air.depth = 1.0 if values.parallax else 0.0
-	air.lighting = values.lighting
+	air.lighting = values.lighting and not plain
 	air.changed = true
 	bench.move_view(bench.zoom, bench.offset)
 	Compatibility.guided = values.guided
@@ -782,6 +832,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	rig.tick(delta)
+	_place_inspector()
 	_equipment_sounds.tick(delta)
 	_meter_time += delta
 	if _meter_time >= 0.08:
@@ -796,6 +847,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse and bench.is_dragging_new():
 		bench.follow(event)
+	if _fine and event is InputEventMouseButton and event.pressed and not _fine.get_global_rect().has_point(event.position):
+		_close_fine()
+	elif _fine and event is InputEventMouseButton and not event.pressed:
+		_fine.focus()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -809,14 +864,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_calibration.finished.emit()
 			get_viewport().set_input_as_handled()
 		return
-	if _home and not _dialog and key.keycode != KEY_O:
+	if _home and not _dialog and not (command and key.keycode == KEY_O):
 		if key.keycode == KEY_ESCAPE:
 			_home.go_back()
 			get_viewport().set_input_as_handled()
 		return
 	match key.keycode:
 		KEY_ESCAPE:
-			if _dialog:
+			if _fine:
+				_close_fine()
+			elif _dialog:
 				_close_dialog()
 			elif _guide:
 				stop_guide()
@@ -836,6 +893,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_O when command: _choose_project()
 		KEY_N when command: _ask_new()
 		KEY_A when command: bench.select(rig.devices.duplicate())
+		KEY_C when not command and not _dialog: bench.fit()
+		KEY_O when not command and not _dialog: bench.organize()
 		_: used = false
 	if used:
 		get_viewport().set_input_as_handled()

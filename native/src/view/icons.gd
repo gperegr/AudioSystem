@@ -70,6 +70,7 @@ const PATHS := {
 	"storm": '<path d="M5 16a4 4 0 0 1-.5-8 6 6 0 0 1 11.5-2 4.5 4.5 0 0 1 1 9h-1"/><path d="m6 16-2 5m7-5-2 5m7-5-2 5m7-5-2 5"/>',
 	"speaker": '<path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8"/>',
 	"speaker_off": '<path d="M4 9h4l5-4v14l-5-4H4Z M17 8a6 6 0 0 1 0 8M3 3l18 18"/>',
+	"history": '<path d="M3 5v14h18M6 14l3-5 3 4 3-7 3 5 2-2"/>',
 	"layers": '<path d="m12 3 9 5-9 5-9-5ZM4 12.5l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/>',
 	"lamp": '<path d="M8 3h8l4 9H4ZM12 12v8m-4 0h8M7 15l-1 2m11-2 1 2"/>',
 	"equipment": '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M13 10h5m-5 4h5"/>',
