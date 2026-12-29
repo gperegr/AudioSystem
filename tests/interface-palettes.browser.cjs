@@ -50,6 +50,8 @@ const root=path.resolve(__dirname,'..');
                     document.querySelectorAll('.app-settings-content .settings-group').forEach(group=>group.open=true);
                 });
                 await page.waitForTimeout(500);
+                // Measure the resting colours, not a frame of the palette fade.
+                await page.evaluate(()=>Promise.all(document.getAnimations().filter(animation=>animation instanceof CSSTransition).map(animation=>animation.finished.catch(()=>{}))));
                 const controls=await page.evaluate(()=>{
                     const color=el=>getComputedStyle(el);
                     const visible=el=>!!el.getClientRects().length;
