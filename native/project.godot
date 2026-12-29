@@ -41,15 +41,11 @@ environment/defaults/default_clear_color=Color(0.094, 0.122, 0.157, 1)
 
 [shader_globals]
 
-view_middle={
-"type": "vec2",
-"value": Vector2(720, 450)
-}
 texture_detail={
 "type": "float",
 "value": 1.0
 }
-view_eye={
+view_lean={
 "type": "vec2",
-"value": Vector2(0, 0)
+"value": Vector2(0.25, 0.24)
 }

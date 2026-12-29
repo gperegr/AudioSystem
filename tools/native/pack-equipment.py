@@ -246,6 +246,11 @@ def letter(device, picture, caps=None):
     return result
 
 
+def top_of(device):
+    """Height of the cabinet, when the app models what stands on it."""
+    return device['cover']['hinge'][1] if device.get('cover') else {'powerValve': 184, 'streamIntegrated': 27, 'floorDiamond': 80, 'shelfTop': 70}.get(device['type'])
+
+
 def chassis(device, picture):
     """Outline of the front panel and colour of its edges, for the sides of the cabinet that the app models."""
     kind, scale, margin = device['type'], device['scale'], device['margin']
@@ -254,14 +259,55 @@ def chassis(device, picture):
     w, h = (int(v * scale) for v in device['size'])
     front = picture[margin * scale:margin * scale + h, margin * scale:margin * scale + w]
     solid = front[..., 3] > 250
-    if device.get('cover'):  # Nothing over the plinth of a turntable belongs to its cabinet.
-        solid[:int(device['cover']['hinge'][1] * scale)] = False
+    if top_of(device):  # Nothing over it belongs to the cabinet.
+        solid[:int(top_of(device) * scale)] = False
     rows = np.nonzero(solid.mean(axis=1) > .8)[0]
     columns = np.nonzero(solid[rows.min():rows.max() + 1].mean(axis=0) > (.9 if device.get('cover') else .5))[0]
     top, bottom, left, right = rows.min(), rows.max() + 1, columns.min(), columns.max() + 1
     edge = np.concatenate([front[top + 6:bottom - 6, left + 4:left + 10, :3].reshape(-1, 3), front[top + 6:bottom - 6, right - 10:right - 4, :3].reshape(-1, 3), front[top + 4:top + 10, left + 6:right - 6, :3].reshape(-1, 3)])
     color = np.median(edge, axis=0) * .85
-    return {'rect': [round(float(v) / scale, 1) for v in (left, top, right - left, bottom - top)], 'color': '%02x%02x%02x' % tuple(int(c) for c in color)}
+    result = {'rect': [round(float(v) / scale, 1) for v in (left, top, right - left, bottom - top)], 'color': '%02x%02x%02x' % tuple(int(c) for c in color)}
+    result['boxes'] = outline(front[..., 3], [left, top, right, bottom], scale)
+    return result
+
+
+def outline(alpha, box, scale):
+    """Boxes [x, y, width, height, corners] of a front, whose upper or lower part can be narrower. Corners go clockwise from the top left."""
+    left, top, right, bottom = box
+    solid = alpha > 235  # Shadows painted around the front are lighter.
+    ends = [(np.nonzero(row)[0].min(), np.nonzero(row)[0].max() + 1) if row.any() else (left, right) for row in solid[top:bottom]]
+    count = len(ends)
+
+    def step(rows):
+        """First row of the wider part, when it starts at once and not in a curve."""
+        for i in range(8, count // 2):
+            near, far = rows[i - 3], rows[i]
+            if near[0] - far[0] > 5 * scale and far[1] - near[1] > 5 * scale and near[0] - rows[max(0, i - 8)][0] < 2:
+                return i
+        return 0
+
+    above, below = step(ends), step(ends[::-1])
+    wide = ends[count // 2]
+    parts = [[wide[0], top + max(0, above - 2), wide[1], bottom - max(0, below - 2)] if above or below else [left, top, right, bottom]]
+    if above:
+        parts.append([ends[above // 2][0], top, ends[above // 2][1], top + above + 6])
+    if below:
+        parts.append([ends[-below // 2][0], bottom - below - 6, ends[-below // 2][1], bottom])
+    result = []
+    for l, t, r, b in parts:
+        corners = []
+        side = min(60 * scale, (b - t) // 2, (r - l) // 2)
+        y, x = np.mgrid[:side, :side] + .5
+        for flip_x, flip_y in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            window = solid[t:b, l:r]
+            window = window[:, ::-1] if flip_x else window
+            window = (window[::-1] if flip_y else window)[:side, :side]
+            misses = [np.count_nonzero(((x > radius) | (y > radius) | (np.hypot(x - radius, y - radius) < radius)) != window) for radius in np.arange(0, side, .5)]
+            corners.append(round(float(np.argmin(misses)) * .5 / scale, 1))
+        if corners[0] > corners[3] + 1 and corners[0] >= 7:  # A thick edge painted under the front hides its lower corners.
+            corners[2:] = corners[1::-1]
+        result.append([round(float(v) / scale, 1) for v in (l, t, r - l, b - t)] + [corners])
+    return result
 
 
 def pack(job):
@@ -329,6 +375,8 @@ def pack(job):
             result[key] = device[key]
     if side := chassis(device, bases['on']):
         result['chassis'] = side
+    if top_of(device):
+        result['top'] = top_of(device)
     (target / f"{device['type']}.json").write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
     return device['type'], atlas.shape
 

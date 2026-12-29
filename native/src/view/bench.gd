@@ -1371,9 +1371,7 @@ func _process(delta: float) -> void:
 	var world := Placement.world_size()
 	var pointer := (_pointer / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	air.advance(delta, pointer, (to_world(size / 2.0) / world * 2.0 - Vector2.ONE).clampf(-1.0, 1.0))
-	air.view_middle = global_position + size / 2.0
-	RenderingServer.global_shader_parameter_set(&"view_middle", air.view_middle)
-	RenderingServer.global_shader_parameter_set(&"view_eye", air.eye * air.depth)
+	RenderingServer.global_shader_parameter_set(&"view_lean", air.lean())
 	if air.changed:
 		_arrange_lights()
 		for view: DeviceView in _views.values():

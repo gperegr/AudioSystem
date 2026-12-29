@@ -1,15 +1,27 @@
 class_name DeckView
-extends Node2D
-## Moving parts of turntables and of the tape deck, drawn from their own pictures, and the dust cover, which is
-## a transparent box. A three-dimensional edition can animate meshes from the same Mechanism.
+extends ModelView
+## Moving parts: solids of turntables, the reels of the tape deck and the dust cover,
+## which is a transparent box. A three-dimensional edition can animate meshes from the same Mechanism.
+
+const DEPTH := Bodies.DEPTH
+const REAL_DEPTH := 612.0
+const MIDDLE := 306.0 ## Of the platter, into the room.
+const PIVOT_DEPTH := 543.0
+const ARM := 360.0 ## From the bearing to the needle.
+const STYLES := {
+	"turntable": {"middle": 310.0, "thick": 19.0, "rim": DOTTED, "platter": "aab3b8", "metal": "c3cbd0", "dark": "22282c", "collar": KNURLED, "pivot": 658.0, "bend": 15.0, "tube": METAL, "arm": "c9d1d5", "head": "23282c", "cartridge": "c23b34", "weight": "b7bfc4"},
+	"turntableVintage": {"middle": 310.0, "thick": 19.0, "rim": DOTTED, "platter": "b9b49f", "metal": "cfc8b0", "dark": "4a483f", "collar": PAINT, "pivot": 658.0, "bend": 15.0, "tube": METAL, "arm": "d8d2bd", "head": "cfc8b0", "cartridge": "3a3f39", "weight": "b5ae97"},
+	"turntableBelt": {"middle": 297.0, "thick": 22.0, "rim": BRUSHED, "platter": "c3cbc6", "metal": "4a5054", "dark": "15181a", "collar": PAINT, "pivot": 667.0, "bend": 0.0, "tube": CARBON, "arm": "33383c", "head": "15181a", "cartridge": "e0a81e", "weight": "24282b"},
+	"turntableAutomatic": {"middle": 308.0, "thick": 18.0, "rim": BRUSHED, "platter": "a9a59b", "metal": "a3abb0", "dark": "17191b", "collar": PAINT, "pivot": 656.0, "bend": 0.0, "tube": METAL, "arm": "a9b3b8", "head": "1b1e20", "cartridge": "d8d3c2", "weight": "3a4044"},
+	"turntableDirect": {"middle": 310.0, "thick": 24.0, "rim": DOTTED, "platter": "9da5a6", "metal": "c6cdcf", "dark": "3b4243", "collar": KNURLED, "pivot": 660.0, "bend": 16.0, "tube": METAL, "arm": "d2d9db", "head": "1d2123", "cartridge": "2f5f8f", "weight": "c0c7c9"},
+	"turntableLinear": {"middle": 305.0, "thick": 18.0, "rim": NOTCHED, "platter": "a9aca4", "metal": "b9bcb4", "dark": "30363a"},
+}
 
 const STROBE_TRAVEL := 112.0 / 360.0 ## Width of the marks that pass in one degree.
-const RECORD_STEPS := 60
 const OPEN_ANGLE := deg_to_rad(110.0)
 const OPEN_SECONDS := 0.52
-const TUBE := [[8.0, "030708"], [6.5, "182226"], [4.6, "9fabb1"], [0.8, "e7efed"]]
-const COVER_DEPTH := 88.0 ## Closed, it is as deep as the cabinet drawn under it.
 const OPEN_DEPTH := 300.0
+const REEL := 26.0 ## Between the flanges of a reel.
 const TAPE := Color("4a3024")
 
 var device: Device
@@ -29,7 +41,10 @@ var _seen := []
 func _init(new_device: Device, atlas: Texture2D) -> void:
 	device = new_device
 	_atlas = atlas
-	use_parent_material = true
+	if STYLES.has(device.type):
+		make_material()
+	else:
+		use_parent_material = true
 	_pieces = device.definition.pieces
 	_shape = device.definition.get("mechanism", {})
 	_cover = device.definition.get("cover", {})
@@ -47,6 +62,8 @@ func look_from(new_lean: Vector2) -> void:
 	if not new_lean.is_equal_approx(lean):
 		lean = new_lean
 		_redraw_cover()
+		if not material: # The reels stand out of the panel.
+			queue_redraw()
 
 
 func _redraw_cover() -> void:
@@ -65,44 +82,185 @@ func animate(delta: float) -> void:
 	var now := [mechanism.arm, mechanism.lift, mechanism.platter, mechanism.strobe, mechanism.reels[0], mechanism.reels[1], mechanism.tape_position, device.state.get("tt"), device.is_running(), records.on_platter(device) if records else null]
 	if now.hash() != _seen.hash():
 		_seen = now.duplicate(true)
-		queue_redraw()
+		if material:
+			_send(mechanism)
+		else:
+			queue_redraw()
 
 
 ## Middle of what lies on the platter, in the coordinates of the device.
 static func platter_of(of: Device) -> Vector2:
-	var pieces: Dictionary = of.definition.get("pieces", {})
-	var place: Array = pieces.get("disc", pieces.get("record", {"rect": [0, 0, of.size.x, 0]})).rect
-	return Vector2(place[0] + place[2] / 2.0, place[1] + place[3] / 2.0)
+	if not STYLES.has(of.type):
+		return Vector2(of.size.x / 2.0, 0.0)
+	var style: Dictionary = STYLES[of.type]
+	return Vector2(style.middle, _record_top(of) - 14.0)
 
 
-## A Spotify record seen from the front: its label shows a strip of the cover and the light slides over it.
-func _draw_record(turn: float) -> void:
+static func _record_top(of: Device) -> float:
+	return of.definition.cover.hinge[1] - STYLES[of.type].thick - 7.0
+
+
+# Solids over the plinth
+
+func _build(mechanism: Mechanism) -> void:
+	_solids.clear()
+	var style: Dictionary = STYLES[device.type]
+	var ground: float = _cover.hinge[1]
+	var record := _record_top(device)
+	var metal := Color(style.metal)
+	var dark := Color(style.dark)
+	# Platter, mat, record and spindle.
+	var x: float = style.middle
+	_stand(x, ground, MIDDLE, 3.0, 120.0, PAINT, dark)
+	_stand(x, ground - 2.5, MIDDLE, style.thick - 2.5, 276.0, style.rim, Color(style.platter))
+	_stand(x, ground - style.thick, MIDDLE, 3.0, 268.0, RUBBER, Color("1b1e20"))
 	var item := records.on_platter(device) if records else null
-	if item == null:
-		return
-	var middle := platter_of(device)
-	for part: Array in [[Vector2(Records.DISC / 2.0, 6.0), 0.0], [Vector2(Records.DISC * 0.17, 2.6), -2.2]]:
-		var points := PackedVector2Array()
-		var colors := PackedColorArray()
-		var places := PackedVector2Array()
-		for i in 48:
-			var spot := Vector2.from_angle(TAU * i / 48.0)
-			points.append(middle + Vector2(0, part[1]) + spot * part[0])
-			var down := spot.y * 0.5 + 0.5
-			colors.append(Color("76817f").lerp(Color("080c0d"), minf(1.0, down / 0.4)).lerp(Color("333b3a"), clampf((down - 0.4) / 0.34, 0.0, 1.0)) if part[1] == 0.0 else Color.WHITE)
-			places.append(Vector2(0.5, 0.5) + spot.rotated(-turn * TAU) * 0.5)
-		var art := records.spotify.cover(item.image) if records.spotify and part[1] else null
-		if art:
-			draw_polygon(points, colors, places, art)
-		else:
-			draw_polygon(points, colors if part[1] == 0.0 else PackedColorArray([Color("8a7151")]))
-	if device.is_running():
-		var glint := middle.x + (fmod(turn * 3.0, 1.0) * 2.0 - 1.0) * Records.DISC * 0.5
-		var half := Records.DISC / 2.0
-		for i in 12:
-			var x := glint + (i - 6.0) * 5.0
-			var tall := 5.0 * sqrt(maxf(0.0, 1.0 - pow((x - middle.x) / half, 2.0)))
-			draw_line(Vector2(x, middle.y - tall), Vector2(x, middle.y + tall), Color(1, 1, 1, 0.26 * (1.0 - absf(i - 6.0) / 6.0)), 5.0)
+	var small: bool = not item and (device.state.tt.get("disc") == "single" or device.type == "turntableAutomatic" and int(device.state.tt.size) == 7)
+	if item or device.state.tt.get("disc") != "none":
+		_stand(x, record + 4.0, MIDDLE, 4.0, 158.0 if small else 272.0, VINYL, Color("0d0f11"))
+	if small:
+		_stand(x, record, MIDDLE, 3.0, 18.0, METAL, Color("b7bdc0"))
+	_rod(Vector3(x, record + 4.0, MIDDLE), Vector3(x, record - 7.0, MIDDLE), 2.6, METAL, Color("dfe4e6"))
+	match device.type:
+		"turntableLinear": _build_carriage(mechanism, ground, record, metal, dark)
+		_: _build_arm(mechanism, ground, record, style, metal, dark)
+	match device.type:
+		"turntableBelt": # Motor beside the platter, with its belt.
+			var pulley := Vector2(38, 70)
+			_stand(pulley.x, ground, pulley.y, 5.0, 24.0, PAINT, Color("202427"))
+			_stand(pulley.x, ground - 5.0, pulley.y, 14.0, 10.0, BRUSHED, Color("c9b27a"))
+			var way := Vector2(x, MIDDLE) - pulley
+			for side: float in [-1.0, 1.0]: # Along both tangents.
+				var out_ward := (-way.normalized()).rotated(side * acos(267.0 / way.length()))
+				var ends := [pulley + out_ward * 10.0, Vector2(x, MIDDLE) + out_ward * 277.0]
+				_rod(Vector3(ends[0].x, ground - 13.0, ends[0].y), Vector3(ends[1].x, ground - 13.0, ends[1].y), 1.3, RUBBER, Color("15171a"))
+		"turntableDirect": # Lamp that shows the marks, and the one of the needle.
+			_stand(31.0, ground, 40.0, 15.0, 10.0, PAINT, Color("8f9796"))
+			_stand(31.0, ground - 15.0, 40.0, 2.0, 8.5, METAL, Color("c8cecd"))
+			_block(Vector3(38.0, ground - 8.0, 46.0), Vector3(8, 6, 6), LAMP if device.powered else PAINT, Color("ff5a3c") if device.powered else Color("4a1c16"), Vector3(0.8, 0.0, 0.6))
+			_stand(597.5, ground, 24.0, 24.0, 9.0, BRUSHED, Color("a9b1b1"))
+		"turntable", "turntableVintage": # Holder of the adapter for small records.
+			_stand(40.0, ground, 60.0, 3.0, 20.0, BRUSHED, metal.darkened(0.25))
+			_stand(40.0, ground - 3.0, 60.0, 3.0, 13.0, RUBBER, Color("202427"))
+		"turntableAutomatic":
+			_stand(700.0, ground, 90.0, 5.0, 15.0, KNURLED, metal.darkened(0.2))
+
+
+## Base, bearing, bent tube, head and counterweight. Its turn comes from where the needle is seen.
+func _build_arm(mechanism: Mechanism, ground: float, record: float, style: Dictionary, metal: Color, dark: Color) -> void:
+	var automatic := device.type == "turntableAutomatic"
+	var pivot := Vector2(style.pivot, PIVOT_DEPTH)
+	var needle := func(arm: float) -> float: return pivot.x - 300.0 * sin(0.028 + arm * 0.48) if automatic else (_drawing() * Vector2(arm, 0)).x
+	var rest: float = 0.0 if automatic else _shape.restX
+	var x: float = needle.call(mechanism.arm if mechanism else rest)
+	var up: float = mechanism.lift if mechanism else 1.0
+	if automatic: # It comes down only over the record.
+		up = maxf(up, 1.0 - minf(1.0, (mechanism.arm if mechanism else 0.0) / 0.5))
+	var height := record - 23.0
+	var tip := _reach(pivot, x)
+	var bend: float = style.bend
+	var high := height + 3.0 - up * 12.0
+	# Base.
+	_stand(pivot.x, ground, pivot.y, 5.0, 50.0, PAINT, dark)
+	_stand(pivot.x, ground - 5.0, pivot.y, 9.0, 36.0, style.collar, metal if style.collar == KNURLED else dark.lightened(0.1))
+	_stand(pivot.x, ground - 14.0, pivot.y, ground - 14.0 - height - 8.0, 15.0, BRUSHED, metal)
+	var along := (tip - pivot).normalized()
+	var ahead := Vector3(along.x, 0, along.y)
+	var across := Vector3(-along.y, 0, along.x)
+	var centre := Vector3(pivot.x, height, pivot.y)
+	# Bearing between its two posts.
+	_block(centre + Vector3(0, 9.5, 0), Vector3(20, 5, 46), PAINT, dark.lightened(0.12), ahead)
+	for side: float in [-1.0, 1.0]:
+		_block(centre + across * side * 20.0, Vector3(15, 23, 5), METAL, metal, ahead, 2.0)
+		_cylinder(centre + across * side * 21.0, centre + across * side * 25.5, 5.0, KNURLED, metal.lightened(0.2))
+	_cylinder(centre - ahead * 13.0, centre + ahead * 15.0, 9.0, METAL, metal)
+	# Tube.
+	var length := pivot.distance_to(tip)
+	var points: Array[Vector3] = []
+	var steps := 7 if bend else 1
+	for i in steps + 1:
+		var share := i / float(steps) * (1.0 - 46.0 / length)
+		points.append(centre + ahead * (share * length) + across * bend * sin(TAU * share) * smoothstep(0.0, 0.4, share) + Vector3(0, (high - height) * share, 0))
+	for i in steps:
+		_rod(points[i], points[i + 1], 4.4, style.tube, Color(style.arm))
+	# Head with its needle, turned towards the groove.
+	var last := points[-1]
+	var goal := Vector3(tip.x, last.y, tip.y)
+	var facing := (goal - last).normalized()
+	_cylinder(last - facing * 3.0, last + facing * 8.0, 6.4, KNURLED, metal.lightened(0.15))
+	_block(last + facing * 31.0, Vector3(46, 3.4, 21), PAINT if style.head != style.metal else METAL, Color(style.head), facing, 1.6)
+	_block(last + facing * 34.0 + Vector3(0, 7.5, 0), Vector3(28, 12, 17), PAINT, Color(style.cartridge), facing, 2.0)
+	_rod(last + facing * 44.0 + Vector3(0, 13.0, 0), last + facing * 46.0 + Vector3(0, 20.0, 0), 1.1, METAL, Color("e8ecee"))
+	var beside := Vector3(-facing.z, 0, facing.x)
+	_rod(last + facing * 40.0 + beside * 10.0, last + facing * 46.0 + beside * 23.0 + Vector3(0, -3, 0), 1.2, METAL, metal.lightened(0.2))
+	# Counterweight with its scale.
+	var slope := (centre - points[0].lerp(points[-1], 1.0)).normalized()
+	_rod(centre, centre + slope * 56.0, 4.0, METAL, metal)
+	_cylinder(centre + slope * 21.0, centre + slope * 28.0, 15.0, DIAL, Color("1a1d20"))
+	_cylinder(centre + slope * 28.0, centre + slope * 52.0, 17.0, KNURLED, Color(style.weight))
+	# Rest and lift.
+	var home := (_reach(pivot, needle.call(rest)) - pivot).normalized()
+	var hold := pivot + home * 128.0 + Vector2(-home.y, home.x) * bend * 0.75
+	var level := height + 8.0
+	_stand(hold.x, ground, hold.y, ground - level, 4.5, PAINT, dark)
+	for side: float in [-1.0, 1.0]:
+		_rod(Vector3(hold.x + side * 7.0, level, hold.y), Vector3(hold.x + side * 8.5, level - 13.0, hold.y), 1.8, PAINT, dark.lightened(0.1))
+	_rod(Vector3(hold.x - 7.0, level, hold.y), Vector3(hold.x + 7.0, level, hold.y), 1.8, PAINT, dark.lightened(0.1))
+	if not automatic:
+		var lever := Vector3(pivot.x + 40.0, ground - 9.0, pivot.y - 34.0)
+		_stand(lever.x, ground - 4.0, lever.z, 12.0, 6.0, PAINT, dark)
+		_rod(lever, lever + Vector3(9.0, -6.0 - 14.0 * up, -34.0), 1.9, METAL, metal)
+
+
+## Where the needle is on the plinth, for a place of its tip seen from the front.
+static func _reach(pivot: Vector2, x: float) -> Vector2:
+	return Vector2(x, pivot.y - sqrt(ARM * ARM - pow(pivot.x - x, 2.0)))
+
+
+## The arm of the linear deck hangs from a carriage that slides on two rails.
+func _build_carriage(mechanism: Mechanism, ground: float, record: float, metal: Color, dark: Color) -> void:
+	var rail := record - 36.0
+	var back := REAL_DEPTH - 24.0
+	for post: float in [65.0, 644.0]:
+		_block(Vector3(post, (ground + rail) / 2.0, back), Vector3(15, ground - rail, 34), BRUSHED, metal, Vector3.RIGHT, 2.0)
+		_block(Vector3(post, ground - 2.0, back), Vector3(30, 4, 52), PAINT, dark)
+	_cylinder(Vector3(50, rail, back - 9.0), Vector3(661, rail, back - 9.0), 4.2, METAL, Color("4a5054"))
+	_cylinder(Vector3(50, rail + 1.0, back + 9.0), Vector3(661, rail + 1.0, back + 9.0), 3.0, METAL, Color("9aa2a4"))
+	for end: float in [54.0, 655.0]:
+		_block(Vector3(end, rail, back), Vector3(9, 14, 32), PAINT, dark, Vector3.RIGHT, 2.0)
+	_block(Vector3(699, (ground + 60.0) / 2.0, 330), Vector3(76, ground - 60.0, 230), SLATS, Color("2a2f31"), Vector3.RIGHT, 3.0)
+	var x := mechanism.arm if mechanism else Mechanism.LINEAR_REST
+	var up := (mechanism.lift if mechanism else 1.0) * 5.0
+	var body := Vector3(x + 17.0, rail, back - 12.0)
+	_block(body, Vector3(66, 17, 44), BRUSHED, metal.lightened(0.1), Vector3.RIGHT, 2.5)
+	_block(body + Vector3(0, -9.5, 0), Vector3(50, 2, 30), PAINT, dark)
+	var scanning := mechanism != null and mechanism.phase == "scanning"
+	_block(body + Vector3(24, 3, -22.5), Vector3(8, 3.5, 2), LAMP if scanning else PAINT, Color("ffb070") if scanning else Color("4a3a30"))
+	for each: Array in [[0.0, up], [34.0, 5.0]]: # Needle and sensor.
+		var place := Vector3(x + each[0], 0, MIDDLE)
+		var low: float = record - each[1]
+		_rod(Vector3(place.x, rail + 3.0, back - 30.0), Vector3(place.x, low - 15.0, MIDDLE + 16.0), 4.0, METAL, metal.lightened(0.1))
+		_block(Vector3(place.x, low - 14.5, MIDDLE), Vector3(17, 5, 42), PAINT, dark, Vector3.RIGHT, 1.5)
+		_block(Vector3(place.x, low - 8.0, MIDDLE), Vector3(14, 9, 26), PAINT, Color("3f6f5b") if each[0] == 0.0 else dark.lightened(0.15), Vector3.RIGHT, 1.5)
+	_rod(Vector3(x, record - up - 4.0, MIDDLE - 6.0), Vector3(x, record - up, MIDDLE - 8.0), 1.1, METAL, Color("e8ecee"))
+
+
+func _send(mechanism: Mechanism) -> void:
+	_build(mechanism)
+	send_solids(DEPTH / REAL_DEPTH, Vector4(_cover.hinge[0], _cover.hinge[0] + _cover.hinge[2], _cover.hinge[1], REAL_DEPTH))
+	var style: Dictionary = STYLES[device.type]
+	var ground: float = _cover.hinge[1]
+	var item := records.on_platter(device) if records else null
+	var picture := records.spotify.cover(item.image) if item and records.spotify else null
+	var lit: bool = device.type == "turntableDirect" and device.state.tt.stylusLight and device.powered
+	material.set_shader_parameter("disc", Vector3(style.middle, MIDDLE, 276.0))
+	material.set_shader_parameter("art", picture)
+	material.set_shader_parameter("has_art", picture != null)
+	material.set_shader_parameter("spot", Vector4(597.0, ground - 40.0, 60.0, 1.1 if lit else 0.0))
+	if mechanism:
+		material.set_shader_parameter("turn", fposmod(mechanism.platter / 360.0, 1.0))
+		var marks := mechanism.platter / 4.0 if device.type == "turntableLinear" else mechanism.strobe * STROBE_TRAVEL / 7.0
+		material.set_shader_parameter("strobe", fposmod(marks, 1.0))
 
 
 func _piece(name: String, frame := 0) -> void:
@@ -112,94 +270,18 @@ func _piece(name: String, frame := 0) -> void:
 	draw_texture_rect_region(_atlas, Rect2(Vector2(piece.rect[0], piece.rect[1]), region.size / device.definition.scale), region)
 
 
-func _strip(name: String, share: float) -> void:
-	var count: int = _pieces[name].frames.size()
-	_piece(name, posmod(roundi(share * count), count))
-
-
 func _draw() -> void:
-	var mechanism := device.mechanism
 	if device.type == "tapeDeck":
-		_draw_reels(mechanism)
+		_draw_reels(device.mechanism)
 		return
-	var turn := mechanism.platter / 360.0 if mechanism else 0.0
-	match device.type:
-		"turntableLinear": _draw_linear(mechanism, turn)
-		"turntableAutomatic":
-			_strip("single" if int(device.state.tt.size) == 7 else "record", turn)
-			_draw_record(turn)
-			_draw_automatic_arm(mechanism)
-		_:
-			if device.type == "turntableBelt":
-				_strip("platter", turn)
-			else:
-				_strip("platter", fposmod((mechanism.strobe if mechanism else 0.0) * STROBE_TRAVEL / 7.0, 1.0))
-			_strip("record", turn)
-			_draw_record(turn)
-			_draw_pivot_arm(mechanism)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var ground: float = _cover.hinge[1]
+	draw_rect(Rect2(-40.0, ground - 125.0, device.size.x + 80.0, 126.0), Color.WHITE)
 
 
 ## From the drawing of the arm to the device.
 func _drawing() -> Transform2D:
 	var m: Array = _shape.matrix
 	return Transform2D(Vector2(m[0], 0), Vector2(0, m[1]), Vector2(m[2], m[3]))
-
-
-## Seen from the front, an arm that turns only looks shorter; its head keeps its shape.
-func _draw_pivot_arm(mechanism: Mechanism) -> void:
-	var s := _shape
-	var at: float = mechanism.arm if mechanism else s.restX
-	var up: float = mechanism.lift if mechanism else 1.0
-	var move := Vector2(at - s.tipX, lerpf(s.contactY, s.restY, up) - s.tipY)
-	var length: float = s.endX - s.pivotX
-	var wide := (length + move.x) / length
-	var tall := 0.35 + 0.65 * minf(1.0, (s.restX - at) / (s.restX - s.leadIn))
-	var shear: float = (move.y + (1.0 - tall) * (s.endY - s.pivotY)) / length
-	var tube := Transform2D(Vector2(wide, shear), Vector2(0, tall), Vector2(s.pivotX * (1.0 - wide), s.pivotY * (1.0 - tall) - shear * s.pivotX))
-	var drawing := _drawing()
-	draw_set_transform_matrix(drawing * tube * drawing.affine_inverse())
-	_piece("tube")
-	draw_set_transform_matrix(drawing * Transform2D(0.0, move) * drawing.affine_inverse())
-	_piece("head")
-	if device.type == "turntableDirect" and device.state.tt.stylusLight and device.powered:
-		draw_set_transform_matrix(Transform2D.IDENTITY)
-		var tip := drawing * Vector2(at, lerpf(s.contactY, s.restY, up))
-		for size: float in [22.0, 13.0, 6.0]:
-			draw_circle(tip, size, Color(1.0, 0.93, 0.76, 0.13))
-
-
-func _draw_automatic_arm(mechanism: Mechanism) -> void:
-	var angle := 0.028 + (mechanism.arm if mechanism else 0.0) * 0.48
-	var from := _drawing() * Vector2(454, 39)
-	var down := minf(1.0, (mechanism.arm if mechanism else 0.0) / 0.5)
-	var end := Vector2(454.0 - 300.0 * sin(angle), 64.0 + (_shape.contactY - 64.0) * down - (mechanism.lift if mechanism else 0.0) * 12.0)
-	for stroke: Array in TUBE:
-		draw_line(from, _drawing() * end, Color(stroke[1]), stroke[0], true)
-	draw_set_transform(end - Vector2(16, 1))
-	_piece("head")
-	draw_set_transform(Vector2.ZERO)
-	_piece("bearing")
-
-
-func _draw_linear(mechanism: Mechanism, turn: float) -> void:
-	_strip("rim", fposmod((mechanism.platter if mechanism else 0.0) / 72.0 / 5.0, 1.0))
-	var disc: String = device.state.tt.disc
-	if disc != "none":
-		var middle: float = _pieces.disc.rect[0] + _pieces.disc.rect[2] / 2.0
-		var wide := 0.5795 if disc == "single" else 1.0
-		draw_set_transform(Vector2(middle * (1.0 - wide), 0), 0.0, Vector2(wide, 1))
-		_piece("disc")
-		draw_set_transform(Vector2.ZERO)
-	_draw_record(turn)
-	var shift := (mechanism.arm if mechanism else Mechanism.LINEAR_REST) - Mechanism.LINEAR_REST
-	draw_set_transform(Vector2(shift, 0))
-	_piece("carriage")
-	if mechanism and mechanism.phase == "scanning":
-		draw_rect(Rect2(621, 91, 8, 3), Color("d49667"))
-	draw_set_transform(Vector2(shift, -4.0 * (mechanism.lift if mechanism else 1.0)))
-	_piece("pickup")
-	draw_set_transform(Vector2.ZERO)
 
 
 # Tape
@@ -229,6 +311,17 @@ func _draw_reels(mechanism: Mechanism) -> void:
 	var home := Vector2(size[0] + size[2] / 2.0, size[1] + size[3] / 2.0)
 	for i in 2:
 		var scale_of: float = radii[i] / 79.0
+		var wide: float = reel[2] / 2.0 - 1.0
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_circle(middles[i] + Vector2(5, 9), wide, Color(0, 0, 0, 0.16), true, -1.0, true)
+		draw_circle(middles[i] + Vector2(2.5, 5), wide, Color(0, 0, 0, 0.22), true, -1.0, true)
+		# Back flange, the tape wound between the flanges and, over them, the front flange.
+		draw_circle(middles[i], wide, Color("6f726c"), true, -1.0, true)
+		draw_arc(middles[i], wide - 0.8, 0.0, TAU, 96, Color("b9bbb2"), 1.4, true)
+		for step in 8:
+			draw_circle(middles[i] + lean * REEL * step / 8.0, size[2] / 2.0 * scale_of, TAPE.darkened(0.45 - step * 0.03), true, -1.0, true)
+		middles[i] += lean * REEL
+		draw_arc(middles[i] - lean * 1.5, wide, 0.0, TAU, 96, Color("54574f"), 2.0, true)
 		draw_set_transform_matrix(Transform2D(0.0, middles[i]) * Transform2D().scaled(Vector2.ONE * scale_of) * Transform2D(0.0, -home))
 		_piece("winding")
 		draw_set_transform_matrix(Transform2D(deg_to_rad(mechanism.reels[i] if mechanism else 0.0), middles[i]) * Transform2D(0.0, -first))
@@ -261,7 +354,7 @@ func _angle() -> float:
 func _corner(right: bool, up: float, forward: float, angle: float) -> Vector2:
 	var hinge: Array = _cover.hinge
 	var raised := up * cos(angle) + forward * sin(angle)
-	var back := COVER_DEPTH - forward * cos(angle) + up * sin(angle)
+	var back := DEPTH - forward * cos(angle) + up * sin(angle)
 	return Vector2(hinge[0] + (hinge[2] if right else 0.0), hinge[1] - raised) - lean * back
 
 
@@ -270,7 +363,7 @@ func _draw_cover(on: Node2D, behind: bool) -> void:
 	if behind != (angle > deg_to_rad(50.0)):
 		return
 	var height: float = _cover.height
-	var deep := lerpf(COVER_DEPTH, OPEN_DEPTH, smoothstep(0.0, 1.0, angle / deg_to_rad(60.0)))
+	var deep := lerpf(DEPTH, OPEN_DEPTH, smoothstep(0.0, 1.0, angle / deg_to_rad(60.0)))
 	var smoked := device.type == "turntableAutomatic"
 	var tint := Color(0.06, 0.07, 0.08) if smoked else Color(0.72, 0.82, 0.86)
 	var thin := 0.34 if smoked else 0.05

@@ -71,21 +71,8 @@ static func clock(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
-## The mark of the volume wheel, seen while it faces forward.
-func _draw_mark() -> void:
-	var angle := deg_to_rad(-135.0 + device.state.volume * 270.0)
-	if cos(angle) <= 0.0:
-		return
-	for control: Dictionary in device.definition.controls:
-		if control.path == "volume":
-			var wheel := Rect2(control.rect[0], control.rect[1], control.rect[2], control.rect[3])
-			var squeeze := maxf(0.35, cos(angle))
-			draw_rect(Rect2(wheel.get_center().x + sin(angle) * 64.0 - squeeze, wheel.position.y + 6.0, 2.0 * squeeze, 9.0), Color("f1fbff"))
-
-
 func _draw() -> void:
 	var s := device.state
-	_draw_mark()
 	if not device.powered:
 		return
 	var area := place("screen")

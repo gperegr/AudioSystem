@@ -6,7 +6,7 @@ Edição nativa do simulador, escrita em [Godot 4.8](https://godotengine.org). A
 
 - `extension/`: motor de áudio em C++, com os mesmos filtros, compressores e limites do Web Audio.
 - `src/core/`: regras. Aparelhos, cabos, cargas elétricas, Bluetooth, encaixe, histórico e arquivos de projeto. Não desenha nada.
-- `src/view/`: a sala, os aparelhos e os cabos, com chuva, luz e paralaxe em shaders. Caixas, fones, móveis e laterais dos aparelhos são sólidos calculados em `cabinets.gdshader`, `headphones.gdshader` e `furniture.gdshader`. Uma futura vista 3D substitui esta pasta.
+- `src/view/`: a sala, os aparelhos e os cabos, com chuva, luz e paralaxe em shaders. Caixas, fones, móveis e o corpo dos aparelhos são sólidos calculados em `cabinets.gdshader`, `headphones.gdshader` e `furniture.gdshader`; toca-discos, válvulas e o que mais fica sobre um gabinete, em `model.gdshader`. O acabamento das laterais e do topo de cada aparelho está em `bodies.gd`. Toda a cena usa a mesma direção de profundidade (`view_lean`). Uma futura vista 3D substitui esta pasta.
 - `src/ui/`: menu inicial, catálogo, propriedades, configurações e tutorial.
 - `assets/`: gerados a partir da edição do navegador por `tools/native/`.
 

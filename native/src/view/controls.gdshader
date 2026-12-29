@@ -26,7 +26,7 @@ void vertex() {
 	at = VERTEX - places[index].xy;
 	place = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	zoom = length(MODEL_MATRIX[0].xy);
-	lean = lean_at((MODEL_MATRIX * vec4(places[index].xy, 0.0, 1.0)).xy);
+	lean = view_lean;
 }
 
 float rounded(vec2 p, vec2 size, float radius) {

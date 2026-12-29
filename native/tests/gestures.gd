@@ -205,11 +205,14 @@ func _run() -> void:
 func _check_history(from: Device, to: Device) -> void:
 	var history := SignalHistory.new(rig)
 	check(history.watch(to) and history.entries.map(func(entry: SignalHistory.Entry) -> Device: return entry.device) == [to, rig.devices[1], from], "the history follows the cables")
-	for i in 20:
+	var heard := func(entry: SignalHistory.Entry) -> bool: return entry.output.taps.is_empty() or entry.output.state not in ["silent", "unavailable"]
+	for i in 200: # The music has pauses, and the sound card plays it at the same time.
 		rig.tick(0.05)
 		rig.audio.render(2400)
 		history.measure(0.05)
-	check(history.entries.all(func(entry: SignalHistory.Entry) -> bool: return entry.output.taps.is_empty() or entry.output.state in ["signal", "low", "high"]), "the history hears each output: %s" % [history.entries.map(func(entry: SignalHistory.Entry) -> Array: return [entry.input.state, entry.output.state])])
+		if i >= 20 and history.entries.all(heard):
+			break
+	check(history.entries.all(heard), "the history hears each output: %s" % [history.entries.map(func(entry: SignalHistory.Entry) -> Array: return [entry.input.state, entry.output.state])])
 	check(history.entries[0].output.state == "unavailable" and history.entries[2].input.state == "unavailable", "connectors that do not exist have no level")
 	history.stop()
 
@@ -243,9 +246,12 @@ func _check_start() -> void:
 				app._guide.move_to(0, step)
 				check(app._guide.check() == null, "lesson step %d is recognised" % step)
 			app.stop_guide()
+	var before := JSON.stringify(app.project.capture(rig), "", true)
 	app.open_home()
+	check(not bench.visible and app._stage.bench.visible, "the menu has a scene of its own")
 	key(KEY_ESCAPE)
-	check(app._home == null, "escape leaves the start menu")
+	check(app._home == null and app._stage == null and bench.visible, "escape leaves the start menu")
+	check(JSON.stringify(app.project.capture(rig), "", true) == before, "the menu leaves the project alone")
 
 
 ## Saving and opening gives the same project, including equipment that this edition does not have yet.

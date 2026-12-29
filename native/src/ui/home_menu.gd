@@ -24,6 +24,7 @@ var _settings: SettingsPanel
 var _continue: Button
 var _music: Button
 var _margins := MarginContainer.new()
+var _title: Label
 
 
 func _init(project: ProjectFile, preferences: Preferences, settings: SettingsPanel, has_project: bool) -> void:
@@ -54,6 +55,9 @@ func _ready() -> void:
 func _arrange() -> void:
 	var side := maxf(clampf(size.x * 0.05, 24.0, 88.0), (size.x - WIDEST) / 2.0)
 	var edge := 24.0 if size.y < 750.0 else clampf(size.x * 0.04, 24.0, 56.0)
+	var low := size.y < 780.0
+	_title.add_theme_font_size_override("font_size", 64 if low else 92)
+	_main.add_theme_constant_override("separation", 6 if low else 14)
 	_settings.fit(size.y - edge * 2.0 - 270.0, 760.0)
 	for each: Array in [["left", side], ["right", side], ["top", edge], ["bottom", edge]]:
 		_margins.add_theme_constant_override("margin_" + each[0], int(each[1]))
@@ -105,18 +109,15 @@ func _make_brand() -> Control:
 
 
 func _make_main(has_project: bool) -> Control:
-	var line := Kit.row(56)
-	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var intro := Kit.column(14)
+	intro.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	intro.alignment = BoxContainer.ALIGNMENT_CENTER
-	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(intro)
 	var tight := FontVariation.new()
 	tight.base_font = Look.BOLD
 	tight.spacing_glyph = -5
 	tight.variation_embolden = 0.35
-	var title := Look.text("Audio Lab", 92, "text", tight)
-	intro.add_child(title)
+	_title = Look.text("Audio Lab", 92, "text", tight)
+	intro.add_child(_title)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 8
 	intro.add_child(gap)
@@ -135,10 +136,10 @@ func _make_main(has_project: bool) -> Control:
 		more.add_child(_make_link(each[0], each[1], each[2]))
 	actions.add_child(more)
 	var rooms := _make_rooms()
-	rooms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rooms.size_flags_vertical = Control.SIZE_SHRINK_END
-	line.add_child(rooms)
-	return line
+	rooms.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rooms.custom_minimum_size.x = 440
+	intro.add_child(rooms)
+	return intro
 
 
 func _make_action(text: String, icon: String, action: Callable, main := false) -> Button:
@@ -201,7 +202,7 @@ func _make_rooms() -> Control:
 		picture.texture = load("res://assets/rooms/%s-wide.webp" % Look.ROOMS[each[0]])
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		scenes.add_child(_make_room(each[1], picture, 100.0, _project.ui.canvasTheme == "scene" and _project.ui.canvasBackdrop == each[0], func() -> void:
+		scenes.add_child(_make_room(each[1], picture, 60.0, _project.ui.canvasTheme == "scene" and _project.ui.canvasBackdrop == each[0], func() -> void:
 			scene_changed.emit("canvasBackdrop", each[0])
 			scene_changed.emit("canvasTheme", "scene")))
 	box.add_child(scenes)
@@ -210,7 +211,7 @@ func _make_rooms() -> Control:
 		if each[0] != "scene":
 			var swatch := ColorRect.new()
 			swatch.color = Look.PLAIN[each[0]][0]
-			plain.add_child(_make_room(each[1], swatch, 44.0, _project.ui.canvasTheme == each[0], func() -> void: scene_changed.emit("canvasTheme", each[0])))
+			plain.add_child(_make_room(each[1], swatch, 20.0, _project.ui.canvasTheme == each[0], func() -> void: scene_changed.emit("canvasTheme", each[0])))
 	box.add_child(plain)
 	return box
 

@@ -21,6 +21,7 @@ var text_scale := 2.0: set = set_text_scale
 var _atlas: Texture2D
 var _on: Rect2
 var _off: Rect2
+var _corner: Vector2 ## Of the picture, on the device.
 var _shadow: Sprite2D
 var _glow: Sprite2D
 var _body: Sprite2D
@@ -28,6 +29,7 @@ var _halo: Sprite2D ## Light of displays and lamps on their surroundings.
 var _controls: ControlView
 var _models: Array[Node2D] = [] ## Parts modelled in relief over or under the picture.
 var _deck: DeckView ## Moving parts of turntables and tape decks.
+var _top: TopView ## Valves, or a control on the top.
 var _display: DisplayView
 var _scene: BenchScene
 var shelf: CoverflowView
@@ -45,6 +47,12 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_atlas = _sheet(device)
 	_on = _region(int(device.definition.body.on))
 	_off = _region(int(device.definition.body.get("off", device.definition.body.on)))
+	_corner = Vector2(device.definition.origin[0], device.definition.origin[1])
+	if device.definition.has("top"): # What stands on the cabinet is modelled.
+		var above: float = (device.definition.top - _corner.y) * device.definition.scale
+		_on = _on.grow_side(SIDE_TOP, -above)
+		_off = _off.grow_side(SIDE_TOP, -above)
+		_corner.y = device.definition.top
 	var off_shift := (_off.position - _on.position) / _atlas.get_size()
 	_shadow = _layer(SHADOW)
 	_glow = _layer(GLOW)
@@ -55,6 +63,8 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 	_body = _layer(LIT)
 	_body.material.set_shader_parameter("off_shift", off_shift)
 	_body.material.set_shader_parameter("bulb", 1.0 if is_lamp() else 0.0)
+	if device.definition.has("chassis"):
+		_trim_front()
 	_halo = _layer(HALO)
 	_halo.show_behind_parent = false
 	_halo.material.set_shader_parameter("off_shift", off_shift)
@@ -85,6 +95,9 @@ func _init(new_device: Device, new_rig: Rig) -> void:
 		_deck = DeckView.new(device, _atlas)
 		_deck.records = rig.records
 		add_child(_deck)
+	if device.type in TopView.TYPES:
+		_top = TopView.new(device)
+		_add_model(_top)
 	if DisplayView.made_for(device):
 		_display = DisplayView.create(device, rig)
 		add_child(_display)
@@ -126,7 +139,7 @@ func _layer(shader: Shader) -> Sprite2D:
 	sprite.region_enabled = true
 	sprite.region_rect = _on
 	sprite.scale = Vector2.ONE / device.definition.scale
-	sprite.position = Vector2(device.definition.origin[0], device.definition.origin[1])
+	sprite.position = _corner
 	sprite.show_behind_parent = true
 	sprite.material = ShaderMaterial.new()
 	sprite.material.shader = shader
@@ -142,8 +155,23 @@ func _add_model(model: Node2D) -> void:
 
 ## The front of the device in the atlas, without the margin of its picture.
 func _front_area() -> Vector4:
-	var origin := Vector2(device.definition.origin[0], device.definition.origin[1])
-	return _in_atlas(Rect2(_on.position - origin * device.definition.scale, device.size * device.definition.scale))
+	return _in_atlas(Rect2(_on.position - _corner * device.definition.scale, device.size * device.definition.scale))
+
+
+## Leaves out of the picture the edges and shadows that the modelled cabinet replaces.
+func _trim_front() -> void:
+	var fronts: Array[Vector4] = []
+	var corners: Array[Vector4] = []
+	for box: Array in device.definition.chassis.boxes:
+		fronts.append(Vector4(box[0], box[1], box[2], box[3]))
+		corners.append(Vector4(box[4][0], box[4][1], box[4][2], box[4][3]))
+	var pixel := 1.0 / float(device.definition.scale)
+	_body.material.set_shader_parameter("front_count", fronts.size())
+	fronts.resize(3)
+	corners.resize(3)
+	_body.material.set_shader_parameter("fronts", fronts)
+	_body.material.set_shader_parameter("corners", corners)
+	_body.material.set_shader_parameter("to_device", Vector3(_body.position.x, _body.position.y, pixel))
 
 
 func _in_atlas(area: Rect2) -> Vector4:
@@ -188,11 +216,13 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 	for model in _models:
 		air.light_material(model.material, origin, zoom)
 		model.cast_shadow(cast)
-	if _deck or _scene or shelf: # The same direction as in lights.gdshaderinc.
-		var middle := origin + center * zoom
-		var lean := ((middle - air.view_middle) / 1500.0).clampf(-0.42, 0.42) + Vector2(0, 0.17) - air.eye * air.depth * 0.1
+	if _deck or _scene or shelf:
+		var lean := air.lean()
 		if _deck:
 			_deck.look_from(lean)
+			if _deck.material:
+				air.light_material(_deck.material, origin, zoom)
+				_deck.cast_shadow(cast)
 		elif shelf:
 			shelf.look_from(lean)
 			for each: ShaderMaterial in shelf.materials():
@@ -201,8 +231,7 @@ func light(air: Atmosphere, origin: Vector2, zoom: float) -> void:
 			_scene.look_from(lean)
 			for each: ShaderMaterial in _scene.materials():
 				air.light_material(each, origin, zoom)
-	var home := Vector2(device.definition.origin[0], device.definition.origin[1])
-	_shadow.position = home + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
+	_shadow.position = _corner + Vector2(cast.x * 26.0 - air.eye.x * 7.0, 5.0 + cast.y * 13.0)
 	# The walls are far behind; only wall lamps darken them. The rest stands on something, unless it is in hand.
 	var flat := air.plain or not air.lighting
 	_shadow.material.set_shader_parameter("strength", 0.35 if flat or held else 0.62)
@@ -240,7 +269,7 @@ func _show_body() -> void:
 	for sprite: Sprite2D in [_body, _halo, _glow]:
 		var area := region if sprite == _body else _on
 		sprite.region_rect = Rect2(area.position + hidden * device.definition.scale, area.size - hidden * device.definition.scale)
-		sprite.position = Vector2(device.definition.origin[0], device.definition.origin[1]) + hidden
+		sprite.position = _corner + hidden
 
 
 func set_text_scale(value: float) -> void:
@@ -344,6 +373,8 @@ func animate(delta: float) -> void:
 	_controls.animate(delta)
 	if _deck:
 		_deck.animate(delta)
+	if _top:
+		_top.animate(delta)
 	if _display:
 		_display.animate(delta)
 	if shelf:

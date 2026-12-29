@@ -24,8 +24,7 @@ void vertex() {
 	at = VERTEX;
 	place = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	zoom = length(MODEL_MATRIX[0].xy);
-	// One direction for the whole piece keeps its boards parallel.
-	lean = lean_at((MODEL_MATRIX * vec4(boards[0].xy + boards[0].zw * 0.5, 0.0, 1.0)).xy);
+	lean = view_lean;
 }
 
 float hash(vec2 p) {

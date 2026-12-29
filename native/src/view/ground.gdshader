@@ -22,7 +22,7 @@ void vertex() {
 	at = VERTEX;
 	origin = MODEL_MATRIX[3].xy;
 	zoom = length(MODEL_MATRIX[0].xy);
-	lean = lean_at((MODEL_MATRIX * vec4(device_size * 0.5, 0.0, 1.0)).xy);
+	lean = view_lean;
 	lean.y = max(lean.y, 0.1);
 }
 

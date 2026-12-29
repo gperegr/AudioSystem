@@ -31,11 +31,11 @@ var _dialog: Control
 var _save_timer := Timer.new()
 var _meter_time := 0.0
 var _home: HomeMenu ## Open at the start and from the brand in the top bar.
+var _stage: HomeScene ## Behind the start menu, in place of the bench.
 var _music := MenuMusic.new(rig)
 var _sounds := InterfaceSounds.new(rig)
 var _equipment_sounds := EquipmentSounds.new(rig)
 var _calibration: Calibration
-var _drift := 0.0
 var _guide: Guide
 var _spotlight := Guide.Spotlight.new()
 var _opened_path := ""
@@ -85,7 +85,7 @@ func _match_screen() -> void:
 	var window := get_window()
 	var scale := DisplayServer.screen_get_scale(window.current_screen)
 	window.content_scale_factor = scale
-	window.min_size = Vector2i(Vector2(980, 640) * scale)
+	window.min_size = Vector2i(Vector2(980, 700) * scale)
 	bench.air.scenery.material.set_shader_parameter("focus", 1.6 * scale)
 
 
@@ -267,9 +267,10 @@ func _arrange() -> void:
 	for child: Control in _panels.get_children(): # The start menu has the room to itself.
 		if child not in [_toast, _settings, _inspector] and not child.is_queued_for_deletion():
 			child.visible = child == _home if _home else true
-	bench.bare = _home != null
-	bench.position = Vector2.ZERO if _home else Vector2(0, TOP)
-	bench.size = size if _home else Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT + Catalog.INSET))
+	bench.position = Vector2(0, TOP)
+	bench.size = Vector2(size.x, maxf(100.0, size.y - TOP - Catalog.HEIGHT + Catalog.INSET))
+	if _stage:
+		_stage.frame(size)
 	_catalog.position = Vector2(0, size.y - Catalog.HEIGHT)
 	_catalog.size = Vector2(size.x, Catalog.HEIGHT)
 	_toolbar.reset_size()
@@ -326,9 +327,6 @@ func _close_fine() -> void:
 
 
 func _restore_view() -> void:
-	if _home:
-		_frame_home()
-		return
 	var saved := project.view
 	if saved.get("zoom") is float and saved.get("x") is float and saved.get("y") is float:
 		bench.move_view(saved.zoom, Vector2(saved.x, saved.y))
@@ -374,20 +372,33 @@ func open_home() -> void:
 	stop_guide()
 	_settings.visible = false
 	HomeMenu.in_settings = false
-	if _home:
-		_home.queue_free()
+	_leave_home()
+	if _stage == null:
+		_stage = HomeScene.new()
+		add_child(_stage.bench)
+		move_child(_stage.bench, bench.get_index() + 1)
+		_show_bench(false)
+		_apply_scene()
+		_apply_preferences()
 	_home = _make_home()
 	_arrange()
-	_frame_home()
 	_play_music()
+
+
+func _leave_home() -> void:
+	if _home:
+		_home.visible = false # It goes away at the end of the frame.
+		_home.queue_free()
+		_home = null
 
 
 func enter_studio() -> void:
 	if not _home:
 		return
-	_home.visible = false
-	_home.queue_free()
-	_home = null
+	_leave_home()
+	_stage.dispose()
+	_stage = null
+	_show_bench(true)
 	_music.stop()
 	get_tree().create_timer(0.5).timeout.connect(_music.silence)
 	_arrange()
@@ -397,6 +408,19 @@ func enter_studio() -> void:
 		_calibrate()
 	else:
 		_invite()
+
+
+## Out of sight it must not move the lights that both benches share.
+func _show_bench(on: bool) -> void:
+	bench.visible = on
+	bench.set_process(on)
+
+
+func _benches() -> Array[Bench]:
+	var result: Array[Bench] = [bench]
+	if _stage:
+		result.append(_stage.bench)
+	return result
 
 
 func _invite() -> void:
@@ -456,27 +480,6 @@ func _play_music() -> void:
 		_music.play(preferences.values.music_volume)
 	else:
 		_music.stop()
-
-
-## The system stands in the open right-hand side of the menu; an empty room drifts slowly instead.
-func _frame_home() -> void:
-	if rig.devices.is_empty():
-		_drift_home(0.0)
-		return
-	var bounds := rig.devices[0].rect()
-	for device in rig.devices:
-		bounds = bounds.merge(device.rect())
-	var area := Rect2(size.x * 0.3, size.y * 0.06, size.x * 0.66, size.y * 0.82)
-	var goal := minf(1.0, minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y))
-	bench.move_view(goal, area.get_center() - bounds.get_center() * goal)
-
-
-func _drift_home(delta: float) -> void:
-	_drift += delta
-	var world := Placement.world_size()
-	var phase := 0.5 - 0.5 * cos(_drift * PI / 48.0)
-	var goal := maxf(size.x / world.x, size.y / world.y) * lerpf(1.25, 1.36, phase)
-	bench.move_view(goal, size / 2.0 - world * Vector2(lerpf(0.54, 0.57, phase), 0.6) * goal)
 
 
 # Guided access and examples
@@ -594,7 +597,8 @@ func _apply_scene() -> void:
 	var ui := project.ui
 	var before := Look.palette.duplicate()
 	Look.apply_room(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
-	bench.set_scene(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
+	for each in _benches():
+		each.set_scene(ui.canvasBackdrop, ui.canvasTime, ui.canvasTheme)
 	bench.grid = ui.canvasGrid
 	bench.cables_hidden = ui.hideCables
 	_apply_sounds()
@@ -604,7 +608,7 @@ func _apply_scene() -> void:
 		_settings.visible = open
 		_show_selection()
 	elif _home: # Marks the chosen room.
-		_home.queue_free()
+		_leave_home()
 		_home = _make_home()
 		_arrange()
 	Kit.sync(_panels)
@@ -629,19 +633,20 @@ func _apply_preferences() -> void:
 	rig.tone = {"bass": values.bass, "treble": values.treble}
 	rig.room = {"preset": values.room, "intensity": values.room_intensity}
 	rig.apply_master()
-	var air := bench.air
-	air.rain_goal = values.rain_level if values.rain else 0.0
 	var plain: bool = values.quality == "low"
-	air.dust = 0.0 if plain else values.dust
 	RenderingServer.global_shader_parameter_set(&"texture_detail", 0.0 if plain else 1.0)
-	air.depth = 1.0 if values.parallax else 0.0
-	air.lighting = values.lighting and not plain
-	air.changed = true
-	bench.move_view(bench.zoom, bench.offset)
+	for each in _benches():
+		var air := each.air
+		air.rain_goal = values.rain_level if values.rain else 0.0
+		air.dust = 0.0 if plain else values.dust
+		air.depth = 1.0 if values.parallax else 0.0
+		air.lighting = values.lighting and not plain
+		air.changed = true
+		each.move_view(each.zoom, each.offset)
 	Compatibility.guided = values.guided
 	bench.hints = values.hints
 	bench.right_angles = values.right_angles
-	_rain_sound.set_intensity(air.rain_goal if values.rain_sound and not air.plain else 0.0, values.output_level)
+	_rain_sound.set_intensity(bench.air.rain_goal if values.rain_sound and not bench.air.plain else 0.0, values.output_level)
 	Kit.sync(_panels)
 
 
@@ -816,6 +821,9 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			bench.cancel()
 			_autosave()
+			if _stage:
+				_stage.dispose()
+				_stage = null
 			for device in rig.devices.duplicate(): # Devices, ports and circuits refer to each other.
 				rig.remove_device(device)
 			get_tree().quit()
@@ -840,8 +848,6 @@ func _process(delta: float) -> void:
 		rig.measure()
 		if _guide:
 			_follow_guide()
-	if _home and rig.devices.is_empty():
-		_drift_home(delta)
 
 
 func _input(event: InputEvent) -> void:

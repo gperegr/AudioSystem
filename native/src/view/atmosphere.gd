@@ -34,7 +34,6 @@ var lighting := true
 var plain := false: set = set_plain ## A flat background instead of a room.
 var clock := 0.0
 var eye := Vector2.ZERO
-var view_middle := Vector2.ZERO ## Centre of the view in the window.
 var now := {} ## Interpolated entry of TIMES.
 var changed := true ## Lights moved or changed since the devices were last lit.
 
@@ -96,6 +95,12 @@ func advance(delta: float, pointer: Vector2, camera: Vector2) -> void:
 	var target := camera + pointer * 0.12
 	eye = target if eye.distance_to(target) < 0.0005 else eye.lerp(target, 1.0 - exp(-delta * 7.0))
 	_apply()
+
+
+## How far a point one unit in front of a panel appears from its base. One direction for the whole scene keeps
+## the lines that go back parallel; it turns a little with the viewer.
+func lean() -> Vector2:
+	return Vector2(0.25, 0.24) - eye * depth * Vector2(0.1, 0.06)
 
 
 func _apply() -> void:

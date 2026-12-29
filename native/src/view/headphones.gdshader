@@ -28,7 +28,7 @@ void vertex() {
 	at = VERTEX;
 	place = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	zoom = length(MODEL_MATRIX[0].xy);
-	lean = lean_at((MODEL_MATRIX * vec4(175.0, 204.0, 0.0, 1.0)).xy);
+	lean = view_lean;
 }
 
 float hash(vec2 p) {
@@ -77,7 +77,7 @@ float join(float a, float b, float smoothness) {
 // Place inside a cup: across, up and out of the pad.
 vec3 in_cup(vec3 p) {
 	bool round_cup = band_form == 3;
-	vec3 c = round_cup ? vec3(92.0, 236.0, 0.0) : vec3(100.0, 237.0, 0.0);
+	vec3 c = round_cup ? vec3(79.0, 236.0, 0.0) : vec3(100.0, 237.0, 0.0);
 	float tilt = round_cup ? 0.0 : 0.19, face = 0.56;
 	vec3 up = vec3(sin(tilt), -cos(tilt), 0.0);
 	vec3 out_ward = vec3(-cos(tilt) * sqrt(1.0 - face * face), -sin(tilt) * sqrt(1.0 - face * face), face);
@@ -146,7 +146,7 @@ vec2 solid(vec3 p) {
 		if (shell < best.x) best = vec2(shell, float(SHELL));
 	}
 	// Forks between the band and the cups.
-	float fork = round_cup ? min(capsule(q, vec3(139.0, 235.0, 0.0), vec3(108.0, 236.0, -16.0), 3.2), length(q - vec3(139.0, 235.0, 5.0)) - 7.5)
+	float fork = round_cup ? min(capsule(q, vec3(139.0, 235.0, 0.0), vec3(96.0, 236.0, -16.0), 3.2), length(q - vec3(139.0, 235.0, 5.0)) - 7.5)
 		: min(capsule(q, vec3(131.0, 160.0, 0.0), vec3(136.0, 196.0, -8.0), 3.0), capsule(q, vec3(136.0, 196.0, -8.0), vec3(132.0, 232.0, -20.0), 3.6));
 	if (fork < best.x) best = vec2(fork, float(METAL));
 	if (wired) {
@@ -155,7 +155,7 @@ vec2 solid(vec3 p) {
 		float cable = 1e5;
 		vec3 last = a;
 		float around = block(q - vec3(37.0, 324.0, 14.0), vec3(42.0, 38.0, 16.0), 1.0);
-		if (around < 5.0) {
+		if (around < 16.0) {
 			for (int i = 1; i <= 7; i++) {
 				float t = float(i) / 7.0;
 				vec3 next = mix(mix(a, b, t), mix(b, e, t), t);
@@ -211,13 +211,14 @@ void fragment() {
 	float fine = smoothstep(0.6, 1.5, zoom);
 	vec3 color = vec3(0.5);
 	float metal = 0.0, gloss = 0.3;
-	int skin = part == BAND ? band_skin : part == SHELL ? shell_skin : part == STAND ? WOOD : part == METAL ? STEEL : part == STRAP || part == PAD ? LEATHER : PLASTIC;
+	bool cap = part == BAND && (band_form == 0 || band_form == 2) && p.y > 157.0; // Metal ends of the band.
+	int skin = cap ? STEEL : part == BAND ? band_skin : part == SHELL ? shell_skin : part == STAND ? WOOD : part == METAL ? STEEL : part == STRAP || part == PAD ? LEATHER : PLASTIC;
 	if (part == STAND) {
 		bool post = q.x < 19.0 && p.y > 69.0 && p.y < 377.0;
 		color = wood(vec3(0.60, 0.42, 0.26) * (p.y > 370.0 ? 0.82 : 1.0), post ? vec2(p.y, p.x + p.z) : abs(n.y) > 0.6 ? p.xz : p.xy);
 		gloss = 0.3;
 	} else if (part == BAND) {
-		color = band_color;
+		color = cap ? vec3(0.42, 0.44, 0.46) * smoothstep(0.0, 1.2, abs(p.y - 158.2)) : band_color;
 	} else if (part == STRAP) {
 		color = strap_color;
 	} else if (part == PAD) {
@@ -226,6 +227,7 @@ void fragment() {
 		color = shell_color; gloss = 0.5;
 	} else if (part == METAL) {
 		color = vec3(0.70, 0.72, 0.74);
+		if (q.x > 125.0 && p.y < 200.0) color *= 1.0 - 0.5 * smoothstep(0.32, 0.42, abs(fract(p.y / 4.5) - 0.5)) * fine; // Steps of the adjustment.
 	} else if (part == CABLE) {
 		color = vec3(0.05, 0.055, 0.06); gloss = 0.5;
 	} else {
@@ -264,7 +266,7 @@ void fragment() {
 	vec3 toward_key = normalize(vec3(-0.34 - cast.x * 0.5, -0.72, 0.85));
 	float open = 1.0, walked = 2.0;
 	for (int i = 0; i < 18; i++) {
-		float d = solid(p + n * 0.6 + toward_key * walked).x;
+		float d = solid(p + n * 1.2 + toward_key * walked).x;
 		open = min(open, clamp(0.35 + d * 5.0 / walked, 0.0, 1.0));
 		walked += clamp(d, 1.6, 12.0);
 		if (open <= 0.0 || walked > 90.0) break;
